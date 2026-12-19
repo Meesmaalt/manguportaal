@@ -1,5 +1,9 @@
 import { build } from 'esbuild'
+import fs from 'node:fs'
 import path from 'node:path'
+
+fs.mkdirSync('pb/pb_hooks', { recursive: true })
+fs.mkdirSync('scripts/generated', { recursive: true })
 
 await build({
   entryPoints: ['frontend/src/games/uno-flex/rules.ts'],
