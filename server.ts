@@ -8,6 +8,8 @@ import { translatePackWithGemini } from './frontend/src/server/aiTranslateHandle
 import { listAvailableGeminiModels } from './frontend/src/server/aiModelsHandler.ts';
 import { generateContentWithGemini } from './frontend/src/server/aiGenerateHandler.ts';
 
+import { handleLocalPbRequest, verifyLocalAuthToken } from './localStore.ts';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -16,26 +18,44 @@ const app = express();
 const basePath = process.env.BASE_PATH || '/';
 const envBasePath = basePath === '/' ? '' : basePath.replace(/\/$/, '');
 const pbUrlEnv = process.env.PB_PUBLIC_URL || (envBasePath ? `${envBasePath}/pb` : '/pb');
+const externalPbUrl = process.env.PB_INTERNAL_URL || '';
 
-// Proxy Pocketbase requests before body parsing (important for realtime / SSE)
-const pbProxy = createProxyMiddleware({
-  target: 'http://pocketbase:8090',
-  changeOrigin: true,
-  ws: true,
-  pathRewrite: (path, req) => {
-    if (envBasePath && path.startsWith(`${envBasePath}/pb`)) {
-      return path.replace(`${envBasePath}/pb`, '');
-    }
-    if (path.startsWith('/pb')) {
-      return path.replace('/pb', '');
-    }
-    return path;
-  }
-});
+// Use built-in self-hosted store by default; proxy to external PocketBase only when PB_INTERNAL_URL is set.
+const pbHandler: express.RequestHandler = externalPbUrl
+  ? createProxyMiddleware({
+      target: externalPbUrl,
+      changeOrigin: true,
+      ws: true,
+      pathRewrite: (p) => {
+        if (envBasePath && p.startsWith(`${envBasePath}/pb`)) {
+          return p.replace(`${envBasePath}/pb`, '');
+        }
+        if (p.startsWith('/pb')) {
+          return p.replace('/pb', '');
+        }
+        return p;
+      },
+      on: {
+        error: (_err, _req, res) => {
+          if (res && 'writeHead' in res && !res.headersSent) {
+            res.writeHead(503, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ code: 503, message: 'PocketBase service unavailable', data: {} }));
+          }
+        },
+      },
+    })
+  : (req, res) => {
+      handleLocalPbRequest(req, res, req.originalUrl || req.url).catch((err) => {
+        console.error('[store]', err);
+        if (!res.headersSent) {
+          res.status(500).json({ code: 500, message: 'Internal store error', data: {} });
+        }
+      });
+    };
 
-app.use('/pb', pbProxy);
+app.use('/pb', pbHandler);
 if (envBasePath) {
-  app.use(`${envBasePath}/pb`, pbProxy);
+  app.use(`${envBasePath}/pb`, pbHandler);
 }
 
 app.use(express.json({ limit: '10mb' }));
@@ -44,17 +64,19 @@ import { getGlobalApiKey, getGlobalModel, setGlobalSettings } from './aiSettings
 
 const apiRouter = express.Router();
 
-// --- /api/ai/* kaitse: nõua sisselogitud PocketBase'i kasutajat; võtmehaldus ainult superkasutajale ---
-const PB_INTERNAL = 'http://pocketbase:8090';
+// --- /api/ai/* kaitse: nõua sisselogitud kasutajat; võtmehaldus ainult superkasutajale ---
 const authCache = new Map<string, { role: 'superuser' | 'user' | null; exp: number }>();
-async function pbRole(token: string): Promise<'superuser' | 'user' | null> {
+async function resolveAuthRole(token: string): Promise<'superuser' | 'user' | null> {
   if (!token) return null;
+  if (!externalPbUrl) {
+    return verifyLocalAuthToken(token);
+  }
   const hit = authCache.get(token);
   if (hit && hit.exp > Date.now()) return hit.role;
   let role: 'superuser' | 'user' | null = null;
   for (const [collection, r] of [['_superusers', 'superuser'], ['users', 'user']] as const) {
     try {
-      const resp = await fetch(`${PB_INTERNAL}/api/collections/${collection}/auth-refresh`, {
+      const resp = await fetch(`${externalPbUrl}/api/collections/${collection}/auth-refresh`, {
         method: 'POST',
         headers: { Authorization: token },
       });
@@ -67,7 +89,7 @@ async function pbRole(token: string): Promise<'superuser' | 'user' | null> {
 }
 const bearer = (req: express.Request) => String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
 apiRouter.use('/api/ai', async (req, res, next) => {
-  const role = await pbRole(bearer(req));
+  const role = await resolveAuthRole(bearer(req));
   if (!role) return res.status(401).json({ ok: false, error: 'Logi sisse, et AI-d kasutada' });
   (req as any).pbRole = role;
   next();

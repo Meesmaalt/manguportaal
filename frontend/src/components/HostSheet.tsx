@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import type { KuldvillakPackData } from '@/lib/pocketbase'
 import { X } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nContext'
@@ -11,6 +12,15 @@ export default function HostSheet({
   onClose: () => void
 }) {
   const { t } = useI18n()
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   return (
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
@@ -18,11 +28,18 @@ export default function HostSheet({
       role="presentation"
     >
       <div
-        className="card-panel max-w-3xl w-full max-h-[85vh] overflow-y-auto p-5 md:p-6 border-gold/50 relative"
+        className="card-panel max-w-3xl w-full max-h-[85vh] overflow-y-auto p-5 md:p-6 border-white/15 bg-[#0d1626] relative"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
       >
-        <button type="button" onClick={onClose} className="absolute top-3 right-3 text-white/50 hover:text-white">
-          <X size={22} />
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-3 right-3 text-white/50 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition"
+          aria-label="Sulge"
+        >
+          <X size={20} />
         </button>
         <h2 className="font-display text-2xl text-gold mb-1">{t('hostSheet')}</h2>
         <p className="text-white/45 text-xs mb-4">{t('hostSheetHint')}</p>

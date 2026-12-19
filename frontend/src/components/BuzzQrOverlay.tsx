@@ -10,8 +10,15 @@ export default function BuzzQrOverlay({ code, compact = false }: { code: string;
 
   return (
     <div className={`text-center ${compact ? 'my-3' : 'my-6'}`}>
-      <div className="inline-block bg-white p-3 rounded-2xl shadow-lg">
-        <img src={qrSrc} alt="Buzzer QR" width={size} height={size} className="block rounded-lg" />
+      <div className="inline-block bg-white p-3 rounded-xl border border-white/20 shadow-lg">
+        <img
+          src={qrSrc}
+          alt={`QR-kood mängu koodile ${code}`}
+          width={size}
+          height={size}
+          referrerPolicy="no-referrer"
+          className="block rounded-md"
+        />
       </div>
       <p className="text-gold font-display font-bold mt-2 text-sm md:text-base">{t('buzzScan')}</p>
       <p className="text-white/40 text-xs break-all max-w-xs mx-auto">{url}</p>

@@ -144,8 +144,12 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
   // Reset status if inputMode changes or playerInputs is cleared
   useEffect(() => {
     if (inputMode === 'text') {
-      const displayName = selectedTeam ? `${name.trim()} (${selectedTeam})` : name.trim()
-      const myInput = state?.playerInputs?.[displayName] || state?.playerInputs?.[name.trim()]
+      const trimmed = name.trim()
+      const displayName =
+        selectedTeam && sessionTeams.some((t) => t.name === selectedTeam)
+          ? `${trimmed} [${selectedTeam}]`
+          : trimmed
+      const myInput = state?.playerInputs?.[displayName] || state?.playerInputs?.[trimmed]
       if (!myInput && status === 'submitted') {
         setStatus('ready')
         setLocked(false)
@@ -157,7 +161,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
         setMsg('Vastus saadetud!')
       }
     }
-  }, [state?.playerInputs, inputMode, name, selectedTeam, status])
+  }, [state?.playerInputs, inputMode, name, selectedTeam, sessionTeams, status])
 
   function getEffectiveName() {
     const raw = name.trim()

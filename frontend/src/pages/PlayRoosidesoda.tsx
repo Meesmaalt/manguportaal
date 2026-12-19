@@ -2,7 +2,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useGameSession } from '@/hooks/useGameSession'
 import RoosidesodaHost from '@/games/roosidesoda/RoosidesodaHost'
 import type { RoosidesodaState } from '@/games/roosidesoda/types'
-import { ArrowLeft, LogOut, HelpCircle } from 'lucide-react'
+import { ArrowLeft, LogOut, HelpCircle, Sliders } from 'lucide-react'
 import { useState } from 'react'
 import GameHelpModal from '@/components/GameHelpModal'
 import GameSettingsModal from '@/components/GameSettingsModal'
@@ -12,7 +12,6 @@ import { endGameSession } from '@/lib/sessions'
 import { onGameEndedNavigate, playlistStatus } from '@/lib/playlist'
 import { clearRememberedHostSession } from '@/hooks/useGameSession'
 import type { TranslationKey } from '@/i18n/translations'
-import { SkipForward, Sliders } from 'lucide-react'
 import { getGameSettings } from '@/lib/gameSettings'
 
 export default function PlayRoosidesoda() {
@@ -41,18 +40,23 @@ export default function PlayRoosidesoda() {
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-gold font-display text-2xl animate-pulse">{t('loadingGame')}</div>
+        <div className="text-gold font-display text-2xl">{t('loadingGame')}</div>
       </div>
     )
   }
 
   if (error || !state) {
     return (
-      <div className="text-center py-20">
-        <p className="text-accent-red mb-4">{error || t('errorSession')}</p>
-        <Link to="/dashboard" className="text-gold">
-          ← {t('packBack')}
-        </Link>
+      <div className="text-center py-20 space-y-3">
+        <p className="text-accent-red mb-2">{error || t('errorSession')}</p>
+        <button type="button" className="btn-outline text-sm" onClick={() => retry()}>
+          {t('connRetry')}
+        </button>
+        <div>
+          <Link to="/dashboard" className="text-gold text-sm">
+            ← {t('packBack')}
+          </Link>
+        </div>
       </div>
     )
   }
@@ -73,11 +77,11 @@ export default function PlayRoosidesoda() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 text-gold border-gold/40 hover:border-gold"
-            title="Kohanda avaliku ekraani fonti ja mängu seadeid"
+            className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 text-gold border-gold/30 hover:bg-gold/10"
+            title="Mänguseaded (ekraani font ja eelistused)"
           >
             <Sliders size={14} />
-            <span>Seaded</span>
+            <span>Mänguseaded</span>
           </button>
           <button type="button" onClick={() => setHelpOpen(true)} className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1">
             <HelpCircle size={14} /> {t('helpBtn')}

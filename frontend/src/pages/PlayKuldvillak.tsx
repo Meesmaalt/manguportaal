@@ -6,7 +6,7 @@ import { ArrowLeft, LogOut, HelpCircle, SkipForward, Sliders } from 'lucide-reac
 import { useState } from 'react'
 import GameHelpModal from '@/components/GameHelpModal'
 import GameSettingsModal from '@/components/GameSettingsModal'
-import { getGameSettings, type KuldvillakSettings } from '@/lib/gameSettings'
+import { getGameSettings } from '@/lib/gameSettings'
 import ThemeStudio, { SessionBgLayer } from '@/components/ThemeStudio'
 import { useI18n } from '@/i18n/I18nContext'
 import { endGameSession } from '@/lib/sessions'
@@ -39,7 +39,7 @@ export default function PlayKuldvillak() {
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-gold font-display text-2xl animate-pulse">{t('loadingGame')}</div>
+        <div className="text-gold font-display text-2xl">{t('loadingGame')}</div>
       </div>
     )
   }
@@ -82,10 +82,10 @@ export default function PlayKuldvillak() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 text-gold border-gold/40 hover:bg-gold/10"
-            title="Mängu seaded (Taimer & font)"
+            className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 text-gold border-gold/30 hover:bg-gold/10"
+            title="Mänguseaded (taimer ja ekraani font)"
           >
-            <Sliders size={14} /> <span>Seaded</span>
+            <Sliders size={14} /> <span>Mänguseaded</span>
           </button>
           <button
             type="button"

@@ -6,8 +6,6 @@ import {
   Minus,
   SkipForward,
   Banknote,
-  Volume2,
-  VolumeX,
   Sparkles,
   Clock,
   Zap,
@@ -15,12 +13,9 @@ import {
   Check,
   X,
   RotateCcw,
-  Sliders,
-  HelpCircle,
-  Tv,
+  Trophy,
 } from 'lucide-react'
 import { playSound, sounds, createBgm, playFx } from '@/lib/audio'
-import TvJoinPanel from '@/components/TvJoinPanel'
 import GameToolbar from '@/components/GameToolbar'
 import GameShowFrame from '@/components/GameShowFrame'
 import RoosidesodaFastMoney from './RoosidesodaFastMoney'
@@ -77,8 +72,45 @@ export default function RoosidesodaHost({
   const [pulseTeam, setPulseTeam] = useState<number | null>(null)
   const [timerRemaining, setTimerRemaining] = useState<number | null>(null)
   const [showBuzzQr, setShowBuzzQr] = useState(false)
+  const [animatingBank, setAnimatingBank] = useState<{ amount: number; toTeam: number } | null>(null)
+
   const lastConfetti = useRef(0)
   const bgmRef = useRef<ReturnType<typeof createBgm> | null>(null)
+  const lastTimerTickRef = useRef<number | null>(null)
+  const lastBuzzRef = useRef<number>(state.buzz?.at || 0)
+  const lastSoundRef = useRef<number>(state.soundEffectTrigger?.at || 0)
+  const dupTimeoutRef = useRef<number | null>(null)
+  const bankTimeoutRef = useRef<number | null>(null)
+  const awardingRef = useRef(false)
+  const keyActionsRef = useRef<{
+    toggleMusic: () => void
+    resetGame: () => void
+    awardBank: () => void
+    revealRemaining: () => void
+    triggerSoundFx: (fx: 'applause' | 'drumroll' | 'ding' | 'buzz' | 'victory' | 'duplicate') => void
+    triggerDuplicateAlert: () => void
+    handleFaceoffBuzzer: (idx: number) => void
+    resolveSteal: (success: boolean) => void
+    switchTeam: () => void
+    startTurnTimer: (sec: number) => void
+    addStrike: () => void
+    removeStrike: () => void
+    reveal: (idx: number) => void
+  }>({
+    toggleMusic: () => {},
+    resetGame: () => {},
+    awardBank: () => {},
+    revealRemaining: () => {},
+    triggerSoundFx: () => {},
+    triggerDuplicateAlert: () => {},
+    handleFaceoffBuzzer: () => {},
+    resolveSteal: () => {},
+    switchTeam: () => {},
+    startTurnTimer: () => {},
+    addStrike: () => {},
+    removeStrike: () => {},
+    reveal: () => {},
+  })
 
   const currentSettings = (state as any).gameSettings || getGameSettings('roosidesoda')
   const activeFont = (state as any).displayFont || currentSettings.displayFont || 'cinzel'
@@ -90,25 +122,50 @@ export default function RoosidesodaHost({
       lastConfetti.current = confettiAt
       confettiBurst({ particleCount: 150, spread: 80, y: 0.55 })
       try {
-        playFx('victory')
+        if (sfxOn) playFx('victory')
       } catch {}
     }
-  }, [confettiAt, isHost])
+  }, [confettiAt, isHost, sfxOn])
 
   useEffect(() => {
     bgmRef.current = createBgm(sounds.roosBgm, 0.28)
-    return () => bgmRef.current?.pause()
+    return () => {
+      bgmRef.current?.pause()
+      if (dupTimeoutRef.current) window.clearTimeout(dupTimeoutRef.current)
+      if (bankTimeoutRef.current) window.clearTimeout(bankTimeoutRef.current)
+    }
   }, [])
 
+  // Close QR modal on Escape
   useEffect(() => {
-    if (showStrikeOverlay) {
-      const timer = setTimeout(() => update({ showStrikeOverlay: false }), 1500)
-      return () => clearTimeout(timer)
+    if (!showBuzzQr) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowBuzzQr(false)
     }
-  }, [showStrikeOverlay])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showBuzzQr])
 
-  // Turn timer countdown ticker
+  // Auto-hide strike overlay (reset timer on consecutive strikes)
   useEffect(() => {
+    if (!showStrikeOverlay) return
+    const timer = window.setTimeout(() => update({ showStrikeOverlay: false }), 1400)
+    return () => window.clearTimeout(timer)
+  }, [showStrikeOverlay, strikes])
+
+  // Auto-clear floating "+pts" bank indicator
+  useEffect(() => {
+    if (!state.lastBankAdded) return
+    const at = state.lastBankAdded.at
+    const timer = window.setTimeout(() => {
+      update((prev) => (prev.lastBankAdded?.at === at ? { ...prev, lastBankAdded: null } : prev))
+    }, 2000)
+    return () => window.clearTimeout(timer)
+  }, [state.lastBankAdded?.at])
+
+  // Deduplicated turn timer countdown ticker
+  useEffect(() => {
+    lastTimerTickRef.current = null
     if (!turnTimer?.running || !turnTimer?.endsAt) {
       setTimerRemaining(null)
       return
@@ -116,30 +173,32 @@ export default function RoosidesodaHost({
     const tick = () => {
       const rem = Math.max(0, Math.ceil((turnTimer.endsAt - Date.now()) / 1000))
       setTimerRemaining(rem)
-      if (rem <= 3 && rem > 0) {
-        try { playFx('tick') } catch {}
-      }
-      if (rem <= 0) {
-        try {
-          playFx('buzz')
-          playSound(sounds.roosError)
-        } catch {}
-        if (isHost) {
-          update((prev) => ({
-            ...prev,
-            turnTimer: null,
-          }))
+      if (rem !== lastTimerTickRef.current) {
+        lastTimerTickRef.current = rem
+        if (rem <= 3 && rem > 0) {
+          if (sfxOn) try { playFx('tick') } catch {}
+        } else if (rem === 0) {
+          if (sfxOn) {
+            try { playSound(sounds.roosError, 0.85) } catch {}
+          }
+          if (isHost) {
+            update((prev) => ({
+              ...prev,
+              turnTimer: null,
+            }))
+          }
         }
       }
     }
     tick()
-    const id = setInterval(tick, 500)
-    return () => clearInterval(id)
-  }, [turnTimer?.running, turnTimer?.endsAt, isHost])
+    const id = window.setInterval(tick, 200)
+    return () => window.clearInterval(id)
+  }, [turnTimer?.running, turnTimer?.endsAt, isHost, sfxOn])
 
   function startTurnTimer(sec: number) {
     if (!isHost) return
-    try { playFx('ding') } catch {}
+    lastTimerTickRef.current = null
+    if (sfxOn) try { playFx('ding') } catch {}
     update({
       turnTimer: {
         running: true,
@@ -154,75 +213,61 @@ export default function RoosidesodaHost({
     update({ turnTimer: null })
   }
 
-  const [animatingBank, setAnimatingBank] = useState<{ amount: number; toTeam: number } | null>(null)
-
-  // Real-time phone buzzer detection
-  const lastBuzzRef = useRef<number>(0)
+  // Real-time phone buzzer detection (host only, ignores stale buzz on mount)
   useEffect(() => {
-    const b = (state as any).buzz
+    const b = state.buzz
     if (!b || !b.at || b.at === lastBuzzRef.current) return
     lastBuzzRef.current = b.at
+    if (!isHost || roundPhase !== 'faceoff') return
 
     const buzzedName: string = b.name || ''
+    const lowerBuzz = buzzedName.toLowerCase()
     let detectedTeam = 0
-    if (teams[1] && (buzzedName.toLowerCase().includes(teams[1].name.toLowerCase()) || buzzedName.includes('[Meeskond 2]'))) {
+    if (
+      teams[1] &&
+      (lowerBuzz.includes(`[${teams[1].name.toLowerCase()}]`) ||
+        lowerBuzz.includes(teams[1].name.toLowerCase()) ||
+        buzzedName.includes('[Meeskond 2]'))
+    ) {
       detectedTeam = 1
-    } else if (teams[0] && (buzzedName.toLowerCase().includes(teams[0].name.toLowerCase()) || buzzedName.includes('[Meeskond 1]'))) {
+    } else if (
+      teams[0] &&
+      (lowerBuzz.includes(`[${teams[0].name.toLowerCase()}]`) ||
+        lowerBuzz.includes(teams[0].name.toLowerCase()) ||
+        buzzedName.includes('[Meeskond 1]'))
+    ) {
       detectedTeam = 0
     }
 
-    try {
-      playFx('ding')
-      playSound(sounds.roosCorrect)
-    } catch {}
-
-    if (isHost && roundPhase === 'faceoff') {
-      update({
-        faceoffWinner: detectedTeam,
-        faceoffBuzzerTeam: detectedTeam,
-        faceoffBuzzerName: buzzedName,
-        soundEffectTrigger: { type: 'ding', at: Date.now() },
-      })
-    }
-  }, [state.buzz, isHost, roundPhase, teams])
+    if (sfxOn) try { playFx('ding') } catch {}
+    update({
+      faceoffWinner: detectedTeam,
+      faceoffBuzzerTeam: detectedTeam,
+      faceoffBuzzerName: buzzedName,
+      soundEffectTrigger: { type: 'ding', at: Date.now() },
+    })
+  }, [state.buzz, isHost, roundPhase, teams, sfxOn])
 
   // Sound sync effect on TV
-  const lastSoundRef = useRef<number>(0)
   useEffect(() => {
     if (isHost || !state.soundEffectTrigger) return
     if (state.soundEffectTrigger.at !== lastSoundRef.current) {
       lastSoundRef.current = state.soundEffectTrigger.at
-      const t = state.soundEffectTrigger.type
-      if (t === 'buzz') {
-        try {
-          playSound(sounds.roosError)
-          playFx('buzz')
-        } catch {}
-      } else if (t === 'duplicate') {
-        try {
-          playFx('duplicate')
-        } catch {}
-      } else {
-        try {
-          playFx(t as any)
-        } catch {}
-      }
+      const fxType = state.soundEffectTrigger.type
+      try {
+        if (fxType === 'buzz') playSound(sounds.roosError, 0.85)
+        else if (fxType === 'duplicate') playFx('duplicate')
+        else playFx(fxType as any)
+      } catch {}
     }
   }, [state.soundEffectTrigger, isHost])
 
   function triggerSoundFx(fx: 'applause' | 'drumroll' | 'ding' | 'buzz' | 'victory' | 'duplicate') {
-    if (fx === 'buzz') {
+    if (sfxOn) {
       try {
-        playSound(sounds.roosError)
-        playFx('buzz')
-      } catch {}
-    } else if (fx === 'duplicate') {
-      try {
-        playFx('duplicate')
-      } catch {}
-    } else {
-      try {
-        playFx(fx)
+        if (fx === 'buzz') playSound(sounds.roosError, 0.85)
+        else if (fx === 'duplicate') playFx('duplicate')
+        else playFx(fx)
       } catch {}
     }
     update({ soundEffectTrigger: { type: fx, at: Date.now() } })
@@ -230,17 +275,17 @@ export default function RoosidesodaHost({
 
   function triggerDuplicateAlert() {
     if (!isHost) return
-    try {
-      playFx('duplicate')
-    } catch {}
+    if (dupTimeoutRef.current) window.clearTimeout(dupTimeoutRef.current)
+    if (sfxOn) try { playFx('duplicate') } catch {}
     update({
       duplicateAlert: true,
-      duplicateAlertText: 'SEE VASTUS ON JUBA LAUAL!',
+      duplicateAlertText: 'See vastus on juba laual — paku midagi uut!',
       soundEffectTrigger: { type: 'duplicate', at: Date.now() },
     })
-    setTimeout(() => {
+    dupTimeoutRef.current = window.setTimeout(() => {
       update({ duplicateAlert: false })
-    }, 2800)
+      dupTimeoutRef.current = null
+    }, 2600)
   }
 
   function revealRemaining() {
@@ -249,10 +294,7 @@ export default function RoosidesodaHost({
       .map((_, i) => i)
       .filter((i) => !revealed.includes(i))
     if (unrevealed.length === 0) return
-    try {
-      playFx('reveal')
-      playSound(sounds.roosCorrect)
-    } catch {}
+    if (sfxOn) try { playFx('reveal') } catch {}
     update((prev) => ({
       ...prev,
       revealedCuriosity: [
@@ -265,10 +307,7 @@ export default function RoosidesodaHost({
 
   function handleFaceoffBuzzer(teamIdx: number) {
     if (!isHost || roundPhase !== 'faceoff') return
-    try {
-      playFx('ding')
-      playSound(sounds.roosCorrect)
-    } catch {}
+    if (sfxOn) try { playFx('ding') } catch {}
     update({
       faceoffWinner: teamIdx,
       faceoffBuzzerTeam: teamIdx,
@@ -277,44 +316,56 @@ export default function RoosidesodaHost({
     })
   }
 
-  // Keyboard shortcuts for host
+  // Host keyboard shortcuts (via ref to prevent stale closures)
   useEffect(() => {
     if (!isHost) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const target = e.target as HTMLElement | null
+      if (
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return
+      }
+      if (aiModalOpen || showBuzzQr) return
+      if (state.finalPhase && state.finalPhase !== 'none') return
+
       const k = e.key.toLowerCase()
-      if (k === 'm') toggleMusic()
-      if (k === 'r') resetGame()
-      if (k === 'b') awardBank()
-      if (k === 'o') revealRemaining()
-      if (k === 'a') triggerSoundFx('applause')
-      if (k === 'j') triggerDuplicateAlert()
-      if (k === 'd' && !e.ctrlKey && !e.metaKey) triggerSoundFx('drumroll')
-      if (k === 'z' && roundPhase === 'faceoff') handleFaceoffBuzzer(0)
-      if (k === 'x' && roundPhase === 'faceoff') handleFaceoffBuzzer(1)
-      if (k === 's') {
-        if (roundPhase === 'steal') resolveSteal(true)
-        else switchTeam()
-      }
-      if (k === 't') {
-        if (e.shiftKey) startTurnTimer(10)
-        else startTurnTimer(5)
-      }
-      if (e.key === ' ' && !e.repeat) {
+      const mod = e.ctrlKey || e.metaKey || e.altKey
+      if (k === 'm' && !mod) keyActionsRef.current.toggleMusic()
+      else if (k === 'r' && e.shiftKey && !mod) {
         e.preventDefault()
-        if (e.shiftKey) removeStrike()
-        else addStrike()
-      }
-      // Keys 1..8 for revealing answers
-      const num = parseInt(e.key, 10)
-      if (!isNaN(num) && num >= 1 && num <= (round?.answers.length || 0)) {
+        keyActionsRef.current.resetGame()
+      } else if (k === 'b' && !mod) keyActionsRef.current.awardBank()
+      else if (k === 'o' && !mod) keyActionsRef.current.revealRemaining()
+      else if (k === 'a' && !mod) keyActionsRef.current.triggerSoundFx('applause')
+      else if (k === 'j' && !mod) keyActionsRef.current.triggerDuplicateAlert()
+      else if (k === 'd' && !mod) keyActionsRef.current.triggerSoundFx('drumroll')
+      else if (k === 'z' && !mod && roundPhase === 'faceoff') keyActionsRef.current.handleFaceoffBuzzer(0)
+      else if (k === 'x' && !mod && roundPhase === 'faceoff') keyActionsRef.current.handleFaceoffBuzzer(1)
+      else if (k === 's' && !mod) {
+        if (roundPhase === 'steal') keyActionsRef.current.resolveSteal(true)
+        else keyActionsRef.current.switchTeam()
+      } else if (k === 't' && !mod) {
+        if (e.shiftKey) keyActionsRef.current.startTurnTimer(10)
+        else keyActionsRef.current.startTurnTimer(5)
+      } else if (e.code === 'Space' && !e.repeat && !mod) {
         e.preventDefault()
-        reveal(num - 1)
+        if (e.shiftKey) keyActionsRef.current.removeStrike()
+        else if (roundPhase === 'main') keyActionsRef.current.addStrike()
+      } else if (!mod) {
+        const num = parseInt(e.key, 10)
+        if (!isNaN(num) && num >= 1 && num <= (round?.answers.length || 0)) {
+          e.preventDefault()
+          keyActionsRef.current.reveal(num - 1)
+        }
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isHost, musicOn, strikes, bank, currentRoundIdx, roundPhase, activeTeam, stealTeam, round, revealed])
+  }, [isHost, roundPhase, round?.answers.length, aiModalOpen, showBuzzQr, state.finalPhase])
 
   function sfx(src: string) {
     if (sfxOn) playSound(src, 0.85)
@@ -333,10 +384,10 @@ export default function RoosidesodaHost({
 
   function reveal(idx: number) {
     if (!isHost || !round) return
-    const pts = round.answers[idx].points * round.multiplier
-    
+    const mult = round.multiplier || 1
+    const pts = round.answers[idx].points * mult
+
     if (revealed.includes(idx)) {
-      // Undo reveal
       update((prev) => ({
         ...prev,
         revealed: prev.revealed.filter((i) => i !== idx),
@@ -344,13 +395,11 @@ export default function RoosidesodaHost({
       }))
     } else {
       sfx(sounds.roosCorrect)
-      try {
-        playFx('correct')
-        if (idx === 0) setTimeout(() => playFx('ding'), 220)
-      } catch {}
+      if (sfxOn && idx === 0) window.setTimeout(() => { try { playFx('ding') } catch {} }, 220)
       update((prev) => ({
         ...prev,
         revealed: [...prev.revealed, idx],
+        revealedCuriosity: (prev.revealedCuriosity || []).filter((i) => i !== idx),
         bank: prev.bank + pts,
         lastBankAdded: { amount: pts, at: Date.now() },
         soundEffectTrigger: { type: 'correct', at: Date.now() },
@@ -360,13 +409,9 @@ export default function RoosidesodaHost({
 
   function addStrike() {
     if (!isHost) return
-    const next = strikes + 1
+    const next = Math.min(3, strikes + 1)
     sfx(sounds.roosError)
-    try {
-      playFx('wrong')
-    } catch {}
 
-    // When 3 strikes happen in main phase, transition to Steal phase!
     if (next >= 3 && roundPhase === 'main') {
       const otherTeam = activeTeam === 0 ? 1 : 0
       update({
@@ -374,6 +419,7 @@ export default function RoosidesodaHost({
         showStrikeOverlay: true,
         roundPhase: 'steal',
         stealTeam: otherTeam,
+        turnTimer: null,
         soundEffectTrigger: { type: 'buzz', at: Date.now() },
       })
     } else {
@@ -394,16 +440,13 @@ export default function RoosidesodaHost({
     if (!isHost) return
     const winningTeamIdx = success ? stealTeam : activeTeam
     setPulseTeam(winningTeamIdx)
-    setTimeout(() => setPulseTeam(null), 1000)
+    window.setTimeout(() => setPulseTeam(null), 900)
 
     if (success) {
-      try { playFx('victory') } catch {}
+      if (sfxOn) try { playFx('victory') } catch {}
       confettiBurst({ particleCount: 160, spread: 80, y: 0.55 })
     } else {
-      try {
-        playFx('buzz')
-        playSound(sounds.roosError)
-      } catch {}
+      sfx(sounds.roosError)
     }
 
     update((prev) => {
@@ -418,6 +461,8 @@ export default function RoosidesodaHost({
         bank: 0,
         strikes: 0,
         roundPhase: 'main',
+        turnTimer: null,
+        buzz: null,
         confettiAt: success ? Date.now() : prev.confettiAt,
         soundEffectTrigger: { type: success ? 'victory' : 'buzz', at: Date.now() },
       }
@@ -461,18 +506,18 @@ export default function RoosidesodaHost({
   }
 
   function awardBank() {
-    if (!isHost || bank === 0) return
+    if (!isHost || bank === 0 || awardingRef.current) return
+    awardingRef.current = true
     const targetTeam = activeTeam
     setPulseTeam(targetTeam)
     setAnimatingBank({ amount: bank, toTeam: targetTeam })
-    try {
-      playFx('deal_coins')
-    } catch {}
+    if (sfxOn) try { playFx('deal_coins') } catch {}
 
-    setTimeout(() => {
-      try {
-        playFx('victory')
-      } catch {}
+    bankTimeoutRef.current = window.setTimeout(() => {
+      awardingRef.current = false
+      bankTimeoutRef.current = null
+      if (sfxOn) try { playFx('victory') } catch {}
+      confettiBurst({ particleCount: 140, spread: 75, y: 0.58 })
       setPulseTeam(null)
       setAnimatingBank(null)
       update((prev) => ({
@@ -483,23 +528,38 @@ export default function RoosidesodaHost({
         bank: 0,
         strikes: 0,
         roundPhase: 'main',
-        revealedCuriosity: [],
+        turnTimer: null,
+        buzz: null,
         lastBankAdded: null,
         confettiAt: Date.now(),
       }))
-    }, 700)
+    }, 600)
+  }
+
+  function resetRoundFields() {
+    return {
+      revealed: [] as number[],
+      revealedCuriosity: [] as number[],
+      lastBankAdded: null,
+      strikes: 0,
+      bank: 0,
+      roundPhase: 'main' as const,
+      faceoffWinner: null,
+      faceoffBuzzerTeam: null,
+      faceoffBuzzerName: null,
+      stealTeam: null,
+      buzz: null,
+      turnTimer: null,
+      showStrikeOverlay: false,
+      duplicateAlert: false,
+    }
   }
 
   function nextRound() {
     if (!isHost || currentRoundIdx >= rounds.length - 1) return
     update({
       currentRoundIdx: currentRoundIdx + 1,
-      revealed: [],
-      revealedCuriosity: [],
-      lastBankAdded: null,
-      strikes: 0,
-      bank: 0,
-      roundPhase: 'main',
+      ...resetRoundFields(),
     })
   }
 
@@ -507,18 +567,13 @@ export default function RoosidesodaHost({
     if (!isHost || currentRoundIdx <= 0) return
     update({
       currentRoundIdx: currentRoundIdx - 1,
-      revealed: [],
-      revealedCuriosity: [],
-      lastBankAdded: null,
-      strikes: 0,
-      bank: 0,
-      roundPhase: 'main',
+      ...resetRoundFields(),
     })
   }
 
   function switchTeam() {
     if (!isHost) return
-    update({ activeTeam: activeTeam === 0 ? 1 : 0, strikes: 0 })
+    update({ activeTeam: activeTeam === 0 ? 1 : 0, strikes: 0, roundPhase: 'main' })
   }
 
   function adjustScore(teamIdx: number, delta: number) {
@@ -542,23 +597,49 @@ export default function RoosidesodaHost({
   function resetGame() {
     if (!isHost) return
     if (!confirm(t('toolbarReset') + '?')) return
+    if (bankTimeoutRef.current) {
+      window.clearTimeout(bankTimeoutRef.current)
+      bankTimeoutRef.current = null
+      awardingRef.current = false
+    }
+    setAnimatingBank(null)
     update((prev) => ({
       ...prev,
       teams: prev.teams.map((tm) => ({ ...tm, score: 0 })),
       currentRoundIdx: 0,
-      revealed: [],
-      strikes: 0,
-      bank: 0,
       activeTeam: 0,
-      roundPhase: 'main',
-      showStrikeOverlay: false,
+      suddenDeath: false,
+      hideQuestionFromTv: false,
+      finalPhase: 'none',
+      finalTimerEndsAt: undefined,
+      p1: undefined,
+      p2: undefined,
+      soundEffectTrigger: null,
+      confettiAt: undefined,
+      ...resetRoundFields(),
     }))
   }
 
-  const leader =
-    teams.length > 0
-      ? teams.reduce((a, b) => (a.score >= b.score ? a : b))
-      : null
+  // Keep latest handlers wired for keyboard listener
+  keyActionsRef.current = {
+    toggleMusic,
+    resetGame,
+    awardBank,
+    revealRemaining,
+    triggerSoundFx,
+    triggerDuplicateAlert,
+    handleFaceoffBuzzer,
+    resolveSteal,
+    switchTeam,
+    startTurnTimer,
+    addStrike,
+    removeStrike,
+    reveal,
+  }
+
+  const topScore = teams.length > 0 ? Math.max(...teams.map((tm) => tm.score)) : 0
+  const winners = teams.filter((tm) => tm.score === topScore)
+  const isTie = winners.length > 1
 
   if (state.finalPhase && state.finalPhase !== 'none') {
     return (
@@ -605,6 +686,7 @@ export default function RoosidesodaHost({
                 teams: prev.teams.length > 1 ? prev.teams.slice(0, -1) : prev.teams,
               })),
             onAdjustScore: (idx, delta) => adjustScore(idx, delta),
+            onRenameTeam: (idx, name) => renameTeam(idx, name),
           }}
           buzzerControl={{
             sessionCode,
@@ -643,16 +725,21 @@ export default function RoosidesodaHost({
           showStrikeOverlay ? 'animate-[shake_0.4s_ease-in-out]' : ''
         }`}
       >
-        <h1 className="font-display text-center text-3xl md:text-5xl font-black text-gold mb-2 tracking-wide drop-shadow-[0_0_24px_rgba(223,179,66,0.35)]">
-          🌹 {t('game_roosidesoda').toUpperCase()} 🌹
+        <h1 className="font-display text-center text-3xl md:text-5xl font-black text-gold mb-3 tracking-[0.1em]">
+          {t('game_roosidesoda').toUpperCase()}
         </h1>
 
         {!round ? (
-          <div className="text-center py-16 space-y-4">
+          <div className="text-center py-16 space-y-5">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-gold/10 border border-gold/30 flex items-center justify-center text-gold">
+              <Trophy size={28} />
+            </div>
             <p className="font-display text-3xl text-gold">{t('gameComplete')}</p>
-            {leader && (
+            {winners.length > 0 && (
               <p className="text-xl text-white">
-                {t('winner')}: <span className="text-gold font-black">{leader.name}</span> ({leader.score})
+                {isTie ? 'Viik' : t('winner')}:{' '}
+                <span className="text-gold font-black">{winners.map((w) => w.name).join(' · ')}</span>{' '}
+                <span className="tabular-nums text-white/70">({topScore} p)</span>
               </p>
             )}
             {isHost && (
@@ -663,54 +750,39 @@ export default function RoosidesodaHost({
           </div>
         ) : (
           <>
-            {/* STUDIO MARQUEE LED LIGHTS */}
-            <div className="flex justify-between items-center px-4 py-1.5 max-w-3xl mx-auto mb-3 opacity-80">
-              {Array.from({ length: 18 }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    i % 2 === 0
-                      ? 'bg-amber-300 shadow-[0_0_8px_#f59e0b] animate-pulse'
-                      : 'bg-amber-500 shadow-[0_0_5px_#d97706]'
-                  }`}
-                  style={{ animationDelay: `${(i * 120) % 1200}ms` }}
-                />
-              ))}
-            </div>
-
             {/* Round Title & Multiplier */}
             <div className="text-center mb-5">
-              <div className="font-display text-xl md:text-2xl text-gold/90 font-bold flex items-center justify-center gap-2 flex-wrap">
+              <div className="font-display text-xl md:text-2xl text-gold/90 font-bold flex items-center justify-center gap-3 flex-wrap">
                 <span>{round.title}</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-gold/20 text-gold border border-gold/40 text-xs font-mono font-bold tracking-wider">
-                  {round.multiplier}× punktid
+                <span className="text-xs font-mono font-bold uppercase tracking-[0.18em] text-gold/80">
+                  {round.multiplier || 1}× punktid
                 </span>
-                {round.multiplier >= 3 && (
-                  <span className="px-2 py-0.5 rounded bg-accent-red/20 text-accent-red border border-accent-red/40 text-[10px] uppercase font-bold tracking-widest animate-pulse">
+                {(round.multiplier || 1) >= 3 && (
+                  <span className="text-[11px] uppercase font-bold tracking-[0.18em] text-accent-red">
                     Kolmekordne
                   </span>
                 )}
                 {state.suddenDeath && (
-                  <span className="px-2.5 py-0.5 rounded bg-red-600/30 text-red-300 border border-red-500/50 text-[10px] uppercase font-bold tracking-widest animate-bounce">
-                    ☠️ Äkksurm
+                  <span className="text-[11px] uppercase font-bold tracking-[0.18em] text-rose-400">
+                    Äkksurm
                   </span>
                 )}
               </div>
 
               {/* Question Text or Host Oral Prompt */}
               {!isHost && state.hideQuestionFromTv ? (
-                <div className="py-4 px-6 rounded-2xl bg-black/40 border border-gold/30 max-w-xl mx-auto mt-2 animate-pulse">
-                  <p className="text-gold font-display text-lg sm:text-xl font-bold flex items-center justify-center gap-2">
-                    <span>❓ Saatejuht esitab küsimuse suuliselt...</span>
+                <div className="py-4 px-6 rounded-xl bg-black/35 border border-white/10 max-w-xl mx-auto mt-3">
+                  <p className="text-gold/85 font-display text-lg sm:text-xl font-bold">
+                    Saatejuht esitab küsimuse suuliselt...
                   </p>
                 </div>
               ) : (
-                <p className="text-white text-lg md:text-2xl mt-2 max-w-2xl mx-auto font-semibold leading-snug animate-[fadeIn_0.35s_ease]">
+                <p className="text-white text-lg md:text-2xl mt-2.5 max-w-2xl mx-auto font-semibold leading-snug">
                   {round.question}
                 </p>
               )}
 
-              <p className="text-white/40 text-xs mt-2 font-mono">
+              <p className="text-white/40 text-xs mt-2 font-mono tabular-nums">
                 Voor {currentRoundIdx + 1} / {rounds.length}
               </p>
             </div>
@@ -780,23 +852,23 @@ export default function RoosidesodaHost({
 
             {/* FACE-OFF BANNER */}
             {roundPhase === 'faceoff' && (
-              <div className="mb-6 p-4 md:p-5 rounded-2xl bg-gradient-to-r from-blue-950/90 via-indigo-950/80 to-blue-950/90 border-2 border-gold/50 shadow-[0_0_30px_rgba(223,179,66,0.25)] text-center animate-in zoom-in-95 duration-200">
-                <div className="inline-flex items-center gap-2 text-gold font-display font-black text-xs uppercase tracking-widest mb-1 px-3 py-1 rounded-full bg-gold/15 border border-gold/30">
-                  <Flame size={14} className="text-amber-400" />
-                  <span>VOORU ALGUDELL (FACE-OFF)</span>
+              <div className="mb-6 p-4 md:p-5 rounded-2xl bg-[#0d1626] border border-gold/40 text-center max-w-3xl mx-auto">
+                <div className="inline-flex items-center gap-1.5 text-gold font-display font-bold text-xs uppercase tracking-[0.2em] mb-1">
+                  <Flame size={13} className="text-amber-400" />
+                  <span>Vooru algusduell</span>
                 </div>
                 <h3 className="text-xl md:text-2xl font-display font-black text-white mt-1">
-                  Mõlema meeskonna esindajad laua juurde!
+                  Mõlema meeskonna esindajad laua juurde
                 </h3>
-                <p className="text-white/70 text-xs sm:text-sm mt-1 max-w-xl mx-auto">
-                  Kiirem nupuvajutaja telefonist või lauast vastab esimesena. Kõrgema vastuse pakkuja otsustab: mängime ise või anname vastastele!
+                <p className="text-white/60 text-xs sm:text-sm mt-1 max-w-xl mx-auto">
+                  Kiirem nupuvajutaja vastab esimesena. Kõrgema vastuse pakkuja otsustab: mängime ise või anname vastastele.
                 </p>
 
-                {state.faceoffBuzzerTeam !== null && state.faceoffBuzzerTeam !== undefined && (
-                  <div className="my-3 py-3 px-6 rounded-2xl bg-gradient-to-r from-amber-500/25 via-gold/30 to-amber-500/25 border-2 border-gold text-gold font-display font-black text-lg md:text-2xl animate-bounce max-w-xl mx-auto shadow-[0_0_30px_rgba(223,179,66,0.35)]">
-                    ⚡ {teams[state.faceoffBuzzerTeam]?.name} vajutas esimesena!
+                {typeof state.faceoffBuzzerTeam === 'number' && (
+                  <div className="my-3 py-3 px-6 rounded-xl bg-amber-500/15 border border-gold/60 text-gold font-display font-black text-lg md:text-2xl max-w-xl mx-auto">
+                    {teams[state.faceoffBuzzerTeam]?.name} vajutas esimesena!
                     {state.faceoffBuzzerName && (
-                      <div className="text-xs font-sans font-medium text-white/90 mt-1">
+                      <div className="text-xs font-sans font-medium text-white/80 mt-1">
                         Mängija: <span className="text-amber-200 font-bold">{state.faceoffBuzzerName}</span>
                       </div>
                     )}
@@ -881,42 +953,42 @@ export default function RoosidesodaHost({
 
             {/* STEAL PHASE BANNER */}
             {roundPhase === 'steal' && (
-              <div className="mb-6 p-4 md:p-5 rounded-2xl bg-gradient-to-r from-red-950/90 via-amber-950/80 to-red-950/90 border-2 border-amber-500 shadow-[0_0_35px_rgba(245,158,11,0.4)] text-center animate-in zoom-in-95 duration-200">
-                <div className="inline-flex items-center gap-2 text-amber-300 font-display font-black text-sm uppercase tracking-widest mb-1 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40">
-                  <Zap size={15} className="animate-bounce" />
-                  <span>VARASTAMISE VÕIMALUS</span>
+              <div className="mb-6 p-4 md:p-5 rounded-2xl bg-[#1a1109] border border-amber-500/50 text-center max-w-3xl mx-auto">
+                <div className="inline-flex items-center gap-1.5 text-amber-300 font-display font-bold text-xs uppercase tracking-[0.2em] mb-1">
+                  <Zap size={13} />
+                  <span>Varastamise võimalus</span>
                 </div>
                 <h3 className="text-2xl md:text-3xl font-display font-black text-white mt-1">
-                  Meeskond <span className="text-amber-300 underline underline-offset-4">{teams[stealTeam]?.name}</span> võib panga ({bank}p) varastada!
+                  Meeskond <span className="text-amber-300">{teams[stealTeam]?.name}</span> võib panga ({bank} p) varastada
                 </h3>
-                <p className="text-white/70 text-xs sm:text-sm mt-1 max-w-xl mx-auto">
-                  Esialgne tiim sai 3 viga. Vastased saavad nüüd ühe võimaluse pakkuda avamata vastuse ja võita kogu vooru pank!
+                <p className="text-white/65 text-xs sm:text-sm mt-1 max-w-xl mx-auto">
+                  Esialgne tiim sai 3 viga. Vastased saavad ühe võimaluse pakkuda avamata vastust ja võita kogu panga.
                 </p>
 
                 {isHost && (
-                  <div className="flex flex-wrap justify-center gap-3 mt-4 pt-3 border-t border-white/10">
+                  <div className="flex flex-wrap justify-center gap-2.5 mt-4 pt-3 border-t border-white/10">
                     <button
                       type="button"
                       onClick={() => resolveSteal(true)}
-                      className="btn-gold !bg-emerald-500 hover:!bg-emerald-400 !text-black font-black text-xs sm:text-sm !py-2.5 !px-5 flex items-center gap-1.5 shadow-lg shadow-emerald-500/20"
+                      className="btn-gold !bg-emerald-500 hover:!bg-emerald-400 !text-black font-bold text-xs sm:text-sm !py-2 !px-4 flex items-center gap-1.5"
                     >
-                      <Check size={16} />
-                      <span>✓ Vargus õnnestus! (Pank {bank}p tiimile {teams[stealTeam]?.name})</span>
+                      <Check size={15} />
+                      <span>Vargus õnnestus (+{bank} p)</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => resolveSteal(false)}
-                      className="btn-outline border-accent-red/80 text-accent-red hover:bg-accent-red hover:text-white font-bold text-xs sm:text-sm !py-2.5 !px-4 flex items-center gap-1.5"
+                      className="btn-outline border-accent-red/60 text-accent-red hover:bg-accent-red/15 font-bold text-xs sm:text-sm !py-2 !px-4 flex items-center gap-1.5"
                     >
-                      <X size={16} />
-                      <span>✕ Vargus ebaõnnestus! (Pank {bank}p tiimile {teams[activeTeam]?.name})</span>
+                      <X size={15} />
+                      <span>Vargus ebaõnnestus ({teams[activeTeam]?.name})</span>
                     </button>
                     <button
                       type="button"
                       onClick={cancelSteal}
-                      className="btn-outline text-xs !py-1 !px-2.5 text-white/50 border-white/20"
+                      className="btn-outline text-xs !py-2 !px-3 text-white/55 border-white/15"
                     >
-                      Tühista vargus
+                      Tühista
                     </button>
                   </div>
                 )}
@@ -925,31 +997,31 @@ export default function RoosidesodaHost({
 
             {/* TURN TIMER BAR */}
             {turnTimer?.running && (
-              <div className="max-w-md mx-auto mb-6 p-3 rounded-2xl bg-black/60 border border-gold/40 shadow-xl space-y-2 text-center animate-in fade-in">
+              <div className="max-w-md mx-auto mb-6 p-3 rounded-xl bg-black/45 border border-white/15 space-y-2 text-center">
                 <div className="flex items-center justify-between text-xs px-1">
                   <span className="text-gold font-bold flex items-center gap-1.5">
                     <Clock size={14} />
-                    <span>Vastamisaeg:</span>
+                    <span>Vastamisaeg</span>
                   </span>
-                  <span className={`font-mono font-black text-lg ${timerRemaining !== null && timerRemaining <= 3 ? 'text-accent-red animate-pulse' : 'text-gold'}`}>
+                  <span className={`font-mono font-black text-lg tabular-nums ${timerRemaining !== null && timerRemaining <= 3 ? 'text-accent-red' : 'text-gold'}`}>
                     {timerRemaining !== null ? `${timerRemaining}s` : `${turnTimer.seconds}s`}
                   </span>
                   {isHost && (
                     <button
                       type="button"
                       onClick={stopTurnTimer}
-                      className="text-white/40 hover:text-white text-xs underline"
+                      className="text-white/50 hover:text-white text-xs underline"
                     >
                       Peata
                     </button>
                   )}
                 </div>
-                <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+                <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className={`h-full transition-all duration-300 rounded-full ${
+                    className={`h-full transition-all duration-200 rounded-full ${
                       timerRemaining !== null && timerRemaining <= 3
-                        ? 'bg-accent-red animate-pulse'
-                        : 'bg-gradient-to-r from-gold to-amber-500'
+                        ? 'bg-accent-red'
+                        : 'bg-gold'
                     }`}
                     style={{
                       width: timerRemaining !== null
@@ -963,15 +1035,18 @@ export default function RoosidesodaHost({
 
             {/* BANK DISPLAY WITH FLOATING POINTS */}
             <div className="flex justify-center mb-6 relative">
-              {state.lastBankAdded && Date.now() - state.lastBankAdded.at < 2200 && (
-                <div className="absolute -top-4 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-emerald-400 text-black font-black font-mono text-sm shadow-lg shadow-emerald-400/40 animate-bounce">
-                  +{state.lastBankAdded.amount}p
+              {state.lastBankAdded && (
+                <div
+                  key={state.lastBankAdded.at}
+                  className="floating-score-badge absolute -top-7 left-1/2 -translate-x-1/2 z-20 font-display font-black text-2xl text-emerald-300 tabular-nums"
+                >
+                  +{state.lastBankAdded.amount}
                 </div>
               )}
-              <div className={`px-10 py-4 text-center rounded-2xl border-2 border-dashed border-gold/60 bg-gold/10 shadow-[0_0_30px_rgba(223,179,66,0.15)] transition-all ${
-                animatingBank ? 'scale-95 opacity-50' : ''
+              <div className={`px-10 py-3.5 text-center rounded-2xl border border-gold/40 bg-[#0d1626] transition-opacity ${
+                animatingBank ? 'opacity-50' : ''
               }`}>
-                <div className="text-gold/70 text-xs uppercase tracking-widest mb-0.5">{t('bank')}</div>
+                <div className="text-gold/65 text-[11px] uppercase tracking-[0.22em] mb-0.5">{t('bank')}</div>
                 <div className="font-display text-5xl md:text-6xl font-black text-gold tabular-nums">
                   {animatingBank ? 0 : bank}
                 </div>
@@ -1046,12 +1121,12 @@ export default function RoosidesodaHost({
                               </span>
                             )}
                             <span className="inline-flex items-center justify-center px-3.5 py-1 rounded-xl bg-black/60 border border-gold/50 font-display font-black text-gold text-2xl md:text-3xl tabular-nums shadow-inner">
-                              {ans.points * round.multiplier}
+                              {ans.points * (round.multiplier || 1)}
                             </span>
                           </div>
                         ) : isCuriosity ? (
                           <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-lg bg-black/40 border border-white/10 font-mono text-white/60 text-lg tabular-nums">
-                            {ans.points * round.multiplier}
+                            {ans.points * (round.multiplier || 1)}
                           </span>
                         ) : (
                           <span className="text-white/10 font-display font-bold text-xl">--</span>
@@ -1130,8 +1205,9 @@ export default function RoosidesodaHost({
                   {/* Bank & Steal controls */}
                   <button
                     type="button"
+                    disabled={bank === 0 || Boolean(animatingBank)}
                     onClick={awardBank}
-                    className="btn-gold flex items-center gap-2"
+                    className="btn-gold flex items-center gap-2 disabled:opacity-40"
                     title="Anna pank aktiivsele tiimile (Kiirklahv: B)"
                   >
                     <Banknote size={16} /> {t('awardBank')} ({teams[activeTeam]?.name})
@@ -1158,16 +1234,6 @@ export default function RoosidesodaHost({
                   >
                     <Flame size={14} />
                     <span>Algusduell</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={triggerDuplicateAlert}
-                    className="btn-outline flex items-center gap-1.5 border-amber-500/50 text-amber-300 hover:bg-amber-500/10 font-bold text-xs"
-                    title="Teata korduvast / juba öeldud vastusest (Kiirklahv: J)"
-                  >
-                    <span>⚠️</span>
-                    <span>Juba laual (J)</span>
                   </button>
 
                   <button
@@ -1206,10 +1272,20 @@ export default function RoosidesodaHost({
                     {t('switchTeam')}
                   </button>
 
-                  <button type="button" onClick={prevRound} className="btn-outline text-sm">
+                  <button
+                    type="button"
+                    disabled={currentRoundIdx <= 0}
+                    onClick={prevRound}
+                    className="btn-outline text-sm disabled:opacity-35"
+                  >
                     ◄ {t('round')}
                   </button>
-                  <button type="button" onClick={nextRound} className="btn-outline flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={currentRoundIdx >= rounds.length - 1}
+                    onClick={nextRound}
+                    className="btn-outline flex items-center gap-1 disabled:opacity-35"
+                  >
                     {t('round')} ► <SkipForward size={14} />
                   </button>
 
@@ -1247,9 +1323,9 @@ export default function RoosidesodaHost({
               {teams.map((team, i) => (
                 <div
                   key={i}
-                  className={`card-panel p-4 text-center transition-all ${
-                    i === activeTeam ? 'border-gold shadow-gold ring-1 ring-gold/40' : 'border-white/10 opacity-85'
-                  } ${pulseTeam === i ? 'animate-pulse scale-105' : ''}`}
+                  className={`card-panel p-4 text-center border transition-colors bg-[#0d1626] ${
+                    i === activeTeam ? 'border-gold/70' : 'border-white/[0.08] opacity-85'
+                  } ${pulseTeam === i ? 'score-pulse' : ''}`}
                 >
                   {isHost ? (
                     <input
@@ -1291,14 +1367,12 @@ export default function RoosidesodaHost({
         )}
       </div>
 
-      {/* 3D STRIKE OVERLAY */}
+      {/* STRIKE OVERLAY */}
       {showStrikeOverlay && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs pointer-events-none animate-in zoom-in duration-150">
-          <div className="flex items-center gap-4 text-accent-red text-8xl md:text-[11rem] font-black drop-shadow-[0_0_60px_rgba(230,46,77,1)]">
-            {Array.from({ length: Math.min(strikes, 3) }).map((_, i) => (
-              <span key={i} className="animate-bounce" style={{ animationDelay: `${i * 100}ms` }}>
-                ✕
-              </span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs pointer-events-none">
+          <div className="flex items-center gap-5 text-accent-red text-8xl md:text-[10rem] font-black">
+            {Array.from({ length: Math.min(Math.max(strikes, 1), 3) }).map((_, i) => (
+              <span key={i}>✕</span>
             ))}
           </div>
         </div>
@@ -1306,13 +1380,12 @@ export default function RoosidesodaHost({
 
       {/* DUPLICATE ANSWER OVERLAY */}
       {state.duplicateAlert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm pointer-events-none animate-in zoom-in duration-200">
-          <div className="card-panel p-8 max-w-xl mx-4 text-center border-accent-red bg-red-950/90 shadow-[0_0_80px_rgba(230,46,77,1)] animate-bounce">
-            <div className="text-accent-red text-6xl mb-2 font-black">⚠️</div>
-            <h2 className="text-4xl md:text-6xl font-display font-black text-white drop-shadow-md tracking-wider">
-              JUBA ÖELDUD!
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm pointer-events-none">
+          <div className="card-panel p-8 max-w-xl mx-4 text-center border border-accent-red/70 bg-[#1a0b10] shadow-2xl">
+            <h2 className="text-4xl md:text-6xl font-display font-black text-white tracking-wider">
+              Juba öeldud!
             </h2>
-            <p className="text-amber-300 text-lg md:text-2xl font-bold mt-3">
+            <p className="text-amber-300 text-lg md:text-2xl font-semibold mt-3">
               {state.duplicateAlertText || 'See vastus on juba laual — ütle teine vastus!'}
             </p>
           </div>
@@ -1333,12 +1406,13 @@ export default function RoosidesodaHost({
           update({
             packData: { rounds: data.rounds, finalRound: data.finalRound },
             currentRoundIdx: 0,
-            revealed: [],
-            strikes: 0,
-            bank: 0,
             activeTeam: 0,
-            roundPhase: 'main',
-            showStrikeOverlay: false,
+            finalPhase: 'none',
+            finalTimerEndsAt: undefined,
+            p1: undefined,
+            p2: undefined,
+            confettiAt: undefined,
+            ...resetRoundFields(),
           })
         }}
         renderPreview={(data) => (
@@ -1372,12 +1446,21 @@ export default function RoosidesodaHost({
 
       {/* BUZZER QR MODAL */}
       {showBuzzQr && sessionCode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-          <div className="card-panel p-6 max-w-sm w-full text-center relative border-gold shadow-2xl animate-in zoom-in duration-150">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => setShowBuzzQr(false)}
+          role="presentation"
+        >
+          <div
+            className="card-panel p-6 max-w-sm w-full text-center relative border-white/15 bg-[#0d1626] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
             <button
               type="button"
               onClick={() => setShowBuzzQr(false)}
-              className="absolute top-3 right-3 text-white/40 hover:text-white p-1 rounded-full hover:bg-white/10"
+              className="absolute top-3 right-3 text-white/40 hover:text-white p-1.5 rounded-lg hover:bg-white/10"
               aria-label="Sulge"
             >
               <X size={18} />

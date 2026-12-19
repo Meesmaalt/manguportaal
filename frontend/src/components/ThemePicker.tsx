@@ -24,23 +24,24 @@ export default function ThemePicker() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="p-2 rounded-full border border-gold/30 text-gold/80 hover:bg-gold/10 transition"
-        title="Theme"
-        aria-label="Theme"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/15 text-slate-300 hover:text-white hover:border-white/30 transition-colors text-xs"
+        title="Teema"
+        aria-label="Teema"
       >
-        <Palette size={18} />
+        <Palette size={13} />
+        <span>Teema</span>
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-2 z-50 card-panel p-2 min-w-[200px] shadow-xl border-gold/40">
+          <div className="absolute right-0 bottom-full mb-2 z-50 bg-[#0d1626] border border-white/15 rounded-xl p-1.5 min-w-[180px] shadow-xl">
             {THEMES.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => pick(t.id)}
-                className={`w-full text-left px-3 py-2 rounded-lg text-sm transition ${
-                  theme === t.id ? 'bg-gold/20 text-gold font-bold' : 'text-white/80 hover:bg-white/5'
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors ${
+                  theme === t.id ? 'bg-gold/15 text-gold font-semibold' : 'text-slate-300 hover:bg-white/5 hover:text-white'
                 }`}
               >
                 {t.label[L]}

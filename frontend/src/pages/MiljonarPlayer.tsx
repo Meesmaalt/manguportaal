@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { pb, type GameSession } from '@/lib/pocketbase'
 import type { MiljonarState } from '@/games/miljonar/types'
 import MiljonarPlayerComponent from '@/games/miljonar/MiljonarPlayer'
-import { Loader2, Wifi, WifiOff } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 
 export default function MiljonarPlayer() {
   const { code: codeParam } = useParams<{ code: string }>()
@@ -13,7 +13,8 @@ export default function MiljonarPlayer() {
   const [state, setState] = useState<MiljonarState | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [conn, setConn] = useState<'ok' | 'off'>('ok')
+  const stateRef = useRef<MiljonarState | null>(null)
+  stateRef.current = state
 
   useEffect(() => {
     if (!code) {
@@ -24,6 +25,7 @@ export default function MiljonarPlayer() {
 
     let unsub: (() => void) | null = null
     let pollId: number | null = null
+    let cancelled = false
 
     async function connect() {
       setLoading(true)
@@ -34,24 +36,36 @@ export default function MiljonarPlayer() {
           filter: `code = "${code}"`,
         })
 
-        if (list.items.length > 0) {
-          const rec = list.items[0]
-          setSessionId(rec.id)
-          setState(rec.state as MiljonarState)
-          setIsLocal(false)
-          setConn('ok')
+        if (!list.items.length) throw new Error('Session not found')
+        const rec = list.items[0]
+        if (cancelled) return
+        setSessionId(rec.id)
+        setState(rec.state as MiljonarState)
+        setIsLocal(false)
 
-          unsub = await pb.collection('game_sessions').subscribe<GameSession>(rec.id, (e) => {
-            if (e.action === 'update') {
+        unsub = await pb
+          .collection('game_sessions')
+          .subscribe<GameSession>(rec.id, (e) => {
+            if (!cancelled && e.action === 'update') {
               setState(e.record.state as MiljonarState)
-              setConn('ok')
             }
           })
-        } else {
-          throw new Error('Cloud session not found')
+          .catch(() => () => {})
+
+        if (cancelled) {
+          unsub?.()
+          return
         }
+
+        pollId = window.setInterval(() => {
+          pb.collection('game_sessions')
+            .getOne<GameSession>(rec.id, { requestKey: null })
+            .then((r) => {
+              if (!cancelled) setState(r.state as MiljonarState)
+            })
+            .catch(() => {})
+        }, 3000)
       } catch {
-        // LocalStorage fallback
         let found = false
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i)
@@ -63,36 +77,29 @@ export default function MiljonarPlayer() {
               setState(data as MiljonarState)
               setIsLocal(true)
               found = true
-              setConn('ok')
 
               pollId = window.setInterval(() => {
                 const raw = localStorage.getItem(key!)
-                if (raw) {
-                  setState(JSON.parse(raw))
-                }
-              }, 600)
-
-              unsub = () => {
-                if (pollId) clearInterval(pollId)
-              }
+                if (raw && !cancelled) setState(JSON.parse(raw))
+              }, 700)
               break
             }
           } catch {}
         }
 
-        if (!found) {
+        if (!found && !cancelled) {
           setError('Mängu ei leitud selle koodiga. Kontrolli koodi või palu saatejuhil ekraani näidata.')
-          setConn('off')
         }
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     connect()
 
     return () => {
-      if (unsub) unsub()
+      cancelled = true
+      unsub?.()
       if (pollId) clearInterval(pollId)
     }
   }, [code])
@@ -100,9 +107,11 @@ export default function MiljonarPlayer() {
   async function updateState(
     partialOrFn: Partial<MiljonarState> | ((prev: MiljonarState) => MiljonarState)
   ) {
-    if (!state) return
+    const current = stateRef.current
+    if (!current) return
 
-    const nextState = typeof partialOrFn === 'function' ? partialOrFn(state) : { ...state, ...partialOrFn }
+    const nextState = typeof partialOrFn === 'function' ? partialOrFn(current) : { ...current, ...partialOrFn }
+    stateRef.current = nextState
     setState(nextState)
 
     if (isLocal && sessionId) {
@@ -110,31 +119,27 @@ export default function MiljonarPlayer() {
     } else if (sessionId) {
       try {
         await pb.collection('game_sessions').update(sessionId, { state: nextState })
-      } catch (err) {
-        console.error('Failed to sync audience vote:', err)
+      } catch {
+        // Silent retry happens via background polling
       }
     }
   }
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#030717] flex flex-col items-center justify-center text-gold p-4">
-        <Loader2 className="animate-spin mb-3 text-gold" size={40} />
-        <p className="font-display tracking-widest uppercase text-sm">Ühendan stuudioga...</p>
+      <div className="min-h-screen bg-[#060b16] flex flex-col items-center justify-center text-[#dfba58] p-4 text-sm">
+        <Loader2 className="animate-spin mb-2.5" size={28} />
+        <p className="tracking-widest uppercase text-xs">Ühendan stuudioga…</p>
       </div>
     )
   }
 
   if (error || !state) {
     return (
-      <div className="min-h-screen bg-[#030717] flex flex-col items-center justify-center p-6 text-center text-white">
-        <div className="text-4xl mb-3">💰</div>
-        <h2 className="text-xl font-bold font-display text-amber-400 mb-2">Miljonimäng</h2>
-        <p className="text-white/70 max-w-xs text-sm mb-6">{error || 'Mänguseanssi ei leitud'}</p>
-        <Link
-          to="/"
-          className="px-5 py-2.5 rounded-xl bg-blue-900/60 border border-blue-500/40 text-blue-200 text-sm font-semibold"
-        >
+      <div className="min-h-screen bg-[#060b16] flex flex-col items-center justify-center p-6 text-center text-white">
+        <h2 className="text-xl font-bold font-display text-[#dfba58] mb-2">Miljonimäng</h2>
+        <p className="text-white/65 max-w-xs text-sm mb-6">{error || 'Mänguseanssi ei leitud'}</p>
+        <Link to="/" className="btn-outline text-sm px-5 py-2.5">
           Tagasi avalehele
         </Link>
       </div>
@@ -142,18 +147,7 @@ export default function MiljonarPlayer() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#030717]">
-      <div className="fixed top-2 right-2 z-50">
-        {conn === 'ok' ? (
-          <span className="flex items-center gap-1 text-[10px] text-emerald-400/80 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-            <Wifi size={10} /> Live
-          </span>
-        ) : (
-          <span className="flex items-center gap-1 text-[10px] text-rose-400/80 bg-rose-950/60 border border-rose-500/30 px-2 py-0.5 rounded-full">
-            <WifiOff size={10} /> Offline
-          </span>
-        )}
-      </div>
+    <div className="min-h-screen bg-[#060b16]">
       <MiljonarPlayerComponent state={state} update={updateState} sessionCode={code} />
     </div>
   )

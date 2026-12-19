@@ -1,23 +1,19 @@
 import DealTurnStatus from './DealTurnStatus'
 import { useDealTurnClock } from './useDealTurnClock'
 import DealArena from './DealArena'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import type { KinnistuDealState } from './types'
-import { SET_SIZE, completeSets, bankTotal, makeToken, type PropColor } from './types'
+import { completeSets, bankTotal, makeToken, actionLabel } from './types'
 import { emptyPlayer, startGame, endTurn, resolvePay, skipDefend, hostMoveProperty } from './logic'
-import { CardFace, PlayerTableBoard, BankStrip } from './DealCards'
+import { CardFace } from './DealCards'
 import DealActionTheater from './DealActionTheater'
-import TvJoinPanel from '@/components/TvJoinPanel'
 import { playFx } from '@/lib/audio'
 import { shareSessionLinks } from '@/lib/stats'
 import SessionCodeBadge from '@/components/SessionCodeBadge'
 import GameToolbar from '@/components/GameToolbar'
-import { useI18n } from '@/i18n/I18nContext'
 import { appUrl } from '@/lib/config'
-import { Landmark, Copy, Check, UserPlus, Play, SkipForward, Trophy, Tv, ExternalLink } from 'lucide-react'
+import { Landmark, Copy, Check, UserPlus, Play, SkipForward, Trophy, Tv, ExternalLink, Eye, EyeOff, Wrench, Trash2 } from 'lucide-react'
 import { confettiBurst } from '@/lib/confettiBurst'
-
-import { actionLabel } from './types'
 
 type Props = {
   state: KinnistuDealState
@@ -30,7 +26,6 @@ type Props = {
 
 export default function KinnistuDealGame({ state, update, isHost = true, sessionCode, sessionId, receiveState }: Props) {
   const clockError = useDealTurnClock(state, sessionId, receiveState, isHost)
-  const { t } = useI18n()
   const { players, phase, current, log, winner, deck, playsLeft } = state
   const winSets = state.packData?.winSets ?? 3
   const code = sessionCode || state.code || ''
@@ -39,12 +34,36 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
   const [repairTo, setRepairTo] = useState(1)
   const [repairCard, setRepairCard] = useState('')
   const [showRepair, setShowRepair] = useState(false)
+  const [showPeek, setShowPeek] = useState(false)
+  const lastConfettiRef = useRef<number | undefined>(state.confettiAt)
 
   useEffect(() => {
-    if (phase === 'over' && state.confettiAt) {
+    if (phase === 'over' && state.confettiAt && state.confettiAt !== lastConfettiRef.current) {
+      lastConfettiRef.current = state.confettiAt
       confettiBurst({ particleCount: 140, spread: 75, y: 0.65 })
     }
   }, [phase, state.confettiAt])
+
+  // Hide host hand peek whenever active player changes so nobody sees spoilers
+  useEffect(() => {
+    setShowPeek(false)
+  }, [current, phase])
+
+  const rankedPlayers = useMemo(() => {
+    return players
+      .map((p, i) => {
+        const sets = completeSets(p)
+        const bank = bankTotal(p)
+        const propCount = Object.values(p.props || {}).reduce((acc, arr) => acc + (arr?.length ?? 0), 0)
+        return { p, i, sets, bank, propCount, isWinner: winner === i }
+      })
+      .sort((a, b) => {
+        if (a.isWinner !== b.isWinner) return a.isWinner ? -1 : 1
+        if (b.sets !== a.sets) return b.sets - a.sets
+        if (b.bank !== a.bank) return b.bank - a.bank
+        return b.propCount - a.propCount
+      })
+  }, [players, winner])
 
   function copyLink(token: string) {
     const url = appUrl(`/deal/${code}/${token}`)
@@ -104,6 +123,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
       pending: null,
       payFrom: undefined,
       payAmount: undefined,
+      paySelected: [],
       log: [`Host tühistas poolelioleva tegevuse`, ...log].slice(0, 16),
     })
   }
@@ -116,11 +136,16 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
       discard: [],
       current: 0,
       playsLeft: 0,
+      turnCount: 0,
       turnEndAt: undefined,
       lastEvent: null,
+      payFrom: undefined,
+      payAmount: undefined,
       paySelected: [],
       pending: null,
       winner: undefined,
+      confettiAt: undefined,
+      coachDismissed: false,
       players: players.map((p) => ({
         ...p,
         token: p.token || makeToken(),
@@ -140,10 +165,12 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
 
       {/* Header */}
       <div className="text-center mb-5">
-        <div className="inline-flex items-center gap-2 text-gold font-display text-2xl md:text-3xl font-black">
-          <Landmark /> Kinnistu Deal
+        <div className="inline-flex items-center gap-2.5 text-[#dfba58] font-display text-2xl md:text-3xl font-black tracking-tight">
+          <Landmark size={26} /> Kinnistu Deal
         </div>
-        <p className="text-white/50 text-sm mt-1">Kogu {winSets} kinnistukomplekti · igaüks mängib oma telefonis</p>
+        <p className="text-white/50 text-sm mt-1 tabular-nums">
+          Kogu {winSets} kinnistukomplekti · igaüks mängib oma telefonis
+        </p>
       </div>
 
       {/* Host Toolbar */}
@@ -161,9 +188,9 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
                     href={appUrl(`/ekraan/${code}`)}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn-outline text-xs flex items-center gap-1 border-gold/40 text-gold"
+                    className="btn-outline text-xs flex items-center gap-1 border-[#dfba58]/40 text-[#dfba58]"
                   >
-                    <Tv size={13} /> <ExternalLink size={12} /> TV ekraan
+                    <Tv size={13} /> TV ekraan
                   </a>
                 )}
               </div>
@@ -185,7 +212,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
                   </button>
                 )}
                 {phase !== 'turn' && phase !== 'discard_hand' && (
-                  <button type="button" className="btn-outline text-xs text-accent-red/80" onClick={hostCancelPending}>
+                  <button type="button" className="btn-outline text-xs text-rose-300 border-rose-400/35" onClick={hostCancelPending}>
                     Tühista tegevus
                   </button>
                 )}
@@ -194,7 +221,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
                     href={appUrl(`/ekraan/${code}`)}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn-outline text-xs flex items-center gap-1 border-white/20 text-white/70 ml-1"
+                    className="btn-outline text-xs flex items-center gap-1 border-white/15 text-white/70 ml-1"
                   >
                     <Tv size={12} /> TV
                   </a>
@@ -205,25 +232,26 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
         />
       )}
 
-      {/* LOBBY PHASE: Clean Host Setup & TV Panel */}
+      {/* LOBBY PHASE: TV Panel + Player QR Cards */}
       {isHost && phase === 'lobby' && code && (
-        <div className="card-panel border-gold/30 p-4 mb-6 max-w-2xl mx-auto">
+        <div className="rounded-2xl border border-[#dfba58]/30 bg-[#0b1526]/90 p-4 mb-6 max-w-2xl mx-auto">
           <div className="flex flex-wrap items-center gap-4">
             <div className="bg-white p-2 rounded-xl shrink-0">
               <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&ecc=M&margin=4&data=${encodeURIComponent(appUrl(`/ekraan/${code}`))}`}
                 alt="TV QR"
-                width={90}
-                height={90}
+                width={88}
+                height={88}
+                referrerPolicy="no-referrer"
                 className="block rounded"
               />
             </div>
             <div className="flex-1 min-w-0 space-y-1.5">
-              <div className="flex items-center gap-2 text-sm text-gold font-bold">
+              <div className="flex items-center gap-2 text-sm text-[#dfba58] font-bold">
                 <Tv size={16} /> Suur TV ekraan / projektor
               </div>
               <p className="text-xs text-white/60 leading-snug">
-                Ava telekas või teises aknas avalik laud. Mängijad näevad oma kaarte ainult oma telefonides.
+                Ava telekas avalik laud. Mängijad näevad oma kaarte ainult oma telefonides.
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <a href={appUrl(`/ekraan/${code}`)} target="_blank" rel="noreferrer" className="btn-gold text-xs flex items-center gap-1 !py-1.5 !px-3">
@@ -247,7 +275,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
                     }).catch(() => {})
                   }}
                 >
-                  {copied === 'share' ? '✓ Lingid kopeeritud' : 'Jaga mängijate lingid'}
+                  {copied === 'share' ? '✓ Lingid kopeeritud' : 'Kopeeri kõik lingid'}
                 </button>
               </div>
             </div>
@@ -255,189 +283,170 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
         </div>
       )}
 
-      {/* ACTIVE GAME: Turn & Action Status Banner */}
+      {/* ACTIVE GAME: Clean Status Bar */}
       {phase !== 'lobby' && phase !== 'over' && (
-        <div className="mb-5 rounded-2xl border-2 border-gold/40 bg-gradient-to-r from-gold/15 via-black/50 to-cyan-500/10 p-4 md:p-5 text-center shadow-lg">
+        <div className="mb-4 rounded-2xl border border-white/12 bg-[#0b1526]/90 px-4 py-3.5 text-center tabular-nums">
           {phase === 'turn' && (
-            <div>
-              <div className="text-xs uppercase tracking-widest text-gold/70 font-semibold mb-1">Aktiivne käik</div>
-              <p className="text-xl md:text-2xl font-display font-black text-gold">
-                {players[current]?.name}
-                <span className="text-white/60 text-sm md:text-base font-sans font-normal ml-3">
-                  · {playsLeft} käiku jäänud · pakis {deck.length} kaarti
+            <>
+              <div className="text-[11px] uppercase tracking-widest text-[#dfba58]/80 font-semibold mb-0.5">Aktiivne käik</div>
+              <p className="text-lg md:text-2xl font-display font-black text-white">
+                <span className="text-[#dfba58]">{players[current]?.name}</span>
+                <span className="text-white/50 text-xs md:text-sm font-sans font-medium ml-3">
+                  {playsLeft} käiku jäänud · pakis {deck.length} kaarti
                 </span>
               </p>
-            </div>
+            </>
           )}
           {phase === 'pick_rent_color' && state.pending && (
-            <div>
-              <div className="text-xs uppercase tracking-widest text-amber-400 font-semibold mb-1">Üüri valik</div>
-              <p className="text-xl font-display font-black text-amber-200">
-                {players[state.pending.from]?.name} valib üüri värvi või maja komplekti
+            <>
+              <div className="text-[11px] uppercase tracking-widest text-amber-300/90 font-semibold mb-0.5">Värvi valik</div>
+              <p className="text-lg md:text-xl font-display font-black text-amber-100">
+                {players[state.pending.from]?.name} valib üüri värvi või komplekti
               </p>
-            </div>
+            </>
           )}
           {phase === 'pick_target' && state.pending && (
-            <div>
-              <div className="text-xs uppercase tracking-widest text-amber-400 font-semibold mb-1">Sihtmärgi valik</div>
-              <p className="text-xl font-display font-black text-amber-100">
+            <>
+              <div className="text-[11px] uppercase tracking-widest text-cyan-300/90 font-semibold mb-0.5">Sihtmärgi valik</div>
+              <p className="text-lg md:text-xl font-display font-black text-white">
                 {players[state.pending.from]?.name} · {actionLabel(state.pending.action)}
-                {state.pending.color && state.payAmount == null && (
-                  <span className="text-white/60 text-base font-sans font-normal"> · valib vastast</span>
-                )}
+                <span className="text-white/50 text-sm font-sans font-normal"> · valib vastast</span>
               </p>
-            </div>
+            </>
           )}
           {phase === 'defend' && state.pending?.target != null && (
-            <div>
-              <div className="text-xs uppercase tracking-widest text-rose-400 font-semibold mb-1">Kaitse või lepi</div>
-              <p className="text-xl font-display font-black text-rose-200">
+            <>
+              <div className="text-[11px] uppercase tracking-widest text-rose-300/90 font-semibold mb-0.5">Kaitse või lepi</div>
+              <p className="text-lg md:text-xl font-display font-black text-rose-100">
                 {players[state.pending.responseIndex ?? state.pending.target]?.name} vastab tegevusele
               </p>
-            </div>
+            </>
           )}
           {phase === 'pay' && state.payFrom != null && (
-            <div>
-              <div className="text-xs uppercase tracking-widest text-emerald-400 font-semibold mb-1">Maksmine</div>
-              <p className="text-xl md:text-2xl font-display font-black text-emerald-200">
-                {players[state.payFrom]?.name} maksab <span className="text-gold">{state.payAmount}M</span>
+            <>
+              <div className="text-[11px] uppercase tracking-widest text-emerald-300/90 font-semibold mb-0.5">Maksmine</div>
+              <p className="text-lg md:text-2xl font-display font-black text-emerald-100">
+                {players[state.payFrom]?.name} maksab <span className="text-[#dfba58]">{state.payAmount}M</span>
                 {state.pending?.from != null && (
-                  <span className="text-white/60 text-base font-sans font-normal"> → {players[state.pending.from]?.name}</span>
+                  <span className="text-white/55 text-sm font-sans font-normal"> → {players[state.pending.from]?.name}</span>
                 )}
               </p>
-            </div>
+            </>
           )}
           {phase === 'pick_property' && state.pending && (
-            <div>
-              <div className="text-xs uppercase tracking-widest text-violet-400 font-semibold mb-1">Kinnistu valik</div>
-              <p className="text-xl font-display font-black text-violet-200">
+            <>
+              <div className="text-[11px] uppercase tracking-widest text-violet-300/90 font-semibold mb-0.5">Kinnistu valik</div>
+              <p className="text-lg md:text-xl font-display font-black text-violet-100">
                 {players[state.pending.from]?.name} valib kinnistut
               </p>
-            </div>
+            </>
           )}
-          {log[0] && <p className="text-xs text-white/50 mt-2 border-t border-white/10 pt-2">{log[0]}</p>}
         </div>
       )}
 
-      {/* First-turn coach reminder (collapsible) */}
+      {/* First-turn coach reminder */}
       {isHost && phase === 'turn' && !state.coachDismissed && (state.turnCount || 0) < 2 && (
-        <div className="card-panel border-cyan-400/40 bg-cyan-950/40 p-3 mb-4 max-w-xl mx-auto text-sm">
-          <p className="text-cyan-200 font-display text-sm mb-1">Esimese käigu meeldetuletus</p>
+        <div className="rounded-2xl border border-cyan-400/25 bg-[#0a1a28]/90 p-3.5 mb-4 max-w-xl mx-auto text-sm">
+          <p className="text-cyan-200 font-bold text-xs uppercase tracking-wider mb-1.5">Kiire meeldetuletus</p>
           <ol className="text-white/75 text-xs space-y-0.5 list-decimal list-inside">
-            <li>Võta 2 kaarti pakist (käigu alguses).</li>
-            <li>Mängi kuni 3 kaarti: raha → pank, kinnistu → rida, tegevus → vali sihtmärk.</li>
-            <li>Käe lõpuks max 7 kaarti — vali ise, millised ülejäägist ära viskad.</li>
-            <li>Kolmanda kaardi järel lõpeb käik 5 sekundi pärast; pooleliolev vastus või makse tuleb enne lahendada.</li>
+            <li>Käigu alguses võetakse automaatselt 2 kaarti pakist.</li>
+            <li>Mängi kuni 3 kaarti: raha → pank, kinnistu → rida, tegevus → vastasele.</li>
+            <li>Käe lõpuks jääb kätte max 7 kaarti.</li>
           </ol>
           <button
             type="button"
-            className="btn-outline text-xs mt-2"
-            onClick={() => update({ ...state, coachDismissed: true })}
+            className="btn-outline text-xs mt-2.5 !py-1 !px-3"
+            onClick={() => update({ coachDismissed: true })}
           >
             Sain aru
           </button>
         </div>
       )}
 
-      <DealTurnStatus state={state}/>
-      {clockError && <p role="alert" className="text-amber-200 text-sm mb-3">{clockError}</p>}
-      {/* Players table */}
-      {phase !== 'lobby' ? <DealArena state={state} /> : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
-        {players.map((p, i) => {
-          const sets = completeSets(p)
-          const active = phase !== 'lobby' && phase !== 'over' && i === current
-          return (
-            <div
-              key={p.token || i}
-              className={`rounded-2xl border p-3 md:p-4 ${
-                active ? 'border-gold bg-gold/10 shadow-[0_0_20px_rgba(223,179,66,0.2)]' : 'border-white/10 bg-black/35'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="font-display text-gold text-lg truncate">
-                  {active && <span className="text-accent-cyan mr-1">▶</span>}
-                  {p.name}
-                </div>
-                <div className="text-xs text-white/50 flex gap-2 shrink-0">
-                  <span className="text-emerald-300">{bankTotal(p)}M</span>
-                  <span className="text-gold">
-                    {sets}/{winSets}
-                  </span>
-                </div>
+      <DealTurnStatus state={state} />
+      {clockError && <p role="alert" className="text-amber-200 text-sm mb-3 text-center">{clockError}</p>}
+
+      {/* Game Table OR Lobby QR Grid */}
+      {phase !== 'lobby' ? (
+        <DealArena state={state} />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+          {players.map((p, i) => (
+            <div key={p.token || i} className="rounded-2xl border border-white/12 bg-[#0b1526]/85 p-4 flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/40 text-[#dfba58] text-xs font-black flex items-center justify-center shrink-0">
+                  {i + 1}
+                </span>
+                <input
+                  className="input-field text-sm flex-1 !py-1.5"
+                  value={p.name}
+                  onChange={(e) => rename(i, e.target.value)}
+                  placeholder="Mängija nimi"
+                  disabled={!isHost}
+                />
+                {isHost && players.length > 2 && (
+                  <button
+                    type="button"
+                    aria-label={`Eemalda ${p.name}`}
+                    className="p-1.5 rounded-lg text-white/40 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+                    onClick={() => removePlayer(i)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
 
-              {isHost && phase === 'lobby' && (
-                <div className="space-y-2 mb-2">
-                  <input
-                    className="input-field text-sm"
-                    value={p.name}
-                    onChange={(e) => rename(i, e.target.value)}
-                    placeholder="Mängija nimi"
-                  />
-                  <div className="flex items-start gap-3">
-                    <div className="shrink-0 bg-white p-1.5 rounded-lg shadow">
-                      <img
-                        src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&ecc=M&margin=4&data=${encodeURIComponent(appUrl(`/deal/${code}/${p.token}`))}`}
-                        alt="QR"
-                        width={88}
-                        height={88}
-                        className="block rounded"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0 space-y-1.5">
-                      <p className="text-[11px] text-white/55 leading-snug">
-                        Skanni või kopeeri — ainult see mängija näeb oma kaarte.
-                      </p>
-                      <button
-                        type="button"
-                        className="btn-outline text-[10px] !py-1 !px-2 flex items-center gap-1"
-                        onClick={() => copyLink(p.token)}
-                      >
-                        {copied === p.token ? <Check size={11} /> : <Copy size={11} />}
-                        {copied === p.token ? 'Link kopeeritud' : 'Kopeeri link'}
-                      </button>
-                      {players.length > 2 && (
-                        <button
-                          type="button"
-                          className="text-accent-red/70 text-[10px] block"
-                          onClick={() => removePlayer(i)}
-                        >
-                          Eemalda mängija
-                        </button>
-                      )}
-                    </div>
+              {isHost && (
+                <div className="flex items-center gap-3">
+                  <div className="shrink-0 bg-white p-1.5 rounded-lg">
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&ecc=M&margin=4&data=${encodeURIComponent(appUrl(`/deal/${code}/${p.token}`))}`}
+                      alt={`${p.name} QR`}
+                      width={82}
+                      height={82}
+                      referrerPolicy="no-referrer"
+                      className="block rounded"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <p className="text-[11px] text-white/55 leading-snug">
+                      Privaatne telefonilink — teised tema kaarte ei näe.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-outline text-[11px] !py-1.5 !px-2.5 inline-flex items-center gap-1.5"
+                      onClick={() => copyLink(p.token)}
+                    >
+                      {copied === p.token ? <Check size={12} className="text-emerald-300" /> : <Copy size={12} />}
+                      {copied === p.token ? 'Kopeeritud' : 'Kopeeri link'}
+                    </button>
                   </div>
                 </div>
               )}
-
-              {phase !== 'lobby' && (
-                <div className="mt-2">
-                  <PlayerTableBoard player={p} />
-                </div>
-              )}
-
-              {phase !== 'lobby' && isHost && (
-                <div className="mt-2">
-                  <p className="text-[10px] text-white/35 mb-1">
-                    {p.hand.length} käes · pank {bankTotal(p)}M
-                  </p>
-                  <BankStrip bank={p.bank} />
-                </div>
-              )}
             </div>
-          )
-        })}
-      </div>}
+          ))}
+
+          {isHost && players.length < 5 && (
+            <button
+              type="button"
+              onClick={addPlayer}
+              className="rounded-2xl border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.05] hover:border-[#dfba58]/50 p-4 flex flex-col items-center justify-center gap-2 text-white/55 hover:text-[#dfba58] transition-colors min-h-[150px]"
+            >
+              <UserPlus size={24} />
+              <span className="text-sm font-semibold">Lisa mängija ({players.length}/5)</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {phase === 'lobby' && isHost && (
         <div className="text-center space-y-3 mb-6">
           <p className="text-white/55 text-sm max-w-lg mx-auto leading-relaxed">
-            Lisa 2–5 mängijat. Igaüks skannib <strong className="text-gold">oma QR-koodi</strong> (või avab lingi).
-            Käsi on privaatne; teler näitab ainult lauda. Kui kõik on sees — alusta.
+            Lisa 2–5 mängijat. Igaüks avab <strong className="text-[#dfba58]">oma QR-lingi</strong> telefonis. Kui kõik on sees, alusta mängu.
           </p>
           <button
             type="button"
-            className="btn-gold text-lg px-8 py-3 inline-flex items-center gap-2"
+            className="btn-gold text-base md:text-lg px-9 py-3 inline-flex items-center gap-2"
             onClick={doStart}
             disabled={players.length < 2}
           >
@@ -450,103 +459,107 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
         <p className="text-center text-white/50 text-sm">Host valmistab mängijaid…</p>
       )}
 
+      {/* WINNER PODIUM */}
       {phase === 'over' && winner != null && (
-        <div className="card-panel border-gold/50 p-8 text-center mb-6">
-          <Trophy className="inline text-gold mb-2" size={40} />
-          <h2 className="font-display text-3xl text-gold font-black">{players[winner]?.name}</h2>
-          <p className="text-white/60 mt-1">Kogus {winSets} komplekti!</p>
+        <div className="rounded-2xl border border-[#dfba58]/45 bg-[#0b1526]/95 p-6 md:p-8 text-center mt-5 mb-6 tabular-nums">
+          <Trophy className="inline text-[#dfba58] mb-2" size={38} />
+          <h2 className="font-display text-3xl text-[#dfba58] font-black">{players[winner]?.name} võitis!</h2>
+          <p className="text-white/60 text-sm mt-1">Kogus {winSets} täiskomplekti</p>
+
+          <div className="max-w-md mx-auto mt-5 divide-y divide-white/10 rounded-xl border border-white/10 bg-black/25 overflow-hidden">
+            {rankedPlayers.map((entry, idx) => (
+              <div
+                key={entry.p.token}
+                className={`flex items-center justify-between px-4 py-2.5 text-sm ${idx === 0 ? 'bg-[#dfba58]/10 text-[#dfba58] font-bold' : 'text-white/80'}`}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <span className="w-5 text-left text-xs opacity-70">{idx + 1}.</span>
+                  <span className="truncate">{entry.p.name}</span>
+                </span>
+                <span className="flex items-center gap-3 text-xs shrink-0">
+                  <span>{entry.sets}/{winSets} kpl</span>
+                  <span className="text-emerald-300 font-bold">{entry.bank}M</span>
+                </span>
+              </div>
+            ))}
+          </div>
+
           {isHost && (
-            <button type="button" className="btn-gold mt-4" onClick={doStart}>
+            <button type="button" className="btn-gold mt-5 px-7" onClick={doStart}>
               Mängi uuesti
             </button>
           )}
         </div>
       )}
 
-      {phase === 'turn' && !isHost && (
-        <p className="text-center text-white/40 text-sm mb-4">
-          Mängijad mängivad oma telefonides. See on avalik laud.
-        </p>
-      )}
-
-      {isHost && phase === 'turn' && (
-        <p className="text-center text-white/45 text-xs mb-4 max-w-md mx-auto">
-          Mängijad mängivad ise oma linkidel. Host saab käigu lõpetada, kui keegi takerdub.
-        </p>
-      )}
-
-      {/* Host peek at current hand (optional help) */}
+      {/* Spoiler-free collapsible host hand peek */}
       {isHost && phase === 'turn' && players[current] && (
-        <div className="card-panel border-white/10 p-3 mb-4 opacity-80">
-          <p className="text-[10px] uppercase tracking-wide text-white/40 mb-2">
-            Host-vaade · {players[current].name} käsi (privaatne mängijale)
-          </p>
-          <div className="flex flex-wrap gap-1.5 justify-center">
-            {players[current].hand.map((c) => (
-              <CardFace key={c.id} card={c} />
-            ))}
-            {!players[current].hand.length && <span className="text-white/30 text-sm">tühi</span>}
-          </div>
+        <div className="max-w-3xl mx-auto mt-5">
+          <button
+            type="button"
+            className="btn-outline text-xs w-full flex items-center justify-center gap-2 border-white/15 text-white/65"
+            onClick={() => setShowPeek((v) => !v)}
+          >
+            {showPeek ? <EyeOff size={14} /> : <Eye size={14} />}
+            {showPeek
+              ? `Peida ${players[current].name} käsi`
+              : `Näita ${players[current].name} kätt (ainult host)`}
+          </button>
+          {showPeek && (
+            <div className="rounded-2xl border border-white/10 bg-[#0b1526]/90 p-3.5 mt-2">
+              <div className="flex flex-wrap gap-2 justify-center">
+                {players[current].hand.map((c) => (
+                  <CardFace key={c.id} card={c} small />
+                ))}
+                {!players[current].hand.length && <span className="text-white/35 text-sm">Käsi on tühi</span>}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      
+      {/* Host repair drawer */}
       {isHost && phase !== 'lobby' && phase !== 'over' && (
-        <div className="max-w-xl mx-auto mb-4">
+        <div className="max-w-xl mx-auto mt-3">
           <button
             type="button"
-            className="btn-outline text-xs w-full"
+            className="btn-outline text-xs w-full flex items-center justify-center gap-1.5 border-white/10 text-white/50"
             onClick={() => setShowRepair((v) => !v)}
           >
-            {showRepair ? 'Sulge parandus' : '🛠️ Paranda laud (host)'}
+            <Wrench size={13} />
+            {showRepair ? 'Sulge laua parandus' : 'Paranda laud (host)'}
           </button>
           {showRepair && (
-            <div className="card-panel border-white/15 p-3 mt-2 space-y-2">
-              <p className="text-[11px] text-white/45">Liiguta kinnistu ühelt mängijalt teisele (kui midagi valesti läks).</p>
+            <div className="rounded-2xl border border-white/12 bg-[#0b1526] p-3.5 mt-2 space-y-2.5">
+              <p className="text-[11px] text-white/50">Liiguta kinnistu ühelt mängijalt teisele, kui midagi läks sassi.</p>
               <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs text-white/50">
+                <label className="text-xs text-white/55">
                   Kellelt
-                  <select
-                    className="input-field text-sm mt-1"
-                    value={repairFrom}
-                    onChange={(e) => setRepairFrom(Number(e.target.value))}
-                  >
+                  <select className="input-field text-sm mt-1" value={repairFrom} onChange={(e) => setRepairFrom(Number(e.target.value))}>
                     {players.map((p, i) => (
-                      <option key={p.token} value={i}>
-                        {p.name}
-                      </option>
+                      <option key={p.token} value={i}>{p.name}</option>
                     ))}
                   </select>
                 </label>
-                <label className="text-xs text-white/50">
+                <label className="text-xs text-white/55">
                   Kellele
-                  <select
-                    className="input-field text-sm mt-1"
-                    value={repairTo}
-                    onChange={(e) => setRepairTo(Number(e.target.value))}
-                  >
+                  <select className="input-field text-sm mt-1" value={repairTo} onChange={(e) => setRepairTo(Number(e.target.value))}>
                     {players.map((p, i) => (
-                      <option key={p.token} value={i}>
-                        {p.name}
-                      </option>
+                      <option key={p.token} value={i}>{p.name}</option>
                     ))}
                   </select>
                 </label>
               </div>
-              <label className="text-xs text-white/50 block">
+              <label className="text-xs text-white/55 block">
                 Kinnistu
-                <select
-                  className="input-field text-sm mt-1"
-                  value={repairCard}
-                  onChange={(e) => setRepairCard(e.target.value)}
-                >
+                <select className="input-field text-sm mt-1" value={repairCard} onChange={(e) => setRepairCard(e.target.value)}>
                   <option value="">— vali —</option>
                   {players[repairFrom] &&
                     Object.values(players[repairFrom].props || {})
                       .flat()
-                      .map((c: any) => (
+                      .map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}
+                          {c.kind === 'property' ? c.name : c.id}
                         </option>
                       ))}
                 </select>
@@ -568,12 +581,10 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
         </div>
       )}
 
-      {log?.length > 0 && (
-        <div className="text-center space-y-0.5 mt-4">
-          {log.slice(0, 6).map((line, i) => (
-            <p key={i} className={`text-xs ${i === 0 ? 'text-gold/90' : 'text-white/30'}`}>
-              {line}
-            </p>
+      {log?.length > 1 && (
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-5 text-xs text-white/40">
+          {log.slice(1, 5).map((line, i) => (
+            <span key={i}>{line}</span>
           ))}
         </div>
       )}

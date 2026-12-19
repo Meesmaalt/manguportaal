@@ -3,15 +3,8 @@ import type { ActionKind, DealCard, PlayerBoard, PropColor } from './types'
 import { COLOR_STYLE, SET_SIZE, rentForSet, RENT_BY_COUNT, HOUSE_RENT_BONUS, HOTEL_RENT_BONUS } from './types'
 import {
   Coins,
-  Landmark,
   Sparkles,
-  Train,
-  Zap,
   Home,
-  Building2,
-  Trees,
-  Waves,
-  Mountain,
   KeyRound,
   Gift,
   Ban,
@@ -22,99 +15,107 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 
-const ACTION_META: Record<
+export const ACTION_META: Record<
   ActionKind,
-  { label: string; hint: string; Icon: typeof Sparkles; gradient: string; border: string; glow: string; badgeColor: string }
+  {
+    label: string
+    hint: string
+    detail: string
+    Icon: typeof Sparkles
+    surface: string
+    accent: string
+    badge: string
+  }
 > = {
   pass_go: {
     label: 'Mine edasi',
     hint: 'Võta +2 kaarti pakist',
+    detail: 'Annab kohe kaks uut kaarti pakist sinu kätte.',
     Icon: ScrollText,
-    gradient: 'from-sky-500 via-sky-700 to-slate-950',
-    border: 'border-sky-400/80',
-    glow: 'shadow-sky-500/25',
-    badgeColor: 'bg-sky-400/20 text-sky-200 border-sky-300/40',
+    surface: 'linear-gradient(155deg, #163a52 0%, #0b1b2b 58%, #071019 100%)',
+    accent: '#38bdf8',
+    badge: 'bg-sky-400/15 text-sky-200 border-sky-300/35',
   },
   rent: {
     label: 'Nõua üüri',
-    hint: 'Tänavate + maja/hotelli järgi',
+    hint: 'Ühe oma värvi järgi',
+    detail: 'Vali üks oma kinnistuvärv ja nõua üüri ühelt või kõigilt vastastelt.',
     Icon: KeyRound,
-    gradient: 'from-amber-500 via-orange-600 to-stone-950',
-    border: 'border-amber-300/80',
-    glow: 'shadow-amber-500/30',
-    badgeColor: 'bg-amber-400/20 text-amber-200 border-amber-300/40',
+    surface: 'linear-gradient(155deg, #4b3214 0%, #1e1710 60%, #0c0d11 100%)',
+    accent: '#f5b942',
+    badge: 'bg-amber-400/15 text-amber-200 border-amber-300/35',
   },
   debt: {
     label: 'Võlanõue',
-    hint: 'Vastane maksab sulle 5M',
+    hint: 'Üks vastane maksab 5M',
+    detail: 'Vali üks vastane — ta peab sulle maksma 5M pangast või kinnistutega.',
     Icon: Coins,
-    gradient: 'from-yellow-500 via-amber-700 to-stone-950',
-    border: 'border-yellow-300/80',
-    glow: 'shadow-yellow-500/25',
-    badgeColor: 'bg-yellow-400/20 text-yellow-200 border-yellow-300/40',
+    surface: 'linear-gradient(155deg, #49380f 0%, #1c1910 60%, #0b0d11 100%)',
+    accent: '#eab308',
+    badge: 'bg-yellow-400/15 text-yellow-200 border-yellow-300/35',
   },
   birthday: {
     label: 'Sünnipäev!',
-    hint: 'Kõik teised annavad 2M',
+    hint: 'Kõik maksavad sulle 2M',
+    detail: 'Iga teine mängija peab sulle maksma 2M.',
     Icon: Gift,
-    gradient: 'from-fuchsia-500 via-pink-700 to-purple-950',
-    border: 'border-pink-300/80',
-    glow: 'shadow-pink-500/30',
-    badgeColor: 'bg-pink-400/20 text-pink-200 border-pink-300/40',
+    surface: 'linear-gradient(155deg, #4b1d3f 0%, #1f1120 60%, #0c0b12 100%)',
+    accent: '#f472b6',
+    badge: 'bg-pink-400/15 text-pink-200 border-pink-300/35',
   },
   sly_deal: {
     label: 'Salakaup',
     hint: 'Varasta 1 vaba kinnistu',
+    detail: 'Võta vastaselt üks kinnistu, mis ei kuulu täiskomplekti.',
     Icon: Unlink,
-    gradient: 'from-slate-500 via-cyan-900 to-black',
-    border: 'border-cyan-400/80',
-    glow: 'shadow-cyan-500/30',
-    badgeColor: 'bg-cyan-400/20 text-cyan-200 border-cyan-300/40',
+    surface: 'linear-gradient(155deg, #133b42 0%, #0b1c22 60%, #070f14 100%)',
+    accent: '#22d3ee',
+    badge: 'bg-cyan-400/15 text-cyan-200 border-cyan-300/35',
   },
   forced_deal: {
     label: 'Sunnitud tehing',
-    hint: 'Vaheta 1 oma kinnistu vastasega',
+    hint: 'Vaheta 1 kinnistu',
+    detail: 'Vaheta üks oma vaba kinnistu vastase vaba kinnistu vastu.',
     Icon: ArrowLeftRight,
-    gradient: 'from-indigo-500 via-indigo-800 to-slate-950',
-    border: 'border-indigo-300/80',
-    glow: 'shadow-indigo-500/25',
-    badgeColor: 'bg-indigo-400/20 text-indigo-200 border-indigo-300/40',
+    surface: 'linear-gradient(155deg, #242b57 0%, #11152c 60%, #080b16 100%)',
+    accent: '#818cf8',
+    badge: 'bg-indigo-400/15 text-indigo-200 border-indigo-300/35',
   },
   deal_breaker: {
     label: 'Tehingumurdja',
-    hint: 'Varasta TERVE vastase komplekt!',
+    hint: 'Varasta terve komplekt!',
+    detail: 'Võta vastaselt terve valmis kinnistukomplekt koos maja ja hotelliga.',
     Icon: Sparkles,
-    gradient: 'from-violet-500 via-purple-700 to-black',
-    border: 'border-violet-300/90 ring-1 ring-violet-400/50',
-    glow: 'shadow-violet-500/40',
-    badgeColor: 'bg-violet-400/30 text-violet-100 border-violet-300/50',
+    surface: 'linear-gradient(155deg, #3c1f5c 0%, #190e2b 60%, #0b0814 100%)',
+    accent: '#c084fc',
+    badge: 'bg-purple-400/20 text-purple-100 border-purple-300/45',
   },
   just_say_no: {
     label: 'Ei, aitäh!',
-    hint: 'Tühista vastase rünnak või nõue',
+    hint: 'Tühista vastase käik',
+    detail: 'Mängi kaitseks, et tühistada suunatud rünnak või nõue. Saab panna ka panka.',
     Icon: Ban,
-    gradient: 'from-rose-500 via-red-800 to-stone-950',
-    border: 'border-rose-300/90 ring-1 ring-rose-400/50',
-    glow: 'shadow-rose-500/40',
-    badgeColor: 'bg-rose-400/30 text-rose-100 border-rose-300/50',
+    surface: 'linear-gradient(155deg, #511c27 0%, #220e15 60%, #0d080b 100%)',
+    accent: '#fb7185',
+    badge: 'bg-rose-400/20 text-rose-100 border-rose-300/45',
   },
   house: {
     label: 'Maja',
-    hint: 'Täiskomplektile · +3M üür',
+    hint: `Täiskomplektile · +${HOUSE_RENT_BONUS}M`,
+    detail: `Lisa täiskomplektile (mitte raudteele/kommunaalile) maja: üür tõuseb +${HOUSE_RENT_BONUS}M.`,
     Icon: Home,
-    gradient: 'from-emerald-500 via-green-700 to-emerald-950',
-    border: 'border-emerald-300/80',
-    glow: 'shadow-emerald-500/25',
-    badgeColor: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/40',
+    surface: 'linear-gradient(155deg, #143f2d 0%, #0b1f18 60%, #07100e 100%)',
+    accent: '#34d399',
+    badge: 'bg-emerald-400/15 text-emerald-200 border-emerald-300/35',
   },
   hotel: {
     label: 'Hotell',
-    hint: 'Ainult majaga komplektile · +4M üür',
+    hint: `Majaga komplektile · +${HOTEL_RENT_BONUS}M`,
+    detail: `Lisa majaga komplektile hotell: üür tõuseb +${HOTEL_RENT_BONUS}M.`,
     Icon: Hotel,
-    gradient: 'from-teal-400 via-cyan-700 to-slate-950',
-    border: 'border-teal-300/80',
-    glow: 'shadow-teal-500/25',
-    badgeColor: 'bg-teal-400/20 text-teal-200 border-teal-300/40',
+    surface: 'linear-gradient(155deg, #123e42 0%, #0a1f24 60%, #061014 100%)',
+    accent: '#2dd4bf',
+    badge: 'bg-teal-400/15 text-teal-200 border-teal-300/35',
   },
 }
 
@@ -125,130 +126,167 @@ export function CardFace({
   onClick,
   disabled,
   selected,
+  targetable,
 }: {
   card: DealCard
   small?: boolean
-  /** player hand — bigger touch targets */
   large?: boolean
   onClick?: () => void
   disabled?: boolean
   selected?: boolean
+  targetable?: boolean
 }) {
   const size = large
-    ? 'w-[7.5rem] h-[10.5rem] text-[0.82rem] sm:w-[8.25rem] sm:h-[11.5rem] sm:text-[0.88rem]'
+    ? 'w-[7.4rem] h-[10.4rem] text-[0.8rem] sm:w-[8.35rem] sm:h-[11.6rem] sm:text-[0.86rem]'
     : small
-      ? 'w-[5.25rem] h-[7.25rem] text-[0.64rem]'
-      : 'w-[6.75rem] h-[9.25rem] text-[0.76rem]'
+      ? 'w-[5.35rem] h-[7.45rem] text-[0.64rem]'
+      : 'w-[6.75rem] h-[9.35rem] text-[0.74rem]'
 
   const base =
-    `group relative overflow-hidden rounded-2xl border-2 select-none transition-all duration-200 shrink-0 ${size} ` +
+    `group relative overflow-hidden rounded-[14px] border select-none transition-all duration-200 shrink-0 tabular-nums ${size} ` +
     (onClick && !disabled
-      ? ' cursor-pointer hover:-translate-y-1.5 hover:shadow-2xl active:scale-95 active:translate-y-0'
+      ? ' cursor-pointer hover:-translate-y-1.5 hover:shadow-[0_14px_28px_rgba(0,0,0,0.55)] active:scale-95 active:translate-y-0'
       : '') +
-    (disabled ? ' opacity-40 pointer-events-none grayscale-[40%]' : '') +
+    (disabled ? ' opacity-40 pointer-events-none grayscale-[35%]' : '') +
     (selected
-      ? ' ring-4 ring-gold border-gold scale-105 shadow-[0_0_25px_rgba(223,179,66,0.6)] z-10'
-      : ' shadow-lg')
+      ? ' ring-2 ring-[#dfba58] border-[#dfba58] -translate-y-1 shadow-[0_0_22px_rgba(223,186,88,0.45)] z-10'
+      : targetable
+        ? ' ring-2 ring-cyan-300 border-cyan-200 shadow-[0_0_20px_rgba(103,232,249,0.45)] z-10'
+        : ' shadow-[0_8px_20px_rgba(0,0,0,0.42)]')
 
-  // 1. MONEY CARD
+  // 1. MONEY CARD — tailored treasury bill
   if (card.kind === 'money') {
+    const tone =
+      card.value >= 10
+        ? { bg: 'linear-gradient(155deg, #2e2411 0%, #17130a 58%, #0a0b0e 100%)', rim: '#dfba58', ink: '#f8e5aa', badge: 'border-[#dfba58]/50 bg-[#dfba58]/15' }
+        : card.value >= 5
+          ? { bg: 'linear-gradient(155deg, #1b2847 0%, #0d1629 58%, #070b14 100%)', rim: '#7aa7f7', ink: '#dce8ff', badge: 'border-blue-300/45 bg-blue-400/15' }
+          : card.value >= 3
+            ? { bg: 'linear-gradient(155deg, #133936 0%, #0a1f20 58%, #061012 100%)', rim: '#4dd4b0', ink: '#cbfaf0', badge: 'border-teal-300/45 bg-teal-400/15' }
+            : { bg: 'linear-gradient(155deg, #143827 0%, #0a1e16 58%, #06100d 100%)', rim: '#58c98a', ink: '#d6f9e4', badge: 'border-emerald-300/45 bg-emerald-400/15' }
+
     return (
       <button
         type="button"
         disabled={disabled || !onClick}
         onClick={onClick}
-        className={`${base} border-emerald-300/80 bg-gradient-to-br from-emerald-500 via-emerald-700 to-emerald-950 text-white`}
+        className={`${base} text-white`}
+        style={{ background: tone.bg, borderColor: selected ? '#dfba58' : `${tone.rim}88` }}
       >
-        {/* Holographic gloss sweep */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/15 to-transparent pointer-events-none" />
-        <div className="absolute -right-4 -top-4 w-16 h-16 rounded-full bg-white/15 blur-sm pointer-events-none" />
-        <div className="absolute -left-4 -bottom-4 w-16 h-16 rounded-full bg-black/25 pointer-events-none" />
-
-        {/* Guilloche border frame */}
-        <div className="absolute inset-1 rounded-xl border border-emerald-300/30 pointer-events-none flex flex-col justify-between p-1.5">
-          <div className="flex justify-between items-center text-[0.6rem] font-black text-emerald-200">
+        {/* Subtle inset hairline frame */}
+        <div
+          className="absolute inset-[5px] rounded-[10px] border pointer-events-none flex flex-col justify-between p-1.5"
+          style={{ borderColor: `${tone.rim}44` }}
+        >
+          <div className="flex justify-between items-center font-black leading-none" style={{ color: tone.ink, fontSize: small ? '0.56rem' : '0.66rem' }}>
             <span>{card.value}M</span>
-            <span>{card.value}M</span>
+            <span className="opacity-45">KD</span>
           </div>
-          <div className="flex justify-between items-center text-[0.6rem] font-black text-emerald-200">
-            <span>{card.value}M</span>
+          <div className="flex justify-between items-center font-black leading-none" style={{ color: tone.ink, fontSize: small ? '0.56rem' : '0.66rem' }}>
+            <span className="opacity-45">KD</span>
             <span>{card.value}M</span>
           </div>
         </div>
 
-        {/* Card Center Medallion */}
+        {/* Center medallion */}
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 z-[1]">
-          <div className="w-12 h-12 rounded-full bg-gradient-to-b from-emerald-200/40 to-emerald-900/60 flex items-center justify-center border-2 border-emerald-200/60 shadow-inner">
-            <Coins size={large ? 24 : small ? 16 : 20} className="text-emerald-50 drop-shadow" />
+          <div className={`flex items-center justify-center rounded-full border ${tone.badge} ${small ? 'w-8 h-8' : 'w-11 h-11'}`}>
+            <span className={`font-display font-black leading-none ${small ? 'text-base' : 'text-2xl'}`} style={{ color: tone.ink }}>
+              M
+            </span>
           </div>
-          <span className="font-display font-black text-3xl sm:text-4xl leading-none text-emerald-50 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
+          <span
+            className={`font-display font-black leading-none tracking-tight ${large ? 'text-[2.15rem]' : small ? 'text-xl' : 'text-3xl'}`}
+            style={{ color: tone.ink }}
+          >
             {card.value}
           </span>
-          <span className="text-[0.6rem] uppercase tracking-[0.18em] text-emerald-100 font-black drop-shadow-sm">
-            miljonit
-          </span>
+          {!small && (
+            <span className="text-[0.54rem] uppercase tracking-[0.2em] font-bold opacity-65" style={{ color: tone.ink }}>
+              miljonit
+            </span>
+          )}
         </div>
       </button>
     )
   }
 
-  // 2. PROPERTY CARD
+  // 2. PROPERTY CARD — title deed with full mini rent ladder
   if (card.kind === 'property') {
     const st = COLOR_STYLE[card.color]
-    const rentTable = RENT_BY_COUNT[card.color] || []
+    const rentSteps = (RENT_BY_COUNT[card.color] || []).slice(1)
 
     return (
       <button
         type="button"
         disabled={disabled || !onClick}
         onClick={onClick}
-        className={`${base} border-white/30 text-white`}
+        className={`${base} text-white`}
         style={{
-          background: `linear-gradient(165deg, ${st.bg} 0%, ${st.bg}dd 30%, #0d1522 75%, #05080f 100%)`,
+          background: 'linear-gradient(170deg, #162235 0%, #0d1522 65%, #070b12 100%)',
+          borderColor: selected ? '#dfba58' : targetable ? '#67e8f9' : 'rgba(255,255,255,0.2)',
         }}
       >
-        {/* Holographic sheen */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
-
-        {/* Top colored lacquer ribbon */}
+        {/* Top lacquer color header */}
         <div
-          className="absolute top-0 inset-x-0 h-5 flex items-center justify-between px-2 shadow-md z-[2]"
-          style={{ background: st.bg, borderBottom: '1px solid rgba(255,255,255,0.3)' }}
+          className={`absolute top-0 inset-x-0 flex items-center justify-between px-1.5 z-[2] ${small ? 'h-4' : 'h-5'}`}
+          style={{ background: st.bg, borderBottom: '1px solid rgba(255,255,255,0.22)' }}
         >
-          <span className="text-[0.58rem] font-black uppercase tracking-wider text-white drop-shadow">
+          <span className="text-[0.54rem] font-black uppercase tracking-wider text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] truncate">
             {st.label}
           </span>
-          <span className="text-[0.58rem] font-display font-black text-gold">
+          <span className="text-[0.54rem] font-bold text-white/95 bg-black/30 rounded px-1 leading-tight">
             {SET_SIZE[card.color]} tk
           </span>
         </div>
 
-        {/* Card Body */}
-        <div className="absolute inset-0 flex flex-col items-center justify-between p-2 pt-6 pb-2 z-[1]">
-          {/* Icon Badge */}
+        {/* Body */}
+        <div className={`absolute inset-0 flex flex-col items-center justify-between z-[1] ${small ? 'px-1.5 pt-5 pb-1.5' : 'px-2 pt-6 pb-2'}`}>
+          {/* Architectural emblem */}
           <div
-            className="w-14 h-14 rounded-xl flex items-center justify-center border border-white/30 shadow-md"
-            style={{ background: `linear-gradient(135deg, ${st.bg}88 0%, rgba(0,0,0,0.5) 100%)` }}
+            className={`rounded-lg flex items-center justify-center border border-white/10 ${small ? 'w-10 h-10' : large ? 'w-14 h-14' : 'w-12 h-12'}`}
+            style={{ background: `linear-gradient(150deg, ${st.bg}33 0%, rgba(4,8,15,0.55) 100%)` }}
           >
             <StreetBuilding color={card.color} />
           </div>
 
-          {/* Street Name */}
-          <span className="font-bold leading-tight text-center line-clamp-2 px-0.5 text-white text-[0.84em] sm:text-[0.96em] drop-shadow">
+          {/* Street name */}
+          <span className={`font-bold leading-[1.15] text-center line-clamp-2 text-slate-50 ${small ? 'text-[0.62rem]' : 'text-[0.8em]'}`}>
             {card.name}
           </span>
 
-          {/* Value + Rent hint */}
-          <div className="w-full flex items-center justify-between px-1 pt-1 border-t border-white/15 text-[0.62rem]">
-            <span className="text-white/60">Üür: <strong className="text-emerald-300">{rentTable[1] || 1}M…</strong></span>
-            <span className="font-display text-gold font-black text-sm">{card.value}M</span>
+          {/* Bottom rent ladder + value */}
+          <div className="w-full pt-1 border-t border-white/12 flex items-center justify-between gap-1">
+            {small ? (
+              <span className="text-[0.52rem] font-semibold text-emerald-300/95">
+                {rentSteps[0]}–{rentSteps[rentSteps.length - 1]}M
+              </span>
+            ) : (
+              <div className="flex items-center gap-[3px] min-w-0">
+                {rentSteps.map((r, idx) => (
+                  <span
+                    key={idx}
+                    className={`px-1 py-[1px] rounded text-[0.52rem] font-bold leading-none ${
+                      idx === rentSteps.length - 1
+                        ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-300/35'
+                        : 'bg-white/8 text-white/75'
+                    }`}
+                  >
+                    {r}
+                  </span>
+                ))}
+              </div>
+            )}
+            <span className={`font-display font-black text-[#dfba58] leading-none shrink-0 ${small ? 'text-[0.68rem]' : 'text-[0.82rem]'}`}>
+              {card.value}M
+            </span>
           </div>
         </div>
       </button>
     )
   }
 
-  // 3. ACTION CARD
+  // 3. ACTION CARD — clean satin card with crisp accent
   const meta = ACTION_META[card.action]
   const Icon = meta.Icon
 
@@ -257,34 +295,40 @@ export function CardFace({
       type="button"
       disabled={disabled || !onClick}
       onClick={onClick}
-      className={`${base} bg-gradient-to-br ${meta.gradient} ${meta.border} text-white shadow-lg ${meta.glow}`}
+      className={`${base} text-white`}
+      style={{
+        background: meta.surface,
+        borderColor: selected ? '#dfba58' : `${meta.accent}70`,
+      }}
     >
-      {/* Light sheen & background glow */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.25),transparent_60%)] pointer-events-none" />
-      <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-white/10 blur-sm pointer-events-none" />
+      {/* Top accent hairline */}
+      <div className="absolute top-0 inset-x-0 h-[3px]" style={{ background: meta.accent }} />
 
-      {/* Action header tag */}
-      <div className="absolute top-1.5 inset-x-2 flex justify-between items-center text-[0.55rem] font-bold text-white/70 uppercase tracking-widest z-[2]">
-        <span>Tegevus</span>
-        <span className="text-gold font-display font-black">{card.value}M</span>
+      {/* Header row */}
+      <div className="absolute top-1.5 inset-x-2 flex justify-between items-center text-[0.52rem] font-bold uppercase tracking-wider text-white/60 z-[2]">
+        <span>{small ? 'Käik' : 'Tegevus'}</span>
+        <span className="text-[#dfba58] font-display font-black text-[0.68rem]">{card.value}M</span>
       </div>
 
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-2 pt-4 z-[1]">
-        <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shadow-md ${meta.badgeColor}`}>
-          <Icon size={large ? 24 : small ? 16 : 20} className="drop-shadow" />
+      {/* Main emblem & copy */}
+      <div className={`absolute inset-0 flex flex-col items-center justify-center gap-1.5 z-[1] ${small ? 'p-1.5 pt-4' : 'p-2 pt-5'}`}>
+        <div className={`rounded-xl border flex items-center justify-center ${meta.badge} ${small ? 'w-8 h-8' : large ? 'w-12 h-12' : 'w-10 h-10'}`}>
+          <Icon size={large ? 24 : small ? 15 : 19} strokeWidth={2.2} />
         </div>
-        <span className="font-black leading-tight text-center line-clamp-2 px-0.5 text-[0.88em] sm:text-[0.98em] text-white drop-shadow">
+        <span className={`font-extrabold leading-[1.12] text-center line-clamp-2 text-white ${small ? 'text-[0.64rem]' : 'text-[0.88em]'}`}>
           {meta.label}
         </span>
-        <span className="text-[0.6rem] text-white/90 text-center leading-tight px-1 font-medium line-clamp-2">
-          {meta.hint}
-        </span>
+        {!small && (
+          <span className="text-[0.58rem] text-white/75 text-center leading-tight px-0.5 line-clamp-2">
+            {meta.hint}
+          </span>
+        )}
       </div>
     </button>
   )
 }
 
-/** Full property set strip — readable street names + rent preview + celebration ribbon */
+/** Full property set strip — readable street names + rent preview + complete badge */
 export function PropertySetRow({
   color,
   cards,
@@ -313,68 +357,57 @@ export function PropertySetRow({
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`relative w-full text-left rounded-2xl border-2 overflow-hidden transition-all duration-200 ${
+      className={`relative w-full text-left rounded-xl border overflow-hidden transition-all duration-150 tabular-nums ${
         highlight
-          ? 'ring-4 ring-gold border-gold shadow-[0_0_20px_rgba(223,179,66,0.5)] scale-[1.01]'
+          ? 'ring-2 ring-[#dfba58] border-[#dfba58] shadow-[0_0_18px_rgba(223,186,88,0.35)]'
           : done
-            ? 'border-gold/80 shadow-[0_0_16px_rgba(223,179,66,0.35)] bg-gradient-to-r from-amber-950/40 via-black/50 to-black/60'
-            : 'border-white/15 bg-black/40 hover:border-white/30'
-      } ${onClick ? 'cursor-pointer hover:scale-[1.02] active:scale-[0.99]' : ''}`}
-      style={{
-        background: `linear-gradient(90deg, ${st.bg}ee 0%, ${st.bg}55 35%, #080f1a 100%)`,
-      }}
+            ? 'border-[#dfba58]/60 bg-[#0e1726]'
+            : 'border-white/12 bg-[#0a1220] hover:border-white/25'
+      } ${onClick ? 'cursor-pointer active:scale-[0.99]' : ''}`}
     >
-      {/* Set complete golden shimmer bar */}
-      {done && (
-        <div className="absolute top-0 right-0 px-2 py-0.5 rounded-bl-xl bg-gradient-to-r from-amber-500 to-gold text-black font-display font-black text-[0.65rem] uppercase tracking-wider flex items-center gap-1 shadow-md z-[2]">
-          <CheckCircle2 size={11} className="text-black" />
-          <span>Täiskomplekt!</span>
+      <div className="h-[3px] w-full" style={{ background: st.bg }} />
+
+      <div className="px-3 py-2 flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: st.bg }} />
+            <span className="text-xs font-extrabold uppercase tracking-wider text-white">
+              {st.label}
+            </span>
+            {done && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#dfba58]/20 text-[#dfba58] text-[0.62rem] font-bold">
+                <CheckCircle2 size={10} /> Täis
+              </span>
+            )}
+            {building === 'house' && (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 text-[0.62rem] font-bold">
+                Maja +{HOUSE_RENT_BONUS}M
+              </span>
+            )}
+            {building === 'hotel' && (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 text-[0.62rem] font-bold">
+                Hotell +{HOTEL_RENT_BONUS}M
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className={`text-xs font-black ${done ? 'text-[#dfba58]' : 'text-white/75'}`}>
+              {cards.length}/{need}
+            </span>
+            {showRent && rent > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[0.68rem] font-bold">
+                {rent}M
+              </span>
+            )}
+          </div>
         </div>
-      )}
 
-      <div className="flex items-stretch min-h-[4rem]">
-        {/* Color accent bar */}
-        <div
-          className="w-3 shrink-0 shadow-inner"
-          style={{ background: st.bg }}
-        />
-
-        <div className="flex-1 px-3 py-2 min-w-0 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-black uppercase tracking-wider text-white drop-shadow">
-                {st.label}
-              </span>
-              {building === 'house' && (
-                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-600/80 border border-emerald-300/40 text-emerald-100 text-[0.65rem] font-black">
-                  🏠 Maja (+{HOUSE_RENT_BONUS}M)
-                </span>
-              )}
-              {building === 'hotel' && (
-                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-rose-600/80 border border-rose-300/40 text-rose-100 text-[0.65rem] font-black">
-                  🏨 Hotell (+{HOTEL_RENT_BONUS}M)
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className={`text-sm font-black font-display ${done ? 'text-gold' : 'text-white/80'}`}>
-                {cards.length}/{need}
-              </span>
-              {showRent && rent > 0 && (
-                <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-black">
-                  üür {rent}M
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="text-xs sm:text-sm font-semibold text-white/95 leading-snug mt-1 truncate">
-            {cards
-              .map((c) => (c.kind === 'property' ? c.name : ''))
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
+        <div className="text-xs font-medium text-white/80 leading-snug truncate">
+          {cards
+            .map((c) => (c.kind === 'property' ? c.name : ''))
+            .filter(Boolean)
+            .join(' · ')}
         </div>
       </div>
     </Tag>
@@ -391,7 +424,6 @@ export function PlayerTableBoard({
   return <PropertyCity player={player} compact={compact} />
 }
 
-/** Color progress chip — big enough to read at party distance */
 export function PropPile({
   color,
   cards,
@@ -408,36 +440,27 @@ export function PropPile({
 
   return (
     <div
-      className={`relative rounded-xl border-2 px-2.5 py-1.5 min-w-[3.85rem] text-center shadow-md transition-all duration-200 ${
-        done
-          ? 'border-gold bg-gradient-to-b from-amber-900/60 to-black/80 shadow-[0_0_14px_rgba(223,179,66,0.4)] scale-105'
-          : 'border-white/20 bg-black/40'
+      className={`relative rounded-lg border px-2 py-1 min-w-[3.4rem] text-center tabular-nums ${
+        done ? 'border-[#dfba58]/70 bg-[#dfba58]/10' : 'border-white/15 bg-black/35'
       }`}
-      style={{
-        background: done
-          ? undefined
-          : `linear-gradient(160deg, ${st.bg} 0%, ${st.bg}88 40%, #0a0f18 100%)`,
-      }}
       title={`${st.label} ${n}/${need}`}
     >
-      <div className="text-[0.6rem] font-black uppercase tracking-wider text-white/95 leading-none mb-1 drop-shadow">
+      <div className="h-[2px] w-full rounded-full mb-1" style={{ background: st.bg }} />
+      <div className="text-[0.55rem] font-bold uppercase tracking-wider text-white/75 leading-none mb-0.5">
         {st.label.slice(0, 4)}
       </div>
-
-      <div className={`font-display font-black text-base leading-none ${done ? 'text-gold' : 'text-white'}`}>
+      <div className={`font-display font-black text-sm leading-none ${done ? 'text-[#dfba58]' : 'text-white'}`}>
         {n}/{need}
       </div>
-
       {building && (
-        <div className="text-[0.7rem] mt-0.5 leading-none">
-          {building === 'hotel' ? '🏨' : '🏠'}
+        <div className="text-[0.58rem] mt-0.5 font-bold text-emerald-300 leading-none">
+          {building === 'hotel' ? 'Hotell' : 'Maja'}
         </div>
       )}
     </div>
   )
 }
 
-/** All colors at a glance */
 export function ColorProgressGrid({ player }: { player: PlayerBoard }) {
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -455,26 +478,27 @@ export function ColorProgressGrid({ player }: { player: PlayerBoard }) {
 
 export function BankStrip({ bank }: { bank: DealCard[] }) {
   if (!bank.length) {
-    return <p className="text-white/35 text-xs italic">Pank tühi</p>
+    return <p className="text-white/35 text-xs">Pank tühi</p>
   }
 
   const sorted = [...bank].sort((a, b) => a.value - b.value)
   const total = bank.reduce((acc, c) => acc + c.value, 0)
 
   return (
-    <div className="flex flex-wrap gap-1.5 items-center">
+    <div className="flex flex-wrap gap-1.5 items-center tabular-nums">
       {sorted.map((c, i) => (
         <span
           key={`${c.id}-${i}`}
-          className="inline-flex items-center justify-center min-w-[2.25rem] h-8 px-2 rounded-xl bg-gradient-to-b from-emerald-600 to-emerald-900 border border-emerald-300/40 text-emerald-50 font-display font-black text-sm shadow-md"
+          className={`inline-flex items-center justify-center min-w-[2.1rem] h-7 px-1.5 rounded-md border text-xs font-black ${
+            c.value >= 10
+              ? 'border-[#dfba58]/55 bg-[#dfba58]/15 text-[#f4df9e]'
+              : 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
+          }`}
         >
           {c.value}M
         </span>
       ))}
-      <span className="text-xs font-bold text-emerald-300 ml-1">
-        = {total}M
-      </span>
+      <span className="text-xs font-bold text-emerald-300 ml-1">= {total}M</span>
     </div>
   )
 }
-

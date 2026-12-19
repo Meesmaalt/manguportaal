@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   DISPLAY_FONTS,
   type DisplayFontId,
@@ -6,8 +6,7 @@ import {
   getGameSettings,
   saveGameSettings,
 } from '@/lib/gameSettings'
-import { X, Tv, Clock, Volume2, Check, BookOpen, Brain, Sliders, RotateCcw } from 'lucide-react'
-import { playFx } from '@/lib/audio'
+import { X, Tv, Clock, Check, BookOpen, Brain, Sliders } from 'lucide-react'
 
 type Props = {
   open: boolean
@@ -24,7 +23,7 @@ export default function GameSettingsModal({
   currentFont,
   onSave,
 }: Props) {
-  const [settings, setSettings] = useState<KuldvillakSettings>(() => {
+  function buildSettings(): KuldvillakSettings {
     const base = getGameSettings('kuldvillak')
     return {
       ...base,
@@ -35,7 +34,23 @@ export default function GameSettingsModal({
         base.displayFont ||
         'cinzel',
     }
-  })
+  }
+
+  const [settings, setSettings] = useState<KuldvillakSettings>(buildSettings)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useEffect(() => {
+    if (!open) return
+    setSettings(buildSettings())
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // Intentionally only re-seed when modal transitions open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   if (!open) return null
 
@@ -46,15 +61,22 @@ export default function GameSettingsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+      onClick={onClose}
+      role="presentation"
+    >
       <div
-        className="card-panel max-w-xl w-full p-5 sm:p-6 border-gold/50 shadow-2xl relative max-h-[90vh] overflow-y-auto"
+        className="card-panel max-w-xl w-full p-5 sm:p-6 border-white/15 bg-[#0d1626] shadow-2xl relative max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 text-white/50 hover:text-white p-1 rounded-full hover:bg-white/10"
+          className="absolute top-4 right-4 text-white/50 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition"
+          aria-label="Sulge"
         >
           <X size={20} />
         </button>

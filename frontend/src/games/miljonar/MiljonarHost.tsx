@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react'
-import type { MiljonarState, MiljonarQuestion, MiljonarContestant } from './types'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import type { MiljonarState, MiljonarQuestion, AudienceVoteStats } from './types'
 import { MILJONAR_LADDER, formatPrize } from './types'
 import { miljonarAudio } from './miljonarAudio'
 import {
@@ -11,9 +11,8 @@ import { generateMiljonarQuizWithAi } from './generateMiljonarQuiz'
 import MiljonarAiPreviewModal from './MiljonarAiPreviewModal'
 import {
   Lock,
+  Unlock,
   Eye,
-  CheckCircle2,
-  XCircle,
   Users,
   Phone,
   Shuffle,
@@ -22,16 +21,13 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
-  RotateCcw,
   Trophy,
   ExternalLink,
   ChevronRight,
-  HelpCircle,
-  Play,
-  Share2,
   Copy,
   Check,
   Upload,
+  Play,
 } from 'lucide-react'
 import { appUrl } from '@/lib/config'
 
@@ -41,6 +37,8 @@ type Props = {
   isHost?: boolean
   sessionCode?: string
 }
+
+const LETTERS = ['A', 'B', 'C', 'D'] as const
 
 export default function MiljonarHost({ state, update, sessionCode }: Props) {
   const {
@@ -55,10 +53,9 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
     eliminatedChoices = [],
     accumulatedBank = 0,
     guaranteedBank = 0,
-    musicEnabled = true,
     sfxEnabled = true,
-    audienceStats = null,
     phoneTimer = null,
+    audienceStats = null,
     contestantHistory = [],
   } = state
 
@@ -74,88 +71,139 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
   const [jsonPasteError, setJsonPasteError] = useState('')
   const [newPlayerName, setNewPlayerName] = useState('')
   const [phoneSeconds, setPhoneSeconds] = useState(30)
+  const [confirmWalkAway, setConfirmWalkAway] = useState(false)
+  const [confirmSwitch, setConfirmSwitch] = useState(false)
   const [previewModalOpen, setPreviewModalOpen] = useState(false)
   const [previewQuestions, setPreviewQuestions] = useState<MiljonarQuestion[]>([])
   const [previewBackups, setPreviewBackups] = useState<MiljonarQuestion[]>([])
   const [previewIsAi, setPreviewIsAi] = useState(true)
   const [previewTopic, setPreviewTopic] = useState('')
-  const phoneIntervalRef = useRef<number | null>(null)
 
-  // Keep audio sync
+  const phoneIntervalRef = useRef<number | null>(null)
+  const phoneSecondsRef = useRef(30)
+  const phoneAdviceRef = useRef(phoneTimer?.advice)
+  const updateRef = useRef(update)
+  updateRef.current = update
+  phoneAdviceRef.current = phoneTimer?.advice
+
+  // Sync mute state and clean up drone on unmount
   useEffect(() => {
     miljonarAudio.setMuted(!sfxEnabled)
   }, [sfxEnabled])
 
-  // Countdown timer for Phone a friend
+  useEffect(() => {
+    return () => {
+      miljonarAudio.stopSuspenseDrone()
+      if (phoneIntervalRef.current) clearInterval(phoneIntervalRef.current)
+    }
+  }, [])
+
+  // Reset inline confirms on phase/question changes
+  useEffect(() => {
+    setConfirmWalkAway(false)
+    setConfirmSwitch(false)
+  }, [phase, currentTierIndex])
+
+  // Phone-a-friend countdown (no state updates inside React updater!)
   useEffect(() => {
     if (phase === 'phone_calling' && phoneTimer?.running) {
+      phoneSecondsRef.current = phoneTimer.secondsLeft ?? 30
+      setPhoneSeconds(phoneSecondsRef.current)
       if (phoneIntervalRef.current) clearInterval(phoneIntervalRef.current)
       phoneIntervalRef.current = window.setInterval(() => {
-        setPhoneSeconds((prev) => {
-          if (prev <= 1) {
-            clearInterval(phoneIntervalRef.current!)
-            miljonarAudio.playWrongAnswer()
-            update({
-              phase: 'question',
-              phoneTimer: { running: false, secondsLeft: 0, advice: phoneTimer.advice },
-            })
-            return 0
+        const next = phoneSecondsRef.current - 1
+        phoneSecondsRef.current = Math.max(0, next)
+        setPhoneSeconds(phoneSecondsRef.current)
+        if (next <= 0) {
+          if (phoneIntervalRef.current) {
+            clearInterval(phoneIntervalRef.current)
+            phoneIntervalRef.current = null
           }
-          miljonarAudio.playClockTick()
-          const next = prev - 1
-          update({
-            phoneTimer: { running: true, secondsLeft: next, advice: phoneTimer?.advice },
+          miljonarAudio.playAudienceReveal()
+          updateRef.current({
+            phase: 'question',
+            phoneTimer: { running: false, secondsLeft: 0, advice: phoneAdviceRef.current },
           })
-          return next
+          return
+        }
+        miljonarAudio.playClockTick()
+        updateRef.current({
+          phoneTimer: { running: true, secondsLeft: next, advice: phoneAdviceRef.current },
         })
       }, 1000)
-    } else {
+    } else if (phoneIntervalRef.current) {
+      clearInterval(phoneIntervalRef.current)
+      phoneIntervalRef.current = null
+    }
+    return () => {
       if (phoneIntervalRef.current) {
         clearInterval(phoneIntervalRef.current)
         phoneIntervalRef.current = null
       }
     }
-    return () => {
-      if (phoneIntervalRef.current) clearInterval(phoneIntervalRef.current)
-    }
   }, [phase, phoneTimer?.running])
 
-  // Select a tentative choice
+  // Keyboard shortcuts for host (ignore when typing in inputs/textareas)
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || aiModalOpen || previewModalOpen) return
+      if (phase === 'question') {
+        if (['1', '2', '3', '4'].includes(e.key)) {
+          handleSelectChoice((Number(e.key) - 1) as 0 | 1 | 2 | 3)
+        } else if (['a', 'b', 'c', 'd'].includes(e.key.toLowerCase())) {
+          const idx = 'abcd'.indexOf(e.key.toLowerCase()) as 0 | 1 | 2 | 3
+          handleSelectChoice(idx)
+        } else if (e.key.toLowerCase() === 'l' && selectedChoice !== null) {
+          e.preventDefault()
+          handleLockAnswer()
+        }
+      } else if (phase === 'locked' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault()
+        handleRevealAnswer()
+      } else if (phase === 'revealed_correct' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault()
+        handleNextQuestion()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const sortedHistory = useMemo(() => {
+    return [...contestantHistory].sort((a, b) => b.score - a.score)
+  }, [contestantHistory])
+
   function handleSelectChoice(choiceIdx: 0 | 1 | 2 | 3) {
+    if (phase !== 'question') return
     if (eliminatedChoices.includes(choiceIdx)) return
-    if (isLocked && phase !== 'question') return
-    update({
-      selectedChoice: choiceIdx,
-      isLocked: false,
-    })
+    update({ selectedChoice: choiceIdx, isLocked: false })
   }
 
-  // Lock answer ("Kas see on sinu lõplik vastus?")
   function handleLockAnswer() {
-    if (selectedChoice === null) return
+    if (selectedChoice === null || phase !== 'question') return
     miljonarAudio.playLockAnswer()
-    update({
-      isLocked: true,
-      phase: 'locked',
-    })
+    update({ isLocked: true, phase: 'locked' })
   }
 
-  // Reveal answer (Correct or Wrong)
-  function handleRevealAnswer() {
-    if (selectedChoice === null || !currentQ) return
+  function handleUnlockAnswer() {
+    if (phase !== 'locked') return
+    update({ isLocked: false, phase: 'question' })
+  }
 
+  function handleRevealAnswer() {
+    if (selectedChoice === null || !currentQ || phase !== 'locked') return
     const isCorrect = selectedChoice === currentQ.correct
 
     if (isCorrect) {
       const prizeWon = currentLadderStep.prize
-      // Calculate safety haven milestones
       let newGuaranteed = guaranteedBank
-      if (currentTierIndex === 4) newGuaranteed = 1000 // 5th question = 1 000 €
-      if (currentTierIndex === 9) newGuaranteed = 32000 // 10th question = 32 000 €
+      if (currentTierIndex === 4) newGuaranteed = 1000
+      if (currentTierIndex === 9) newGuaranteed = 32000
+
+      miljonarAudio.playCorrectAnswer(currentTierIndex)
 
       if (currentTierIndex === 14) {
-        // WON 1 000 000 €!
-        miljonarAudio.playCorrectAnswer(currentTierIndex)
         update({
           phase: 'won_million',
           accumulatedBank: 1000000,
@@ -175,16 +223,14 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
           ],
         })
       } else {
-        miljonarAudio.playCorrectAnswer(currentTierIndex)
         update({
           phase: 'revealed_correct',
           accumulatedBank: prizeWon,
           guaranteedBank: newGuaranteed,
-          confettiAt: currentTierIndex === 4 || currentTierIndex === 9 ? Date.now() : undefined,
+          confettiAt: currentTierIndex === 4 || currentTierIndex === 9 ? Date.now() : state.confettiAt,
         })
       }
     } else {
-      // Wrong answer
       miljonarAudio.playWrongAnswer()
       const prize = guaranteedBank
       update({
@@ -205,7 +251,6 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
     }
   }
 
-  // Move to next question after correct answer
   function handleNextQuestion() {
     if (currentTierIndex >= 14) return
     const nextIdx = currentTierIndex + 1
@@ -216,16 +261,16 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
       selectedChoice: null,
       isLocked: false,
       eliminatedChoices: [],
+      audienceVotes: {},
       audienceStats: null,
       phoneTimer: null,
     })
   }
 
-  // Walk Away ("Võta raha ja lahku")
   function handleWalkAway() {
     const finalAmount = accumulatedBank
-    if (!confirm(`Kas ${contestant.name} soovib tõesti võtta ${formatPrize(finalAmount)} ja lahkuda?`)) return
     miljonarAudio.playWalkAway()
+    setConfirmWalkAway(false)
     update({
       phase: 'walk_away',
       wonAmount: finalAmount,
@@ -243,50 +288,57 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
     })
   }
 
-  // 1. LIFELINE: 50:50
+  // 1. 50:50
   function handleFiftyFifty() {
-    if (!lifelines.fifty_fifty || !currentQ) return
+    if (!lifelines.fifty_fifty || !currentQ || phase !== 'question') return
     miljonarAudio.playFiftyFifty()
-
-    const correctIdx = currentQ.correct
-    const wrongIndices = ([0, 1, 2, 3] as (0 | 1 | 2 | 3)[]).filter((i) => i !== correctIdx)
-    // Shuffle wrong indices and take 2 to eliminate
-    const shuffled = wrongIndices.sort(() => Math.random() - 0.5)
-    const toEliminate = shuffled.slice(0, 2)
-
+    const wrongIndices = ([0, 1, 2, 3] as (0 | 1 | 2 | 3)[]).filter((i) => i !== currentQ.correct)
+    const toEliminate = wrongIndices.sort(() => Math.random() - 0.5).slice(0, 2)
     update({
       lifelines: { ...lifelines, fifty_fifty: false },
       eliminatedChoices: toEliminate,
+      selectedChoice: selectedChoice !== null && toEliminate.includes(selectedChoice) ? null : selectedChoice,
     })
   }
 
-  // 2. LIFELINE: Rahva hääl (Ask the audience)
-  function handleAskAudience() {
-    if (!lifelines.ask_audience || !currentQ) return
-    miljonarAudio.playPhoneRing()
+  // 2. Rahva hääl (live audience voting OR optional simulation respecting 50:50)
+  function handleAskAudience(mode: 'live' | 'simulate' = 'live') {
+    if (!lifelines.ask_audience || !currentQ || phase !== 'question') return
+    miljonarAudio.playAudienceReveal()
 
-    // Calculate simulated percentages based on tier difficulty
-    const correctIdx = currentQ.correct
-    let correctPct = 65
-    if (currentTierIndex >= 5) correctPct = 52
-    if (currentTierIndex >= 10) correctPct = 38
-    if (currentTierIndex >= 13) correctPct = 28
+    if (mode === 'live') {
+      update({
+        lifelines: { ...lifelines, ask_audience: false },
+        phase: 'audience_poll',
+        audienceVotes: {},
+        audienceStats: { A: 0, B: 0, C: 0, D: 0, total: 0 },
+      })
+      return
+    }
 
+    simulateAudienceStats()
+  }
+
+  function simulateAudienceStats() {
+    if (!currentQ) return
+    const activeIndices = ([0, 1, 2, 3] as (0 | 1 | 2 | 3)[]).filter(
+      (i) => !eliminatedChoices.includes(i)
+    )
+    const wrongActive = activeIndices.filter((i) => i !== currentQ.correct)
+    let correctPct = currentTierIndex >= 13 ? 36 : currentTierIndex >= 10 ? 44 : currentTierIndex >= 5 ? 56 : 70
+    if (wrongActive.length <= 1) correctPct = Math.min(82, correctPct + 12)
     const remaining = 100 - correctPct
-    const p1 = Math.floor(remaining * 0.45)
-    const p2 = Math.floor(remaining * 0.35)
-    const p3 = remaining - p1 - p2
 
-    const wrongPcts = [p1, p2, p3].sort(() => Math.random() - 0.5)
-    let wIdx = 0
-
-    const stats: any = { A: 0, B: 0, C: 0, D: 0, total: 32 }
-    const letters = ['A', 'B', 'C', 'D'] as const
-    letters.forEach((l, idx) => {
-      if (idx === correctIdx) {
-        stats[l] = correctPct
+    const stats: AudienceVoteStats = { A: 0, B: 0, C: 0, D: 0, total: 32 }
+    stats[LETTERS[currentQ.correct]] = correctPct
+    let rem = remaining
+    wrongActive.forEach((idx, i) => {
+      if (i === wrongActive.length - 1) {
+        stats[LETTERS[idx]] = rem
       } else {
-        stats[l] = wrongPcts[wIdx++]
+        const share = Math.max(0, Math.round(rem * (0.4 + Math.random() * 0.25)))
+        stats[LETTERS[idx]] = share
+        rem -= share
       }
     })
 
@@ -297,27 +349,28 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
     })
   }
 
-  // 3. LIFELINE: Helista sõbrale (Phone a friend)
+  // 3. Helista sõbrale
   function handlePhoneFriend(mode: 'call' | 'advice' = 'call') {
-    if (!lifelines.phone_friend || !currentQ) return
+    if (!lifelines.phone_friend || !currentQ || phase !== 'question') return
     miljonarAudio.playPhoneRing()
 
     let advice = undefined
     if (mode === 'advice') {
-      const correctLetter = ['A', 'B', 'C', 'D'][currentQ.correct]
-      const adviceComments = [
-        `Tere! Minu meelest on see kindlasti ${correctLetter}. Olen selles üsna kindel!`,
-        `Hei! Ma pole 100% kindel, aga 80% tõenäosusega valiksin variandi ${correctLetter}.`,
-        `Tere sõber! Kuulsin küsimust... kaldun tugevalt vastuse ${correctLetter} poole!`,
+      const correctLetter = LETTERS[currentQ.correct]
+      const comments = [
+        `Tere! Minu meelest on see kindlasti ${correctLetter}.`,
+        `Hei! Päris keeruline, aga ma kaldun tugevalt vastuse ${correctLetter} poole.`,
+        `Olen umbes ${currentTierIndex < 10 ? 85 : 65}% kindel, et õige on ${correctLetter}.`,
       ]
       advice = {
         friendName: 'Virtuaalne sõber',
         suggestedChoice: currentQ.correct,
         confidence: currentTierIndex < 10 ? 85 : 65,
-        comment: adviceComments[Math.floor(Math.random() * adviceComments.length)],
+        comment: comments[Math.floor(Math.random() * comments.length)],
       }
     }
 
+    phoneSecondsRef.current = 30
     setPhoneSeconds(30)
     update({
       lifelines: { ...lifelines, phone_friend: false },
@@ -326,71 +379,67 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
     })
   }
 
-  // 4. LIFELINE: Vaheta küsimus (Switch Question)
+  // 4. Vaheta küsimus
   function handleSwitchQuestion() {
-    if (!lifelines.switch_question || !backupQuestions.length) return
-    if (!confirm('Kas soovid vahetada praeguse küsimuse uue varuküsimuse vastu?')) return
-
+    if (!lifelines.switch_question || !backupQuestions.length || phase !== 'question') return
+    setConfirmSwitch(false)
     const newQ = { ...backupQuestions[0], tier: currentTierIndex + 1, prize: currentLadderStep.prize }
-    const remainingBackups = backupQuestions.slice(1)
-
     miljonarAudio.playFiftyFifty()
     update({
       lifelines: { ...lifelines, switch_question: false },
       questions: questions.map((q, idx) => (idx === currentTierIndex ? newQ : q)),
-      backupQuestions: remainingBackups,
+      backupQuestions: backupQuestions.slice(1),
       selectedChoice: null,
       isLocked: false,
       eliminatedChoices: [],
+      audienceVotes: {},
+      audienceStats: null,
       phase: 'question',
     })
   }
 
-  // Next contestant on hot seat
-  function handleStartNextContestant() {
-    const name = newPlayerName.trim() || `Mängija ${contestantHistory.length + 2}`
-    miljonarAudio.startSuspenseDrone(0)
-    update({
-      contestant: { name, avatar: '👤' },
+  function resetRunFields() {
+    return {
       currentTierIndex: 0,
-      phase: 'question',
+      phase: 'question' as const,
       selectedChoice: null,
       isLocked: false,
-      eliminatedChoices: [],
+      eliminatedChoices: [] as (0 | 1 | 2 | 3)[],
+      audienceVotes: {},
       audienceStats: null,
       phoneTimer: null,
       accumulatedBank: 0,
       guaranteedBank: 0,
       wonAmount: 0,
+      confettiAt: undefined,
       lifelines: { fifty_fifty: true, ask_audience: true, phone_friend: true, switch_question: true },
+    }
+  }
+
+  function handleStartNextContestant() {
+    const name = newPlayerName.trim() || `Mängija ${contestantHistory.length + 2}`
+    miljonarAudio.startSuspenseDrone(0)
+    update({
+      contestant: { name },
+      ...resetRunFields(),
     })
     setNewPlayerName('')
   }
 
-  // Select Official Pack
   function loadPack(packType: 'klassika' | 'eesti' | 'peo') {
-    let list = MILJONAR_KLASSIKA_QUESTIONS
-    if (packType === 'eesti') list = MILJONAR_EESTI_QUESTIONS
-    if (packType === 'peo') list = MILJONAR_PEO_QUESTIONS
-
-    const main = list.filter((q) => !q.backup)
-    const backups = list.filter((q) => q.backup)
-
+    const list =
+      packType === 'eesti'
+        ? MILJONAR_EESTI_QUESTIONS
+        : packType === 'peo'
+          ? MILJONAR_PEO_QUESTIONS
+          : MILJONAR_KLASSIKA_QUESTIONS
     update({
-      questions: main,
-      backupQuestions: backups,
-      currentTierIndex: 0,
-      phase: 'question',
-      selectedChoice: null,
-      isLocked: false,
-      eliminatedChoices: [],
-      accumulatedBank: 0,
-      guaranteedBank: 0,
-      lifelines: { fifty_fifty: true, ask_audience: true, phone_friend: true, switch_question: true },
+      questions: list.filter((q) => !q.backup),
+      backupQuestions: list.filter((q) => q.backup),
+      ...resetRunFields(),
     })
   }
 
-  // Generate with AI
   async function handleAiGenerate() {
     if (!aiTopic.trim()) return
     setAiGenerating(true)
@@ -411,14 +460,7 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
     update({
       questions: qs,
       backupQuestions: backups,
-      currentTierIndex: 0,
-      phase: 'question',
-      selectedChoice: null,
-      isLocked: false,
-      eliminatedChoices: [],
-      accumulatedBank: 0,
-      guaranteedBank: 0,
-      lifelines: { fifty_fifty: true, ask_audience: true, phone_friend: true, switch_question: true },
+      ...resetRunFields(),
     })
     setPreviewModalOpen(false)
     setAiTopic('')
@@ -427,9 +469,9 @@ export default function MiljonarHost({ state, update, sessionCode }: Props) {
   function copyPromptToClipboard() {
     const topic = aiTopic.trim() || 'Üldteadmised, meelelahutus ja Eesti'
     const promptText = `Loo telesaate "Kes tahab saada miljonäriks?" formaadis täpselt 15 küsimust eesti keeles teemal: "${topic}".
-Küsimused PEAVAD olema rangelt kasvavas raskusastmes (15 astet: 1-5 lihtsad soojendused, 6-10 keskmised ja faktilised, 11-14 rasked nuputamised, 15 tõeline elitaarne miljoniküsimus).
+Küsimused PEAVAD olema rangelt kasvavas raskusastmes (1-5 lihtsad, 6-10 keskmised, 11-14 rasked, 15 miljoniküsimus).
 
-Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
+Vasta AINULT puhta JSON massiivina:
 [
   {
     "tier": 1,
@@ -437,12 +479,12 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
     "choices": ["Valik A", "Valik B", "Valik C", "Valik D"],
     "correct": 0,
     "hostNote": "Selgitus saatejuhile"
-  },
-  ...
+  }
 ]`
-    navigator.clipboard.writeText(promptText)
-    setCopiedPrompt(true)
-    setTimeout(() => setCopiedPrompt(false), 2500)
+    navigator.clipboard.writeText(promptText).then(() => {
+      setCopiedPrompt(true)
+      setTimeout(() => setCopiedPrompt(false), 2500)
+    }).catch(() => {})
   }
 
   function handleImportJsonQuestions() {
@@ -454,18 +496,17 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
       const parsed = JSON.parse(raw)
       const list = Array.isArray(parsed) ? parsed : parsed.questions
       if (!Array.isArray(list) || list.length < 5) {
-        throw new Error('JSON peab sisaldama vähemalt 5-15 küsimusega massiivi')
+        throw new Error('JSON peab sisaldama vähemalt 5–15 küsimusega massiivi')
       }
-      const formatted: MiljonarQuestion[] = list.slice(0, 15).map((item: any, idx: number) => {
+      const formatted: MiljonarQuestion[] = list.slice(0, 15).map((item: Record<string, unknown>, idx: number) => {
         const step = MILJONAR_LADDER[idx] || { prize: 100, isMilestone: false }
+        const rawChoices = Array.isArray(item.choices) && item.choices.length === 4 ? item.choices : ['A', 'B', 'C', 'D']
         return {
           id: `m-${Date.now()}-${idx}`,
           tier: idx + 1,
           prize: step.prize,
           q: String(item.q || item.question || `Küsimus ${idx + 1}`),
-          choices: Array.isArray(item.choices) && item.choices.length === 4
-            ? [String(item.choices[0]), String(item.choices[1]), String(item.choices[2]), String(item.choices[3])]
-            : ['Valik A', 'Valik B', 'Valik C', 'Valik D'],
+          choices: [String(rawChoices[0]), String(rawChoices[1]), String(rawChoices[2]), String(rawChoices[3])],
           correct: (typeof item.correct === 'number' && item.correct >= 0 && item.correct <= 3 ? item.correct : 0) as 0 | 1 | 2 | 3,
           hostNote: item.hostNote ? String(item.hostNote) : undefined,
           difficulty: idx < 5 ? 'easy' : idx < 10 ? 'medium' : idx < 14 ? 'hard' : 'expert',
@@ -473,72 +514,65 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
       })
       while (formatted.length < 15) {
         const idx = formatted.length
-        const def = MILJONAR_KLASSIKA_QUESTIONS[idx]
-        formatted.push({ ...def, tier: idx + 1 })
+        formatted.push({ ...MILJONAR_KLASSIKA_QUESTIONS[idx], tier: idx + 1 })
       }
       update({
         questions: formatted,
         backupQuestions: MILJONAR_KLASSIKA_QUESTIONS.filter((q) => q.backup),
-        currentTierIndex: 0,
-        phase: 'question',
-        selectedChoice: null,
-        isLocked: false,
-        eliminatedChoices: [],
-        accumulatedBank: 0,
-        guaranteedBank: 0,
-        lifelines: { fifty_fifty: true, ask_audience: true, phone_friend: true, switch_question: true },
+        ...resetRunFields(),
       })
       setJsonPasteOpen(false)
       setJsonPasteText('')
       setAiModalOpen(false)
-    } catch (e: any) {
-      setJsonPasteError(e.message || 'Vigane JSON formaat')
+    } catch (e: unknown) {
+      setJsonPasteError(e instanceof Error ? e.message : 'Vigane JSON formaat')
     }
   }
 
-  const letters = ['A', 'B', 'C', 'D'] as const
-
   return (
-    <div className="max-w-5xl mx-auto space-y-6 text-white select-none">
-      {/* Top Banner: Host summary & session code */}
-      <div className="card-panel p-4 border-gold/40 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-amber-500/20 border border-amber-400 flex items-center justify-center text-amber-300 font-bold">
-            💰
+    <div className="max-w-6xl mx-auto space-y-5 text-white select-none tabular-nums">
+      {/* Top Studio Bar */}
+      <div className="rounded-2xl border border-[#dfba58]/30 bg-[#0b1526]/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/45 flex items-center justify-center text-[#dfba58] font-display font-black text-lg shrink-0">
+            {contestant.name.slice(0, 1).toUpperCase() || 'M'}
           </div>
-          <div>
-            <div className="text-xs text-white/50 uppercase tracking-widest font-display">Mängija toolil</div>
-            <div className="font-display text-lg text-gold font-bold">{contestant.name}</div>
-          </div>
-        </div>
-
-        {/* Current Prize Status */}
-        <div className="flex items-center gap-4 text-center">
-          <div>
-            <div className="text-[10px] text-white/50 uppercase">Praegune summa</div>
-            <div className="font-display text-lg text-emerald-400 font-black">
-              {formatPrize(accumulatedBank)}
-            </div>
-          </div>
-          <div className="h-6 w-px bg-white/20" />
-          <div>
-            <div className="text-[10px] text-white/50 uppercase">Garanteeritud</div>
-            <div className="font-display text-lg text-amber-300 font-black">
-              {formatPrize(guaranteedBank)}
-            </div>
+          <div className="min-w-0">
+            <div className="text-[10px] text-white/45 uppercase tracking-[0.18em] font-semibold">Kuumal toolil</div>
+            <div className="font-display text-lg text-[#dfba58] font-bold truncate">{contestant.name}</div>
           </div>
         </div>
 
-        {/* Action buttons: TV Screen, AI, Packs */}
+        <div className="flex items-center gap-5 text-center">
+          <div>
+            <div className="text-[10px] text-white/45 uppercase tracking-wider">Pank</div>
+            <div className="font-display text-lg text-emerald-300 font-black">{formatPrize(accumulatedBank)}</div>
+          </div>
+          <div className="h-7 w-px bg-white/10" />
+          <div>
+            <div className="text-[10px] text-white/45 uppercase tracking-wider">Turvasumma</div>
+            <div className="font-display text-lg text-[#dfba58] font-black">{formatPrize(guaranteedBank)}</div>
+          </div>
+        </div>
+
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            aria-label={sfxEnabled ? 'Vaigista heli' : 'Lülita heli sisse'}
+            onClick={() => update({ sfxEnabled: !sfxEnabled })}
+            className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1"
+            title={sfxEnabled ? 'Heli sees' : 'Heli vaigistatud'}
+          >
+            {sfxEnabled ? <Volume2 size={14} className="text-emerald-300" /> : <VolumeX size={14} className="text-white/45" />}
+          </button>
           {sessionCode && (
             <a
               href={appUrl(`/ekraan/${sessionCode}`)}
               target="_blank"
               rel="noreferrer"
-              className="btn-outline text-xs flex items-center gap-1 !py-1.5 !px-3"
+              className="btn-outline text-xs flex items-center gap-1.5 !py-1.5 !px-3"
             >
-              <ExternalLink size={13} /> Ava teler
+              <ExternalLink size={13} /> TV ekraan
             </a>
           )}
           <button
@@ -546,142 +580,196 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
             onClick={() => setAiModalOpen(true)}
             className="btn-gold text-xs flex items-center gap-1.5 !py-1.5 !px-3"
           >
-            <Sparkles size={14} /> AI Viktoriin
+            <Sparkles size={13} /> AI viktoriin
           </button>
         </div>
       </div>
 
-      {/* QUESTION CONTROL CONSOLE */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Active Question, Answers & Host Actions (8 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left: Main Control Console */}
         <div className="lg:col-span-8 space-y-4">
-          <div className="card-panel p-6 border-cyan-500/40 bg-gradient-to-b from-[#08102b] to-[#04081c] relative">
-            <div className="flex items-center justify-between mb-3 text-xs text-cyan-300">
-              <span className="font-bold uppercase tracking-wider font-display">
-                KÜSIMUS {currentTierIndex + 1} / 15
-              </span>
-              <span className="font-display font-black text-amber-400 text-sm">
-                MÄNGUS ON {currentLadderStep.label}
-              </span>
-            </div>
-
-            {/* Question Text */}
-            <h2 className="text-xl md:text-2xl font-bold text-white mb-4 leading-snug">
-              {currentQ?.q || 'Küsimus laaditakse...'}
-            </h2>
-
-            {/* Choices A, B, C, D */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
-              {letters.map((letter, idx) => {
-                const choiceText = currentQ?.choices[idx] || ''
-                const isCorrect = currentQ?.correct === idx
-                const isSelected = selectedChoice === idx
-                const isEliminated = eliminatedChoices.includes(idx as 0 | 1 | 2 | 3)
-
-                let btnStyle = 'bg-blue-950/60 border-blue-800 text-white hover:border-amber-400'
-                if (isEliminated) {
-                  btnStyle = 'bg-black/40 border-slate-800 text-white/25 line-through pointer-events-none'
-                } else if (isSelected && isLocked) {
-                  btnStyle = 'bg-amber-600 border-amber-300 text-black font-black animate-pulse'
-                } else if (isSelected) {
-                  btnStyle = 'bg-amber-700/80 border-amber-400 text-white font-bold'
-                }
-
-                return (
-                  <button
-                    key={letter}
-                    type="button"
-                    onClick={() => handleSelectChoice(idx as 0 | 1 | 2 | 3)}
-                    disabled={isEliminated}
-                    className={`p-3.5 rounded-xl border-2 text-left transition flex items-center justify-between gap-2 ${btnStyle}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-display font-black text-amber-400 text-base">{letter}:</span>
-                      <span className="text-sm font-medium">{choiceText}</span>
-                    </div>
-                    {/* Host eyes-only indicator for correct answer */}
-                    {isCorrect && (
-                      <span className="px-2 py-0.5 text-[10px] rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-bold shrink-0">
-                        ÕIGE ✓
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Host Note / Background facts */}
-            {currentQ?.hostNote && (
-              <div className="p-3 rounded-xl bg-blue-950/40 border border-blue-800/60 text-xs text-blue-200/80 mb-5">
-                <strong className="text-amber-300 mr-1">Hosti selgitus:</strong> {currentQ.hostNote}
+          {phase === 'lobby' ? (
+            <div className="rounded-2xl border border-[#dfba58]/35 bg-[#0b1526]/95 p-6 md:p-8 text-center space-y-5">
+              <div>
+                <div className="text-xs uppercase tracking-[0.2em] text-[#dfba58]/80 font-semibold mb-1">Uus voor</div>
+                <h2 className="text-2xl md:text-3xl font-display font-black text-white">
+                  Kes istub järgmisena kuumale toolile?
+                </h2>
+                <p className="text-sm text-white/55 mt-1.5">
+                  Sisesta mängija nimi ja alusta 15-astmelist mängu.
+                </p>
               </div>
-            )}
-
-            {/* HOST ACTION BAR: Lock, Reveal, Next */}
-            <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-blue-900/50">
-              {/* If answer selected and not locked -> Lock Answer button */}
-              {selectedChoice !== null && !isLocked && phase === 'question' && (
+              <div className="flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
+                <input
+                  type="text"
+                  placeholder="Mängija nimi..."
+                  value={newPlayerName}
+                  onChange={(e) => setNewPlayerName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleStartNextContestant()}
+                  className="input-field text-sm flex-1"
+                  autoFocus
+                />
                 <button
                   type="button"
-                  onClick={handleLockAnswer}
-                  className="btn-gold flex items-center gap-2 text-base px-6 py-2.5 font-bold animate-bounce"
+                  onClick={handleStartNextContestant}
+                  className="btn-gold text-sm px-6 py-2.5 flex items-center justify-center gap-1.5"
                 >
-                  <Lock size={18} /> Lukusta vastus
+                  <Play size={15} /> Alusta mängu
                 </button>
-              )}
-
-              {/* If locked -> Reveal Answer button */}
-              {isLocked && phase === 'locked' && (
-                <button
-                  type="button"
-                  onClick={handleRevealAnswer}
-                  className="btn-gold flex items-center gap-2 text-base px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 font-black"
-                >
-                  <Eye size={18} /> Avalikusta vastus
-                </button>
-              )}
-
-              {/* If revealed correct -> Next Question button */}
-              {phase === 'revealed_correct' && (
-                <button
-                  type="button"
-                  onClick={handleNextQuestion}
-                  className="btn-gold flex items-center gap-2 text-base px-6 py-2.5 font-bold"
-                >
-                  Järgmine küsimus ({currentTierIndex + 2} / 15) <ChevronRight size={18} />
-                </button>
-              )}
-
-              {/* Walk Away with Money button */}
-              {accumulatedBank > 0 && (phase === 'question' || phase === 'revealed_correct') && (
-                <button
-                  type="button"
-                  onClick={handleWalkAway}
-                  className="btn-outline border-amber-500/50 text-amber-300 hover:bg-amber-500/10 flex items-center gap-1.5 text-xs !py-2 !px-4"
-                >
-                  <DollarSign size={15} /> Lahku rahaga ({formatPrize(accumulatedBank)})
-                </button>
-              )}
-
-              {/* If Game Over / Won / Walked -> New Game with next contestant */}
-              {(phase === 'revealed_wrong' || phase === 'walk_away' || phase === 'won_million') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    update({ phase: 'lobby' })
-                  }}
-                  className="btn-gold flex items-center gap-2 text-sm px-5"
-                >
-                  <UserPlus size={16} /> Järgmine mängija kuumale toolile
-                </button>
-              )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-2xl border border-white/12 bg-[#0b1526]/95 p-5 md:p-6">
+              <div className="flex items-center justify-between mb-3 text-xs">
+                <span className="font-semibold uppercase tracking-[0.16em] text-white/55">
+                  Küsimus {currentTierIndex + 1} / 15
+                </span>
+                <span className="font-display font-black text-[#dfba58] text-sm">
+                  {currentLadderStep.label}
+                  {currentLadderStep.isMilestone && (
+                    <span className="ml-2 text-[10px] font-sans font-semibold uppercase tracking-wider text-amber-200/80">
+                      turvasumma
+                    </span>
+                  )}
+                </span>
+              </div>
 
-          {/* LIFELINES CONTROL CARD */}
-          <div className="card-panel p-4 border-white/10 bg-slate-900/60">
-            <h3 className="text-xs uppercase tracking-widest text-white/50 font-bold mb-3 font-display">
-              Õlekõrred (Abivahendid)
+              <h2 className="text-xl md:text-2xl font-bold text-white mb-5 leading-snug">
+                {currentQ?.q || 'Küsimus laaditakse…'}
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
+                {LETTERS.map((letter, idx) => {
+                  const choiceText = currentQ?.choices[idx] || ''
+                  const isCorrect = currentQ?.correct === idx
+                  const isSelected = selectedChoice === idx
+                  const isEliminated = eliminatedChoices.includes(idx as 0 | 1 | 2 | 3)
+
+                  let btnStyle = 'bg-[#08101e] border-white/14 text-white hover:border-[#dfba58]/60'
+                  if (isEliminated) {
+                    btnStyle = 'bg-black/30 border-white/5 text-white/20 line-through pointer-events-none'
+                  } else if ((phase === 'revealed_correct' || phase === 'revealed_wrong') && isCorrect) {
+                    btnStyle = 'bg-emerald-600/25 border-emerald-400 text-emerald-50 font-bold'
+                  } else if (phase === 'revealed_wrong' && isSelected) {
+                    btnStyle = 'bg-rose-600/25 border-rose-400 text-rose-50 font-bold'
+                  } else if (isSelected && isLocked) {
+                    btnStyle = 'bg-[#dfba58]/25 border-[#dfba58] text-[#fae9b5] font-bold'
+                  } else if (isSelected) {
+                    btnStyle = 'bg-[#dfba58]/15 border-[#dfba58]/80 text-white font-semibold'
+                  }
+
+                  return (
+                    <button
+                      key={letter}
+                      type="button"
+                      onClick={() => handleSelectChoice(idx as 0 | 1 | 2 | 3)}
+                      disabled={isEliminated || phase !== 'question'}
+                      className={`px-4 py-3.5 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${btnStyle}`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span className="font-display font-black text-[#dfba58] text-sm shrink-0 mt-0.5">{letter}:</span>
+                        <span className="text-sm leading-snug">{choiceText}</span>
+                      </div>
+                      {isCorrect && (
+                        <span className="px-1.5 py-0.5 text-[10px] rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 font-bold shrink-0">
+                          Õige
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {currentQ?.hostNote && (
+                <div className="p-3 rounded-xl bg-black/25 border border-white/10 text-xs text-white/75 mb-4 leading-relaxed">
+                  <strong className="text-[#dfba58] mr-1.5">Saatejuhile:</strong>
+                  {currentQ.hostNote}
+                </div>
+              )}
+
+              {/* Primary Action Bar */}
+              <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-white/10">
+                {selectedChoice !== null && !isLocked && phase === 'question' && (
+                  <button
+                    type="button"
+                    onClick={handleLockAnswer}
+                    className="btn-gold flex items-center gap-2 text-sm px-6 py-2.5 font-bold"
+                  >
+                    <Lock size={16} /> Lukusta vastus ({LETTERS[selectedChoice]})
+                  </button>
+                )}
+
+                {isLocked && phase === 'locked' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleRevealAnswer}
+                      className="btn-gold flex items-center gap-2 text-sm px-6 py-2.5 font-black"
+                    >
+                      <Eye size={16} /> Avalikusta vastus
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleUnlockAnswer}
+                      className="btn-outline flex items-center gap-1.5 text-xs !py-2.5 !px-3.5"
+                    >
+                      <Unlock size={14} /> Muuda valikut
+                    </button>
+                  </>
+                )}
+
+                {phase === 'revealed_correct' && (
+                  <button
+                    type="button"
+                    onClick={handleNextQuestion}
+                    className="btn-gold flex items-center gap-1.5 text-sm px-6 py-2.5 font-bold"
+                  >
+                    Järgmine küsimus ({currentTierIndex + 2}/15) <ChevronRight size={17} />
+                  </button>
+                )}
+
+                {accumulatedBank > 0 && (phase === 'question' || phase === 'revealed_correct') && (
+                  confirmWalkAway ? (
+                    <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-400/40 rounded-xl px-3 py-1.5">
+                      <span className="text-xs text-amber-100">Lahkub {formatPrize(accumulatedBank)}?</span>
+                      <button type="button" onClick={handleWalkAway} className="btn-gold text-xs !py-1 !px-3">Jah</button>
+                      <button type="button" onClick={() => setConfirmWalkAway(false)} className="btn-outline text-xs !py-1 !px-2.5">Ei</button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmWalkAway(true)}
+                      className="btn-outline border-[#dfba58]/40 text-[#dfba58] hover:bg-[#dfba58]/10 flex items-center gap-1.5 text-xs !py-2 !px-3.5"
+                    >
+                      <DollarSign size={14} /> Lahku rahaga ({formatPrize(accumulatedBank)})
+                    </button>
+                  )
+                )}
+
+                {(phase === 'revealed_wrong' || phase === 'walk_away' || phase === 'won_million') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      miljonarAudio.stopSuspenseDrone()
+                      update({ phase: 'lobby' })
+                    }}
+                    className="btn-gold flex items-center gap-2 text-sm px-5 py-2.5"
+                  >
+                    <UserPlus size={16} /> Järgmine mängija
+                  </button>
+                )}
+
+                <span className="ml-auto hidden sm:inline text-[11px] text-white/35">
+                  Kiirklahvid: A–D · L lukusta · Enter avalda/edasi
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Lifelines */}
+          <div className="rounded-2xl border border-white/10 bg-[#0b1526]/80 p-4">
+            <h3 className="text-[11px] uppercase tracking-[0.16em] text-white/45 font-semibold mb-3">
+              Õlekõrred
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {/* 50:50 */}
@@ -691,28 +779,39 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 disabled={!lifelines.fifty_fifty || phase !== 'question'}
                 className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition ${
                   lifelines.fifty_fifty
-                    ? 'border-cyan-400/60 bg-blue-950/60 text-cyan-300 hover:bg-blue-900/60'
-                    : 'border-white/10 bg-black/40 text-white/30 line-through'
+                    ? 'border-white/18 bg-[#08101e] text-white hover:border-[#dfba58]/60'
+                    : 'border-white/5 bg-black/25 text-white/25 line-through'
                 }`}
               >
-                <span className="font-display font-black text-base">50:50</span>
-                <span>{lifelines.fifty_fifty ? 'Kasuta 50:50' : 'Kasutatud'}</span>
+                <span className="font-display font-black text-base text-[#dfba58]">50:50</span>
+                <span className="text-[11px]">{lifelines.fifty_fifty ? 'Eemalda kaks' : 'Kasutatud'}</span>
               </button>
 
               {/* Rahva hääl */}
-              <button
-                type="button"
-                onClick={handleAskAudience}
-                disabled={!lifelines.ask_audience || phase !== 'question'}
-                className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition ${
-                  lifelines.ask_audience
-                    ? 'border-cyan-400/60 bg-blue-950/60 text-cyan-300 hover:bg-blue-900/60'
-                    : 'border-white/10 bg-black/40 text-white/30 line-through'
-                }`}
-              >
-                <Users size={18} />
-                <span>{lifelines.ask_audience ? 'Rahva hääl' : 'Kasutatud'}</span>
-              </button>
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleAskAudience('live')}
+                  disabled={!lifelines.ask_audience || phase !== 'question'}
+                  className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition flex-1 ${
+                    lifelines.ask_audience
+                      ? 'border-white/18 bg-[#08101e] text-white hover:border-[#dfba58]/60'
+                      : 'border-white/5 bg-black/25 text-white/25 line-through'
+                  }`}
+                >
+                  <Users size={16} className={lifelines.ask_audience ? 'text-[#dfba58]' : ''} />
+                  <span className="text-[11px]">{lifelines.ask_audience ? 'Rahva hääl' : 'Kasutatud'}</span>
+                </button>
+                {lifelines.ask_audience && phase === 'question' && (
+                  <button
+                    type="button"
+                    onClick={() => handleAskAudience('simulate')}
+                    className="text-[10px] text-white/50 hover:text-[#dfba58] underline text-center"
+                  >
+                    Simuleeri publik
+                  </button>
+                )}
+              </div>
 
               {/* Helista sõbrale */}
               <div className="flex flex-col gap-1">
@@ -720,66 +819,85 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                   type="button"
                   onClick={() => handlePhoneFriend('call')}
                   disabled={!lifelines.phone_friend || phase !== 'question'}
-                  className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition flex-1 ${
+                  className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition flex-1 ${
                     lifelines.phone_friend
-                      ? 'border-cyan-400/60 bg-blue-950/60 text-cyan-300 hover:bg-blue-900/60'
-                      : 'border-white/10 bg-black/40 text-white/30 line-through'
+                      ? 'border-white/18 bg-[#08101e] text-white hover:border-[#dfba58]/60'
+                      : 'border-white/5 bg-black/25 text-white/25 line-through'
                   }`}
                 >
-                  <Phone size={16} />
-                  <span>{lifelines.phone_friend ? 'Päris kõne (30s)' : 'Kasutatud'}</span>
+                  <Phone size={16} className={lifelines.phone_friend ? 'text-[#dfba58]' : ''} />
+                  <span className="text-[11px]">{lifelines.phone_friend ? 'Kõne (30 s)' : 'Kasutatud'}</span>
                 </button>
                 {lifelines.phone_friend && phase === 'question' && (
                   <button
                     type="button"
                     onClick={() => handlePhoneFriend('advice')}
-                    className="text-[10px] text-amber-300/80 hover:text-amber-200 underline text-center"
+                    className="text-[10px] text-white/50 hover:text-[#dfba58] underline text-center"
                   >
-                    Või arvuti/AI soovitus
+                    Virtuaalne sõber
                   </button>
                 )}
               </div>
 
               {/* Vaheta küsimus */}
-              <button
-                type="button"
-                onClick={handleSwitchQuestion}
-                disabled={!lifelines.switch_question || phase !== 'question'}
-                className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition ${
-                  lifelines.switch_question
-                    ? 'border-cyan-400/60 bg-blue-950/60 text-cyan-300 hover:bg-blue-900/60'
-                    : 'border-white/10 bg-black/40 text-white/30 line-through'
-                }`}
-              >
-                <Shuffle size={18} />
-                <span>{lifelines.switch_question ? 'Vaheta küsimus' : 'Kasutatud'}</span>
-              </button>
-            </div>
-
-            {/* If active lifeline overlay -> Host close buttons */}
-            {phase === 'audience_poll' && (
-              <div className="mt-3 p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/40 flex items-center justify-between">
-                <span className="text-xs text-cyan-200">Rahva hääl on aktiivne teleril.</span>
+              <div className="flex flex-col gap-1">
                 <button
                   type="button"
-                  onClick={() => update({ phase: 'question' })}
-                  className="btn-gold text-xs !py-1 !px-3"
+                  onClick={() => (confirmSwitch ? handleSwitchQuestion() : setConfirmSwitch(true))}
+                  disabled={!lifelines.switch_question || !backupQuestions.length || phase !== 'question'}
+                  className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition flex-1 ${
+                    confirmSwitch
+                      ? 'border-amber-400 bg-amber-500/20 text-amber-100 font-bold'
+                      : lifelines.switch_question && backupQuestions.length > 0
+                        ? 'border-white/18 bg-[#08101e] text-white hover:border-[#dfba58]/60'
+                        : 'border-white/5 bg-black/25 text-white/25 line-through'
+                  }`}
                 >
-                  Sulge hääletus ja naase küsimuse juurde
+                  <Shuffle size={16} className={lifelines.switch_question ? 'text-[#dfba58]' : ''} />
+                  <span className="text-[11px]">
+                    {confirmSwitch ? 'Kinnita vahetus' : lifelines.switch_question ? 'Vaheta küsimus' : 'Kasutatud'}
+                  </span>
                 </button>
+                {confirmSwitch && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmSwitch(false)}
+                    className="text-[10px] text-white/55 hover:text-white underline text-center"
+                  >
+                    Tühista
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {phase === 'audience_poll' && (
+              <div className="mt-3 p-3 rounded-xl bg-black/30 border border-[#dfba58]/35 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-white/85">
+                  Rahva hääl aktiivne · <strong className="text-[#dfba58]">{audienceStats?.total || 0}</strong> häält
+                </span>
+                <div className="flex items-center gap-2">
+                  {(audienceStats?.total || 0) === 0 && (
+                    <button type="button" onClick={simulateAudienceStats} className="btn-outline text-xs !py-1 !px-3">
+                      Simuleeri vastused
+                    </button>
+                  )}
+                  <button type="button" onClick={() => update({ phase: 'question' })} className="btn-gold text-xs !py-1 !px-3">
+                    Sulge hääletus
+                  </button>
+                </div>
               </div>
             )}
 
             {phase === 'phone_calling' && (
-              <div className="mt-3 p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/40 flex items-center justify-between">
-                <span className="text-xs text-cyan-200">
-                  Helistamine kestab: <strong>{phoneSeconds} s</strong>
+              <div className="mt-3 p-3 rounded-xl bg-black/30 border border-[#dfba58]/35 flex items-center justify-between gap-2">
+                <span className="text-xs text-white/85">
+                  Kõne kestab: <strong className="text-[#dfba58]">{phoneSeconds} s</strong>
                 </span>
                 <button
                   type="button"
                   onClick={() => {
                     if (phoneIntervalRef.current) clearInterval(phoneIntervalRef.current)
-                    update({ phase: 'question' })
+                    update({ phase: 'question', phoneTimer: { running: false, secondsLeft: phoneSeconds, advice: phoneTimer?.advice } })
                   }}
                   className="btn-gold text-xs !py-1 !px-3"
                 >
@@ -789,70 +907,50 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
             )}
           </div>
 
-          {/* QUICK PACK SELECTOR */}
-          <div className="card-panel p-4 border-white/10 bg-slate-900/50">
-            <h3 className="text-xs uppercase tracking-widest text-white/50 font-bold mb-2 font-display">
+          {/* Packs */}
+          <div className="rounded-2xl border border-white/10 bg-[#0b1526]/70 p-4">
+            <h3 className="text-[11px] uppercase tracking-[0.16em] text-white/45 font-semibold mb-2.5">
               Valmiskomplektid
             </h3>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => loadPack('klassika')}
-                className="btn-outline text-xs !py-1.5 !px-3"
-              >
-                🏆 Klassika (15 astet)
+              <button type="button" onClick={() => loadPack('klassika')} className="btn-outline text-xs !py-1.5 !px-3">
+                Klassika (15 astet)
               </button>
-              <button
-                type="button"
-                onClick={() => loadPack('eesti')}
-                className="btn-outline text-xs !py-1.5 !px-3"
-              >
-                🇪🇪 Eesti eriversioon
+              <button type="button" onClick={() => loadPack('eesti')} className="btn-outline text-xs !py-1.5 !px-3">
+                Eesti eriversioon
               </button>
-              <button
-                type="button"
-                onClick={() => loadPack('peo')}
-                className="btn-outline text-xs !py-1.5 !px-3"
-              >
-                🎉 Pidu ja meelelahutus
+              <button type="button" onClick={() => loadPack('peo')} className="btn-outline text-xs !py-1.5 !px-3">
+                Pidu ja meelelahutus
               </button>
             </div>
           </div>
         </div>
 
-        {/* Right Sidebar: Ladder & Contestant Manager (4 cols) */}
+        {/* Right Sidebar: Ladder + Next Contestant + Leaderboard */}
         <div className="lg:col-span-4 space-y-4">
-          {/* Ladder overview */}
-          <div className="card-panel p-4 border-blue-900/60 bg-[#080e29]">
-            <h3 className="text-xs uppercase tracking-widest text-amber-400 font-bold mb-2 text-center font-display">
+          <div className="rounded-2xl border border-white/12 bg-[#0b1526]/95 p-4">
+            <h3 className="text-[11px] uppercase tracking-[0.18em] text-[#dfba58] font-bold mb-2.5 text-center">
               Võiduredel
             </h3>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {[...MILJONAR_LADDER].reverse().map((step) => {
                 const stepIdx = step.tier - 1
-                const isActive = stepIdx === currentTierIndex
-                const isPast = stepIdx < currentTierIndex
+                const isActive = stepIdx === currentTierIndex && phase !== 'lobby'
+                const isPast = stepIdx < currentTierIndex && phase !== 'lobby'
                 const isSafe = step.isMilestone
 
-                let bg = 'hover:bg-white/[0.03]'
-                let textCol = isSafe ? 'text-amber-300 font-bold' : 'text-blue-300/70'
-
+                let cls = isSafe ? 'text-white font-semibold' : 'text-white/55'
                 if (isActive) {
-                  bg = 'bg-amber-500 text-black font-black shadow-md'
-                  textCol = 'text-black'
+                  cls = 'bg-[#dfba58] text-[#1a1302] font-black'
                 } else if (isPast) {
-                  bg = 'bg-emerald-950/30'
-                  textCol = 'text-emerald-400 font-medium'
+                  cls = 'text-emerald-300 bg-emerald-500/10'
                 }
 
                 return (
-                  <div
-                    key={step.tier}
-                    className={`flex items-center justify-between px-2.5 py-1 rounded text-xs transition ${bg} ${textCol}`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-5 text-right font-mono">{step.tier}</span>
-                      {isSafe && <span className="text-[10px]">◆</span>}
+                  <div key={step.tier} className={`flex items-center justify-between px-3 py-1 rounded-lg text-xs ${cls}`}>
+                    <div className="flex items-center gap-2">
+                      <span className="w-4 text-right font-mono opacity-80">{step.tier}</span>
+                      {isSafe && <span className="text-[9px]">◆</span>}
                     </div>
                     <span className="font-mono">{step.label}</span>
                   </div>
@@ -861,43 +959,40 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
             </div>
           </div>
 
-          {/* Next contestant manager */}
-          <div className="card-panel p-4 border-white/10 bg-slate-900/60">
-            <h3 className="text-xs uppercase tracking-widest text-white/50 font-bold mb-2 font-display">
-              Järgmine mängija kuumale toolile
-            </h3>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Uue mängija nimi..."
-                value={newPlayerName}
-                onChange={(e) => setNewPlayerName(e.target.value)}
-                className="input-field text-xs flex-1"
-              />
-              <button
-                type="button"
-                onClick={handleStartNextContestant}
-                className="btn-gold text-xs px-3"
-              >
-                Alusta
-              </button>
-            </div>
-          </div>
-
-          {/* Tonight's Millionaire Leaderboard */}
-          {contestantHistory.length > 0 && (
-            <div className="card-panel p-4 border-white/10 bg-slate-900/60">
-              <h3 className="text-xs uppercase tracking-widest text-gold font-bold mb-2 font-display flex items-center gap-1.5">
-                <Trophy size={14} /> Tänased tulemused
+          {phase !== 'lobby' && (
+            <div className="rounded-2xl border border-white/10 bg-[#0b1526]/80 p-4">
+              <h3 className="text-[11px] uppercase tracking-[0.14em] text-white/45 font-semibold mb-2">
+                Uus mängija kuumale toolile
               </h3>
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                {contestantHistory.map((c, i) => (
-                  <div
-                    key={c.id || i}
-                    className="flex items-center justify-between text-xs py-1 border-b border-white/5"
-                  >
-                    <span className="text-white font-medium">{c.name}</span>
-                    <span className="font-mono font-bold text-amber-300">{formatPrize(c.score)}</span>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Mängija nimi..."
+                  value={newPlayerName}
+                  onChange={(e) => setNewPlayerName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleStartNextContestant()}
+                  className="input-field text-xs flex-1 !py-1.5"
+                />
+                <button type="button" onClick={handleStartNextContestant} className="btn-gold text-xs px-3.5">
+                  Alusta
+                </button>
+              </div>
+            </div>
+          )}
+
+          {sortedHistory.length > 0 && (
+            <div className="rounded-2xl border border-white/10 bg-[#0b1526]/80 p-4">
+              <h3 className="text-[11px] uppercase tracking-[0.16em] text-[#dfba58] font-bold mb-2.5 flex items-center gap-1.5">
+                <Trophy size={13} /> Tänased tulemused
+              </h3>
+              <div className="divide-y divide-white/8 max-h-52 overflow-y-auto">
+                {sortedHistory.map((c, i) => (
+                  <div key={c.id || i} className="flex items-center justify-between text-xs py-1.5">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-white/40 w-4">{i + 1}.</span>
+                      <span className="text-white font-medium truncate">{c.name}</span>
+                    </span>
+                    <span className="font-mono font-bold text-[#dfba58] shrink-0">{formatPrize(c.score)}</span>
                   </div>
                 ))}
               </div>
@@ -906,22 +1001,21 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
         </div>
       </div>
 
-      {/* AI QUIZ GENERATOR MODAL */}
+      {/* AI MODAL */}
       {aiModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="card-panel p-6 max-w-lg w-full border-gold/50 bg-[#080e29]">
-            <div className="flex items-center gap-2 mb-3 text-gold">
-              <Sparkles size={20} />
-              <h3 className="text-xl font-display font-bold">Loo 15-astmeline Miljonäri mäng tehisintellektiga</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="rounded-2xl border border-[#dfba58]/40 bg-[#0c1524] p-6 max-w-lg w-full shadow-2xl">
+            <div className="flex items-center gap-2 mb-2 text-[#dfba58]">
+              <Sparkles size={19} />
+              <h3 className="text-lg font-display font-bold">15-astmeline AI viktoriin</h3>
             </div>
-            <p className="text-white/70 text-xs mb-4">
-              Sisesta teema (nt "Eesti popmuusika", "Ajalugu ja sõjad", "Filmiklassika", "Õlle- ja toidukultuur",
-              "Firma sünnipäev"). AI loob täieliku 15-astmelise kasvava raskuskõveraga komplekti!
+            <p className="text-white/60 text-xs mb-4 leading-relaxed">
+              Sisesta teema (nt „Eesti popmuusika“, „Filmiklassika“, „Teadus“). AI koostab kasvava raskusastmega 15 küsimust.
             </p>
 
             <input
               type="text"
-              placeholder="Teema (nt Eesti popmuusika, Filmiklassika, Teadus)..."
+              placeholder="Teema..."
               value={aiTopic}
               onChange={(e) => setAiTopic(e.target.value)}
               className="input-field mb-3 text-sm"
@@ -942,11 +1036,11 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               >
                 {copiedPrompt ? (
                   <>
-                    <Check size={13} className="text-emerald-400" /> ChatGPT Prompt kopeeritud!
+                    <Check size={13} className="text-emerald-400" /> Prompt kopeeritud
                   </>
                 ) : (
                   <>
-                    <Copy size={13} /> Kopeeri ChatGPT / Gemini prompt
+                    <Copy size={13} /> Kopeeri prompt
                   </>
                 )}
               </button>
@@ -955,27 +1049,22 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 onClick={() => setJsonPasteOpen(!jsonPasteOpen)}
                 className="btn-outline text-xs flex items-center gap-1.5 !py-1.5 !px-3"
               >
-                <Upload size={13} /> Kleebi valmis JSON
+                <Upload size={13} /> Kleebi JSON
               </button>
             </div>
 
             {jsonPasteOpen && (
-              <div className="card-panel p-3.5 mb-4 border-gold/40 bg-slate-900/90 space-y-2">
-                <p className="text-xs text-gold/80 font-bold">Kleebi ChatGPT või Gemini vastus:</p>
+              <div className="rounded-xl border border-white/12 bg-black/30 p-3 mb-4 space-y-2">
                 <textarea
-                  placeholder='[ { "tier": 1, "q": "...", "choices": ["A","B","C","D"], "correct": 0 }, ... ]'
-                  className="input-field font-mono text-xs min-h-[120px]"
+                  placeholder='[ { "tier": 1, "q": "...", "choices": ["A","B","C","D"], "correct": 0 } ]'
+                  className="input-field font-mono text-xs min-h-[110px]"
                   value={jsonPasteText}
                   onChange={(e) => setJsonPasteText(e.target.value)}
                 />
-                {jsonPasteError && <p className="text-accent-red text-xs">{jsonPasteError}</p>}
+                {jsonPasteError && <p className="text-rose-300 text-xs">{jsonPasteError}</p>}
                 <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleImportJsonQuestions}
-                    className="btn-gold text-xs px-3"
-                  >
-                    Laadi küsimused mängu
+                  <button type="button" onClick={handleImportJsonQuestions} className="btn-gold text-xs px-3.5">
+                    Laadi mängu
                   </button>
                 </div>
               </div>
@@ -999,20 +1088,13 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 disabled={aiGenerating || !aiTopic.trim()}
                 className="btn-gold text-xs flex items-center gap-2 px-5"
               >
-                {aiGenerating ? (
-                  <>Genereerin 15 astet...</>
-                ) : (
-                  <>
-                    <Sparkles size={14} /> Genereeri otse lehelt
-                  </>
-                )}
+                {aiGenerating ? 'Genereerin…' : 'Genereeri 15 küsimust'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* AI GENERATED PREVIEW MODAL */}
       <MiljonarAiPreviewModal
         isOpen={previewModalOpen}
         onClose={() => setPreviewModalOpen(false)}

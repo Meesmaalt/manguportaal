@@ -73,10 +73,14 @@ export function joinPlayer(
 }
 
 export function removePlayer(s: BlitzState, playerId: string): BlitzState {
+  const captains = { ...(s.captains || {}) }
+  if (captains.a === playerId) delete captains.a
+  if (captains.b === playerId) delete captains.b
   return {
     ...s,
     players: s.players.filter((p) => p.id !== playerId),
     answers: Object.fromEntries(Object.entries(s.answers).filter(([k]) => k !== playerId)),
+    captains,
   }
 }
 
@@ -117,15 +121,12 @@ export function startQuestion(s: BlitzState, index?: number): BlitzState {
 export function openQuestion(s: BlitzState, qIndex?: number): BlitzState {
   const idx = qIndex ?? s.qIndex
   if (idx < 0 || idx >= s.questions.length) {
-    return { ...s, phase: 'podium', answers: {}, lastRoundPoints: {} }
+    return finalizePodium(s)
   }
-  const q = s.questions[idx]
-  const seconds = q?.timeLimit || s.secondsPerQuestion || 20
   return {
     ...s,
     phase: 'question',
     qIndex: idx,
-    secondsPerQuestion: seconds,
     questionStartedAt: Date.now(),
     countdownStartedAt: undefined,
     answers: {},
@@ -226,7 +227,9 @@ export function reveal(s: BlitzState): BlitzState {
   const answers = s.answers || {}
   const qType = q.type || 'quiz'
   const isFinalQ = s.qIndex === (s.questions || []).length - 1 && (s.questions || []).length > 0
-  const qMultiplier = (q.pointsMultiplier || 1) * (isFinalQ ? 2 : 1)
+  const qMultiplier = isFinalQ
+    ? Math.max(2, q.pointsMultiplier || 1)
+    : (q.pointsMultiplier || 1)
   const qDuration = q.timeLimit || s.secondsPerQuestion
 
   const players = (s.players || []).map((p) => {
@@ -278,25 +281,30 @@ export function reveal(s: BlitzState): BlitzState {
       isCorrect = targets.some((t) => t === given)
       accuracyRatio = isCorrect ? 1 : 0
     } else if (qType === 'slider') {
-      const target = q.sliderTarget ?? 50
-      const min = q.sliderMin ?? 0
-      const max = q.sliderMax ?? 100
-      const guess = ans.numericAnswer ?? 0
-      const diff = Math.abs(guess - target)
-      const range = Math.max(1, max - min)
-      const errorRatio = diff / range
-      if (errorRatio <= 0.03) {
-        isCorrect = true
-        accuracyRatio = 1
-      } else if (errorRatio <= 0.12) {
-        isCorrect = true
-        accuracyRatio = 0.8
-      } else if (errorRatio <= 0.25) {
-        isCorrect = true
-        accuracyRatio = 0.5
-      } else {
+      if (ans.numericAnswer == null || Number.isNaN(ans.numericAnswer)) {
         isCorrect = false
         accuracyRatio = 0
+      } else {
+        const target = q.sliderTarget ?? 50
+        const min = q.sliderMin ?? 0
+        const max = q.sliderMax ?? 100
+        const guess = ans.numericAnswer
+        const diff = Math.abs(guess - target)
+        const range = Math.max(1, max - min)
+        const errorRatio = diff / range
+        if (errorRatio <= 0.03) {
+          isCorrect = true
+          accuracyRatio = 1
+        } else if (errorRatio <= 0.12) {
+          isCorrect = true
+          accuracyRatio = 0.8
+        } else if (errorRatio <= 0.25) {
+          isCorrect = true
+          accuracyRatio = 0.5
+        } else {
+          isCorrect = false
+          accuracyRatio = 0
+        }
       }
     } else if (qType === 'poll') {
       isCorrect = true
@@ -467,6 +475,12 @@ function maybeSuddenDeathOrPodium(s: BlitzState): BlitzState {
 }
 
 function finalizePodium(s: BlitzState): BlitzState {
+  const rows = sortedPlayers(s.players || []).map((p) => ({
+    name: p.name,
+    score: p.score,
+    avatar: p.avatar,
+    team: p.team,
+  }))
   return {
     ...s,
     phase: 'podium',
@@ -476,6 +490,7 @@ function finalizePodium(s: BlitzState): BlitzState {
     revealStartedAt: undefined,
     suddenDeathActive: false,
     midboardUntil: undefined,
+    resultsSnapshot: { rows },
   }
 }
 
@@ -489,7 +504,7 @@ export function skipQuestionVoid(s: BlitzState): BlitzState {
   if (s.phase !== 'question' && s.phase !== 'countdown' && s.phase !== 'reveal') return s
   const next = s.qIndex + 1
   if (next >= s.questions.length) {
-    return { ...s, phase: 'podium', answers: {}, lastRoundPoints: {}, lastPhotoFinish: [], revealStartedAt: undefined }
+    return finalizePodium(s)
   }
   return startQuestion(
     {
@@ -517,10 +532,30 @@ export function restartQuiz(s: BlitzState): BlitzState {
     qIndex: 0,
     answers: {},
     lastRoundPoints: {},
+    lastAnswerDist: undefined,
+    lastPhotoFinish: [],
     questionStartedAt: undefined,
+    countdownStartedAt: undefined,
     revealStartedAt: undefined,
+    midboardUntil: undefined,
+    suddenDeathActive: false,
+    isWarmup: false,
+    warmupDone: false,
+    climber: undefined,
+    streakEvent: undefined,
+    reactions: [],
+    resultsSnapshot: undefined,
     questions: baseQs,
-    players: s.players.map((p) => ({ ...p, score: 0 })),
+    players: s.players.map((p) => ({
+      ...p,
+      score: 0,
+      streak: 0,
+      bestStreak: 0,
+      activeDouble: false,
+      hiddenChoices: undefined,
+      ready: false,
+      powers: s.powerUpsEnabled !== false ? { fifty: 1, double: 1, time: 1 } : undefined,
+    })),
   }
 }
 
@@ -628,9 +663,12 @@ export function setQuestionLimit(s: BlitzState, n: number): BlitzState {
 
 /** Player activates a power-up during question (or before answer). */
 export function usePowerUp(s: BlitzState, playerId: string, power: BlitzPowerUp): BlitzState {
-  if (s.phase !== 'question' || !s.powerUpsEnabled) return s
+  if (s.phase !== 'question' || s.powerUpsEnabled === false) return s
   const q = s.questions[s.qIndex]
   if (!q) return s
+  const qType = q.type || 'quiz'
+  if (power === 'fifty' && qType !== 'quiz') return s
+  if (power === 'double' && (qType === 'poll' || qType === 'slider' || qType === 'type_answer')) return s
   let usedTime = false
   const players = s.players.map((p) => {
     if (p.id !== playerId) return p
@@ -654,7 +692,8 @@ export function usePowerUp(s: BlitzState, playerId: string, power: BlitzPowerUp)
   })
   let questionStartedAt = s.questionStartedAt
   if (usedTime && questionStartedAt) {
-    questionStartedAt = questionStartedAt + 5000
+    // Shift start forward without pushing into the future so elapsed stays realistic
+    questionStartedAt = Math.min(Date.now(), questionStartedAt + 5000)
   }
   return { ...s, players, questionStartedAt }
 }

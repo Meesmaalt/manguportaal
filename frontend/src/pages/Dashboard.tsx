@@ -3,10 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useI18n } from '@/i18n/I18nContext'
 import { pb, type Pack } from '@/lib/pocketbase'
-import { Plus, Layers, Upload, RotateCcw, Sparkles } from 'lucide-react'
+import { ArrowRight, Plus, Upload, RotateCcw } from 'lucide-react'
 import { getRememberedHostSession, clearRememberedHostSession } from '@/hooks/useGameSession'
 import { getStats } from '@/lib/stats'
-import { motion } from 'framer-motion'
 import type { GameType } from '@/lib/types'
 import type { TranslationKey } from '@/i18n/translations'
 
@@ -23,25 +22,12 @@ const ORDER: GameType[] = [
   'tode_voi_tegu',
 ]
 
-const EMOJI: Record<GameType, string> = {
-  kuldvillak: '🏆',
-  miljonar: '💰',
-  roosidesoda: '🌹',
-  sonaseletus: '🗣️',
-  ma_ei_ole_kunagi: '🙅',
-  viimane_pusti: '🧍',
-  tode_voi_tegu: '🎲',
-  uno_flex: '🃏',
-  kinnistu_deal: '🏠',
-  blitz: '⚡',
-}
-
 export default function Dashboard() {
   const { user, isLoggedIn } = useAuth()
   const { t } = useI18n()
   const navigate = useNavigate()
   const [myPacks, setMyPacks] = useState<Pack[]>([])
-  const remembered = getRememberedHostSession()
+  const [remembered, setRemembered] = useState(() => getRememberedHostSession())
   const stats = getStats()
 
   useEffect(() => {
@@ -56,152 +42,144 @@ export default function Dashboard() {
   }, [user?.id])
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-10 ohtu-page-enter">
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        {remembered && (
-          <div className="card-panel p-4 mb-6 border-gold/50 bg-gold/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
-            <div>
-              <p className="text-gold font-bold text-sm flex items-center gap-2">
-                <RotateCcw size={16} /> {t('resumeSessionTitle')}
-              </p>
-              <p className="text-white/60 text-xs mt-0.5">
-                {t('sessionCode')}: <span className="font-mono text-gold font-bold tracking-wider">{remembered.code}</span>
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="btn-gold text-sm flex items-center gap-1.5 !py-1.5 px-4 font-bold"
-                onClick={() => navigate(`/play/${remembered.gameType}/${remembered.sessionId}`)}
-              >
-                {t('resumeSession')}
-              </button>
-              <button
-                type="button"
-                className="btn-outline text-sm !py-1.5 px-3"
-                onClick={() => {
-                  clearRememberedHostSession()
-                  window.location.reload()
-                }}
-              >
-                {t('resumeDismiss')}
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 border-b border-gold/15 pb-4">
+    <div className="max-w-6xl mx-auto px-5 py-10 sm:py-12">
+      {remembered && (
+        <div className="card-panel p-5 mb-8 border-gold/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl md:text-4xl text-gold font-bold">
-              {isLoggedIn
-                ? t('dashHello', { name: user?.name || user?.email || '' })
-                : t('dashTitle')}
-            </h1>
-            <p className="text-white/60 text-sm mt-1">{isLoggedIn ? t('dashSubLogged') : t('dashSubGuest')}</p>
+            <p className="text-sm font-semibold text-gold flex items-center gap-2">
+              <RotateCcw size={15} /> {t('resumeSessionTitle')}
+            </p>
+            <p className="text-xs text-slate-400 mt-1">
+              {t('sessionCode')}: <span className="font-mono tabular-nums text-white font-semibold tracking-wider">{remembered.code}</span>
+            </p>
           </div>
           <div className="flex items-center gap-2">
-            <Link to="/gallery" className="btn-outline text-xs !py-1.5 !px-3 inline-flex items-center gap-1.5 text-gold border-gold/40 hover:bg-gold/10">
-              <Sparkles size={14} /> {t('galleryTitle')}
-            </Link>
+            <button
+              type="button"
+              className="btn-gold text-xs !py-2 !px-4"
+              onClick={() => navigate(`/play/${remembered.gameType}/${remembered.sessionId}`)}
+            >
+              {t('resumeSession')}
+            </button>
+            <button
+              type="button"
+              className="btn-outline text-xs !py-2 !px-3.5"
+              onClick={() => {
+                clearRememberedHostSession()
+                setRemembered(null)
+              }}
+            >
+              {t('resumeDismiss')}
+            </button>
           </div>
         </div>
+      )}
 
-        {isLoggedIn && myPacks.length > 0 && (
-          <section className="mb-8">
-            <h2 className="font-display text-lg text-gold mb-3 flex items-center gap-2 font-bold">
-              <Layers size={18} /> {t('myPacks')}
-            </h2>
-            <div className="space-y-2">
-              {myPacks.map((p) => (
-                <div
-                  key={p.id}
-                  className="card-panel p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div>
-                    <div className="font-display text-gold font-bold">{p.name}</div>
-                    <div className="text-white/45 text-xs">
-                      {t(('game_' + p.game_type) as TranslationKey)} · {p.description || ''}
-                    </div>
-                  </div>
-                  <Link to={`/play/${p.game_type}`} className="btn-gold text-xs shrink-0 !py-1.5 px-3 font-semibold">
-                    {t('packPlay')}
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* All Games Grid */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 mb-10">
-          {ORDER.map((key) => {
-            const titleKey = `game_${key}` as TranslationKey
-            const subKey = `game_${key}_sub` as TranslationKey
-            const descKey = `game_${key}_desc` as TranslationKey
-            return (
-              <Link
-                key={key}
-                to={`/play/${key}`}
-                className="group relative rounded-2xl bg-[#081528]/80 border border-white/[0.08] hover:border-gold/60 p-5 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_16px_35px_-8px_rgba(223,179,66,0.18)] flex flex-col justify-between overflow-hidden"
-              >
-                {/* Subtle top card glow on hover */}
-                <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-gold/0 group-hover:via-gold/70 to-transparent transition-all duration-500" />
-
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-white/[0.04] border border-white/[0.08] group-hover:border-gold/30 flex items-center justify-center text-2xl mb-3.5 shadow-inner group-hover:scale-110 transition-transform duration-300">
-                    {EMOJI[key]}
-                  </div>
-                  <p className="text-gold/60 text-[10px] uppercase tracking-widest font-bold mb-1">{t(subKey)}</p>
-                  <h2 className="font-display text-xl text-gold mb-1 group-hover:text-gold-hover font-bold transition-colors">
-                    {t(titleKey)}
-                  </h2>
-                  <p className="text-white/60 text-sm leading-relaxed">{t(descKey)}</p>
-                </div>
-                <div className="mt-5 pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
-                  <span className="text-gold/90 font-bold group-hover:text-gold transition-colors">{t('homePlayCta')}</span>
-                  <span className="text-white/30 group-hover:text-gold group-hover:translate-x-1 transition-all">→</span>
-                </div>
-              </Link>
-            )
-          })}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-white/[0.08] mb-8">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-white tracking-tight">
+            {isLoggedIn
+              ? t('dashHello', { name: user?.name || user?.email || '' })
+              : t('dashTitle')}
+          </h1>
+          <p className="text-slate-400 text-sm mt-1.5">
+            {isLoggedIn ? t('dashSubLogged') : t('dashSubGuest')}
+          </p>
         </div>
-
-        {/* Custom Packs Bar */}
-        <div className="card-panel p-5 border-gold/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-          <div className="flex items-center gap-3">
-            <Layers className="text-gold shrink-0" size={22} />
-            <div>
-              <h3 className="font-semibold text-white text-sm md:text-base">{t('dashPacksTitle')}</h3>
-              <p className="text-white/50 text-xs">
-                {isLoggedIn ? t('dashPacksLogged') : t('dashPacksGuest')}
-              </p>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link to="/gallery" className="btn-outline text-xs !py-2 !px-3.5">
+            {t('galleryTitle')}
+          </Link>
           {isLoggedIn ? (
-            <div className="flex flex-wrap gap-2">
-              <Link to="/packs/new" className="btn-outline flex items-center gap-1.5 text-xs !py-1.5 px-3">
+            <>
+              <Link to="/packs/new" className="btn-gold text-xs !py-2 !px-3.5 inline-flex items-center gap-1.5">
                 <Plus size={14} /> {t('dashNewPack')}
               </Link>
-              <Link to="/packs/import" className="btn-outline flex items-center gap-1.5 text-xs !py-1.5 px-3">
+              <Link to="/packs/import" className="btn-outline text-xs !py-2 !px-3.5 inline-flex items-center gap-1.5">
                 <Upload size={14} /> {t('importPack')}
               </Link>
-            </div>
+            </>
           ) : (
-            <Link to="/login" className="btn-outline text-xs !py-1.5 px-3 border-gold/40 text-gold hover:bg-gold/10">
+            <Link to="/login" className="btn-gold text-xs !py-2 !px-3.5">
               {t('dashLogin')}
             </Link>
           )}
         </div>
+      </div>
 
-        {/* Subtle footer stats */}
-        {(stats.sessionsStarted > 0 || stats.questionsResolved > 0) && (
-          <div className="text-center text-xs text-white/30 space-x-3 pb-4">
-            <span>{t('statsSessions')}: <strong className="text-white/50">{stats.sessionsStarted}</strong></span>
-            <span>·</span>
-            <span>{t('statsQuestions')}: <strong className="text-white/50">{stats.questionsResolved}</strong></span>
+      {isLoggedIn && myPacks.length > 0 && (
+        <section className="mb-10">
+          <h2 className="font-display text-lg font-bold text-white mb-3">
+            {t('myPacks')}
+          </h2>
+          <div className="divide-y divide-white/[0.08] border border-white/[0.08] rounded-xl bg-[#0d1626] overflow-hidden">
+            {myPacks.map((p) => (
+              <div
+                key={p.id}
+                className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#111d31] transition-colors"
+              >
+                <div>
+                  <div className="font-medium text-white">{p.name}</div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    {t(('game_' + p.game_type) as TranslationKey)}
+                    {p.description ? ` · ${p.description}` : ''}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link to={`/packs/${p.id}/edit`} className="btn-outline text-xs !py-1.5 !px-3">
+                    Muuda
+                  </Link>
+                  <Link to={`/play/${p.game_type}`} className="btn-gold text-xs !py-1.5 !px-3.5">
+                    {t('packPlay')}
+                  </Link>
+                </div>
+              </div>
+            ))}
           </div>
-        )}
-      </motion.div>
+        </section>
+      )}
+
+      {/* Games Grid */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 mb-10">
+        {ORDER.map((key, idx) => {
+          const titleKey = `game_${key}` as TranslationKey
+          const subKey = `game_${key}_sub` as TranslationKey
+          const descKey = `game_${key}_desc` as TranslationKey
+          return (
+            <Link
+              key={key}
+              to={`/play/${key}`}
+              className="group rounded-xl bg-[#0d1626] hover:bg-[#111d31] border border-white/[0.08] hover:border-gold/45 p-6 flex flex-col justify-between transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            >
+              <div>
+                <div className="flex items-baseline justify-between gap-2 mb-3">
+                  <span className="text-xs font-medium text-gold/85">{t(subKey)}</span>
+                  <span className="font-mono tabular-nums text-xs text-slate-500">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                </div>
+                <h2 className="font-display text-xl font-bold text-white group-hover:text-gold transition-colors mb-2">
+                  {t(titleKey)}
+                </h2>
+                <p className="text-sm text-slate-400 leading-relaxed line-clamp-2">{t(descKey)}</p>
+              </div>
+              <div className="mt-5 pt-3.5 border-t border-white/[0.06] flex items-center justify-between text-xs font-medium">
+                <span className="text-gold group-hover:text-gold-hover transition-colors">{t('homePlayCta')}</span>
+                <ArrowRight size={14} className="text-slate-500 group-hover:text-gold group-hover:translate-x-0.5 transition-all" />
+              </div>
+            </Link>
+          )
+        })}
+      </div>
+
+      {/* Quiet stats line */}
+      {(stats.sessionsStarted > 0 || stats.questionsResolved > 0) && (
+        <div className="pt-6 border-t border-white/[0.08] text-xs text-slate-500 flex items-center gap-3 tabular-nums">
+          <span>{t('statsSessions')}: <strong className="text-slate-300">{stats.sessionsStarted}</strong></span>
+          <span aria-hidden="true">·</span>
+          <span>{t('statsQuestions')}: <strong className="text-slate-300">{stats.questionsResolved}</strong></span>
+        </div>
+      )}
     </div>
   )
 }

@@ -8,34 +8,25 @@ import {
   Plus,
   Minus,
   Trophy,
-  Volume2,
-  VolumeX,
-  Eye as EyeIcon,
   Sparkles,
   BookOpen,
   Brain,
   Play,
   Pause,
   RotateCcw,
-  Clock,
   Zap,
   Check,
-  Star,
   Crown,
   Maximize2,
   Minimize2,
-  HelpCircle,
-  SkipForward,
 } from 'lucide-react'
 import { createBgm, sounds, playFx } from '@/lib/audio'
-import { getGameSettings, getFontCssFamily, type KuldvillakSettings } from '@/lib/gameSettings'
+import { getGameSettings, saveGameSettings, getFontCssFamily } from '@/lib/gameSettings'
 import GameShowFrame from '@/components/GameShowFrame'
 import { trackQuestionResolved } from '@/lib/stats'
-import TvJoinPanel from '@/components/TvJoinPanel'
 import type { ConnectionStatus } from '@/hooks/useGameSession'
 import GameToolbar from '@/components/GameToolbar'
 import { useI18n } from '@/i18n/I18nContext'
-import { appUrl } from '@/lib/config'
 import BuzzQrOverlay from '@/components/BuzzQrOverlay'
 import SmartBuzzerPanel from '@/components/SmartBuzzerPanel'
 import HostSheet from '@/components/HostSheet'
@@ -67,9 +58,10 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
     buzz,
     finalPhase = 'none',
     finalWagers = [],
+    finalCorrect = [],
+    finalApplied = [],
     timer,
     dailyDoubleTile,
-    dailyDoubleWager,
     dailyDoubleTeam,
     dailyDoubleStep,
     floatingScore,
@@ -87,11 +79,32 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
   const [now, setNow] = useState<number>(Date.now())
   const [wagerInput, setWagerInput] = useState<number>(100)
   const [selectedWagerTeam, setSelectedWagerTeam] = useState<number>(0)
-  const [autoTimerEnabled, setAutoTimerEnabled] = useState(true)
 
   const bgmRef = useRef<ReturnType<typeof createBgm> | null>(null)
   const lastConfetti = useRef<number>(0)
   const lastTickSec = useRef<number | null>(null)
+  const lastFinishedConfetti = useRef<boolean>(false)
+  const keyActionsRef = useRef<{
+    dismissQuestion: () => void
+    toggleMusic: () => void
+    resetGame: () => void
+    resolveQuestion: (awardTo?: number, customPoints?: number) => void
+    pauseTimer: () => void
+    resumeTimer: () => void
+    startThinkingPhase: () => void
+    toggleAnswer: () => void
+    clearBuzz: () => void
+  }>({
+    dismissQuestion: () => {},
+    toggleMusic: () => {},
+    resetGame: () => {},
+    resolveQuestion: () => {},
+    pauseTimer: () => {},
+    resumeTimer: () => {},
+    startThinkingPhase: () => {},
+    toggleAnswer: () => {},
+    clearBuzz: () => {},
+  })
 
   const currentSettings = useMemo(() => {
     const base = getGameSettings('kuldvillak')
@@ -108,7 +121,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
   const readingSec = currentSettings.readingTimeSec ?? 5
   const thinkingSec = currentSettings.thinkingTimeSec ?? 25
-  const autoStart = autoTimerEnabled || currentSettings.autoTimer
+  const autoStart = currentSettings.autoTimer ?? true
   const soundEnabled = currentSettings.soundEnabled ?? true
   const activeFontFamily = getFontCssFamily(currentSettings.displayFont)
 
@@ -117,12 +130,24 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
     return () => bgmRef.current?.pause()
   }, [])
 
+  // Reset tick tracking cleanly whenever question, phase, or endsAt changes
+  useEffect(() => {
+    lastTickSec.current = null
+    setNow(Date.now())
+  }, [currentQuestion?.col, currentQuestion?.row, timer?.phase, timer?.endsAt, timer?.running])
+
+  // Clear lightbox zoom if question closes
+  useEffect(() => {
+    if (!currentQuestion?.imageUrl) setImageZoomed(false)
+  }, [currentQuestion?.imageUrl])
+
   // Live timer tick sync
   useEffect(() => {
     if (!timer?.running) return
+    setNow(Date.now())
     const id = setInterval(() => setNow(Date.now()), 200)
     return () => clearInterval(id)
-  }, [timer?.running])
+  }, [timer?.running, timer?.endsAt])
 
   // Display (not host): react to confetti triggers from host
   useEffect(() => {
@@ -136,6 +161,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
   // Calculate remaining timer seconds
   const remainingSec = useMemo(() => {
     if (!timer) return 0
+    if (timer.phase === 'ended') return 0
     if (timer.running && timer.endsAt) {
       return Math.max(0, Math.ceil((timer.endsAt - now) / 1000))
     }
@@ -154,13 +180,16 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
         if (soundEnabled) playFx('ding')
         if (isHost) {
           const thinkTotal = timer.thinkingTotal || thinkingSec || 25
+          lastTickSec.current = null
+          const endsAt = Date.now() + thinkTotal * 1000
+          setNow(Date.now())
           update((prev) => ({
             ...prev,
             timer: {
               phase: 'thinking',
-              readingTotal: timer.readingTotal || readingSec || 5,
+              readingTotal: timer.readingTotal ?? readingSec,
               thinkingTotal: thinkTotal,
-              endsAt: Date.now() + thinkTotal * 1000,
+              endsAt,
               remaining: thinkTotal,
               running: true,
               total: thinkTotal,
@@ -194,7 +223,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
       lastTickSec.current = remainingSec
       if (soundEnabled) playFx('tick')
     }
-  }, [remainingSec, timer?.running, timer?.phase, isHost, update, soundEnabled, thinkingSec, readingSec])
+  }, [remainingSec, timer?.running, timer?.phase, timer?.thinkingTotal, timer?.readingTotal, isHost, update, soundEnabled, thinkingSec, readingSec])
 
   function toggleMusic() {
     if (!bgmRef.current) return
@@ -231,17 +260,30 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
   }
 
   // Timer controls
+  function toggleAutoTimer(checked: boolean) {
+    if (!isHost) return
+    const nextSettings = {
+      ...currentSettings,
+      autoTimer: checked,
+    }
+    saveGameSettings('kuldvillak', nextSettings)
+    update({ gameSettings: nextSettings })
+  }
+
   function startThinkingPhase() {
     if (!isHost) return
     if (soundEnabled) playFx('ding')
     const thinkTotal = timer?.thinkingTotal || thinkingSec || 25
+    const endsAt = Date.now() + thinkTotal * 1000
+    lastTickSec.current = null
+    setNow(Date.now())
     update((prev) => ({
       ...prev,
       timer: {
         phase: 'thinking',
-        readingTotal: timer?.readingTotal || readingSec || 5,
+        readingTotal: timer?.readingTotal ?? readingSec,
         thinkingTotal: thinkTotal,
-        endsAt: Date.now() + thinkTotal * 1000,
+        endsAt,
         remaining: thinkTotal,
         running: true,
         total: thinkTotal,
@@ -253,13 +295,16 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
     if (!isHost) return
     if (soundEnabled) playFx('click')
     const readTotal = timer?.readingTotal || readingSec || 5
+    const endsAt = Date.now() + readTotal * 1000
+    lastTickSec.current = null
+    setNow(Date.now())
     update((prev) => ({
       ...prev,
       timer: {
         phase: 'reading',
         readingTotal: readTotal,
         thinkingTotal: timer?.thinkingTotal || thinkingSec || 25,
-        endsAt: Date.now() + readTotal * 1000,
+        endsAt,
         remaining: readTotal,
         running: true,
         total: readTotal,
@@ -284,22 +329,29 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
   function resumeTimer() {
     if (!isHost) return
     playFx('click')
-    const currentPhase = timer?.phase || 'thinking'
+    const isEnded = !timer || timer.phase === 'ended' || (timer.remaining ?? 0) <= 0
+    const nextPhase: 'reading' | 'thinking' = isEnded
+      ? 'thinking'
+      : timer.phase === 'reading'
+      ? 'reading'
+      : 'thinking'
     const defaultTotal =
-      currentPhase === 'reading'
+      nextPhase === 'reading'
         ? timer?.readingTotal || readingSec || 5
         : timer?.thinkingTotal || thinkingSec || 25
-    const rem = timer && timer.remaining > 0 ? timer.remaining : defaultTotal
+    const rem = isEnded ? defaultTotal : timer.remaining
     const endsAt = Date.now() + rem * 1000
+    lastTickSec.current = null
+    setNow(Date.now())
     update({
       timer: {
-        phase: currentPhase,
-        readingTotal: timer?.readingTotal || readingSec || 5,
+        phase: nextPhase,
+        readingTotal: timer?.readingTotal ?? readingSec,
         thinkingTotal: timer?.thinkingTotal || thinkingSec || 25,
         endsAt,
         remaining: rem,
         running: true,
-        total: timer?.total || defaultTotal,
+        total: isEnded ? defaultTotal : Math.max(timer?.total || defaultTotal, rem),
       },
     })
   }
@@ -308,10 +360,11 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
     if (!isHost) return
     playFx('click')
     const total = phase === 'reading' ? (readingSec || 5) : (thinkingSec || 25)
+    lastTickSec.current = null
     update({
       timer: {
         phase,
-        readingTotal: readingSec || 5,
+        readingTotal: readingSec,
         thinkingTotal: thinkingSec || 25,
         endsAt: null,
         remaining: total,
@@ -324,67 +377,119 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
   function addTimerTime(deltaSec = 5) {
     if (!isHost || !timer) return
     playFx('click')
+    lastTickSec.current = null
     if (timer.running && timer.endsAt) {
+      const nextEndsAt = Math.max(Date.now() + 1000, timer.endsAt + deltaSec * 1000)
+      const nextRem = Math.ceil((nextEndsAt - Date.now()) / 1000)
+      setNow(Date.now())
       update({
         timer: {
           ...timer,
-          endsAt: timer.endsAt + deltaSec * 1000,
-          total: Math.max((timer.total || 10) + deltaSec, 5),
+          endsAt: nextEndsAt,
+          remaining: nextRem,
+          total: Math.max(timer.total || 10, nextRem, (timer.total || 10) + deltaSec),
         },
       })
     } else {
+      const baseRem = timer.phase === 'ended' ? 0 : (timer.remaining || 0)
+      const nextRem = Math.max(0, baseRem + deltaSec)
       update({
         timer: {
           ...timer,
-          remaining: Math.max(0, (timer.remaining || 0) + deltaSec),
-          total: Math.max((timer.total || 10) + deltaSec, 5),
+          phase: timer.phase === 'ended' && nextRem > 0 ? 'thinking' : timer.phase,
+          remaining: nextRem,
+          total: Math.max(timer.total || 10, nextRem),
         },
       })
     }
+  }
+
+  // Keep latest handlers in ref so keyboard listener never hits stale closures
+  keyActionsRef.current = {
+    dismissQuestion,
+    toggleMusic,
+    resetGame,
+    resolveQuestion,
+    pauseTimer,
+    resumeTimer,
+    startThinkingPhase,
+    toggleAnswer: () => {
+      playFx(showAnswer ? 'click' : 'reveal')
+      update({ showAnswer: !showAnswer })
+    },
+    clearBuzz: () => update({ buzz: null }),
   }
 
   // Host Keyboard shortcuts
   useEffect(() => {
     if (!isHost) return
     const onKey = (e: KeyboardEvent) => {
-      // Don't trigger shortcuts if user is typing in an input
-      const target = e.target as HTMLElement
-      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return
+      const target = e.target as HTMLElement | null
+      if (
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return
+      }
+      if (sheetOpen || aiModalOpen) return
+
+      if (imageZoomed) {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          setImageZoomed(false)
+        }
+        return
+      }
 
       if (e.key === 'Escape') {
-        if (imageZoomed) setImageZoomed(false)
-        else if (currentQuestion) dismissQuestion()
+        if (currentQuestion) {
+          e.preventDefault()
+          keyActionsRef.current.dismissQuestion()
+        }
+        return
       }
-      if (e.key.toLowerCase() === 'm') toggleMusic()
-      if (e.key.toLowerCase() === 'r' && !currentQuestion) resetGame()
-      if (currentQuestion && e.code === 'Space') {
+
+      const lower = e.key.toLowerCase()
+      if (lower === 'm' && !e.metaKey && !e.ctrlKey) {
+        keyActionsRef.current.toggleMusic()
+        return
+      }
+      if (lower === 'r' && e.shiftKey && !e.metaKey && !e.ctrlKey && !currentQuestion && finalPhase === 'none') {
         e.preventDefault()
-        update({ showAnswer: !showAnswer })
-        if (!showAnswer) playFx('reveal')
+        keyActionsRef.current.resetGame()
+        return
       }
-      if (currentQuestion && e.key.toLowerCase() === 't') {
-        if (timer?.running) pauseTimer()
-        else resumeTimer()
-      }
-      if (currentQuestion && e.key.toLowerCase() === 's' && timer?.phase === 'reading') {
+
+      if (!currentQuestion || dailyDoubleStep === 'wager') return
+
+      if (e.code === 'Space') {
         e.preventDefault()
-        startThinkingPhase()
-      }
-      // Quick team scoring with keys 1..9
-      if (currentQuestion && !dailyDoubleStep) {
+        keyActionsRef.current.toggleAnswer()
+      } else if (lower === 't' && !e.metaKey && !e.ctrlKey) {
+        if (timer?.running) keyActionsRef.current.pauseTimer()
+        else keyActionsRef.current.resumeTimer()
+      } else if (lower === 's' && !e.metaKey && !e.ctrlKey && timer?.phase === 'reading') {
+        e.preventDefault()
+        keyActionsRef.current.startThinkingPhase()
+      } else if (lower === 'c' && !e.metaKey && !e.ctrlKey && buzz) {
+        e.preventDefault()
+        keyActionsRef.current.clearBuzz()
+      } else if (!dailyDoubleStep && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const num = parseInt(e.key, 10)
         if (num >= 1 && num <= teams.length) {
           e.preventDefault()
-          resolveQuestion(num - 1)
+          keyActionsRef.current.resolveQuestion(num - 1)
         } else if (e.key === '0') {
           e.preventDefault()
-          resolveQuestion()
+          keyActionsRef.current.resolveQuestion()
         }
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isHost, currentQuestion, showAnswer, timer, teams.length, imageZoomed, dailyDoubleStep])
+  }, [isHost, currentQuestion, timer?.running, timer?.phase, teams.length, imageZoomed, dailyDoubleStep, sheetOpen, aiModalOpen, finalPhase, buzz])
 
   function openCard(col: number, row: number) {
     if (!isHost) return
@@ -409,7 +514,9 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
     playFx(isDaily ? 'jingle' : 'reveal', { prefer: 'kuldvillak_open' })
 
-    const initialTimer = createInitialTimer()
+    const initialTimer = isDaily ? null : createInitialTimer()
+    lastTickSec.current = null
+    setNow(Date.now())
 
     update({
       currentQuestion: {
@@ -431,11 +538,12 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
       timer: initialTimer,
       dailyDoubleStep: isDaily ? 'wager' : null,
       dailyDoubleWager: null,
-      dailyDoubleTeam: 0,
+      dailyDoubleTeam: isDaily ? 0 : null,
     })
 
     if (isDaily) {
-      setWagerInput(Math.max(100, Math.min(500, teams[0]?.score || 500)))
+      const maxFirst = Math.max(teams[0]?.score || 0, 500)
+      setWagerInput(Math.max(100, Math.min(500, maxFirst)))
       setSelectedWagerTeam(0)
     }
   }
@@ -448,6 +556,8 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
       currentQuestion: null,
       showAnswer: false,
       dailyDoubleStep: null,
+      dailyDoubleWager: null,
+      dailyDoubleTeam: null,
       timer: null,
       buzz: null,
     })
@@ -463,8 +573,11 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
     const cardId = `${currentQuestion.col}-${currentQuestion.row}`
     const pointsToAward = customPoints !== undefined ? customPoints : currentQuestion.points
 
+    const floatId = Date.now()
     if (awardTo !== undefined) {
-      playFx('correct', { prefer: 'kuldvillak_correct' })
+      playFx(pointsToAward >= 0 ? 'correct' : 'wrong', {
+        prefer: pointsToAward >= 0 ? 'kuldvillak_correct' : 'kuldvillak_wrong',
+      })
       setPulseTeam(awardTo)
       window.setTimeout(() => setPulseTeam(null), 700)
     } else {
@@ -480,29 +593,32 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
         next.teams = prev.teams.map((t, i) =>
           i === awardTo ? { ...t, score: Math.max(0, t.score + pointsToAward) } : t
         )
-        next.confettiAt = Date.now()
+        if (pointsToAward > 0) next.confettiAt = floatId
         next.floatingScore = {
           teamIdx: awardTo,
           delta: pointsToAward,
-          id: Date.now(),
+          id: floatId,
         }
       }
       next.currentQuestion = null
       next.showAnswer = false
       next.dailyDoubleStep = null
+      next.dailyDoubleWager = null
+      next.dailyDoubleTeam = null
       next.timer = null
       next.buzz = null
       return next
     })
 
-    // Clear floating score after 2 seconds
+    // Clear this floating score after 2 seconds (never clear a newer one)
     setTimeout(() => {
-      update((prev) => (prev.floatingScore ? { ...prev, floatingScore: null } : prev))
+      update((prev) => (prev.floatingScore?.id === floatId ? { ...prev, floatingScore: null } : prev))
     }, 2000)
   }
 
   function adjustScore(teamIdx: number, delta: number) {
     if (!isHost) return
+    const floatId = Date.now()
     playFx(delta > 0 ? 'correct' : 'wrong')
     update((prev) => ({
       ...prev,
@@ -512,11 +628,11 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
       floatingScore: {
         teamIdx,
         delta,
-        id: Date.now(),
+        id: floatId,
       },
     }))
     setTimeout(() => {
-      update((prev) => (prev.floatingScore ? { ...prev, floatingScore: null } : prev))
+      update((prev) => (prev.floatingScore?.id === floatId ? { ...prev, floatingScore: null } : prev))
     }, 1800)
   }
 
@@ -528,20 +644,63 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
     }))
   }
 
+  function scoreFinalTeam(teamIdx: number, outcome: 'correct' | 'wrong') {
+    if (!isHost) return
+    const w = Math.max(0, finalWagers[teamIdx] ?? 0)
+    const currentChoice = finalCorrect[teamIdx]
+    const nextChoice: boolean | null =
+      (outcome === 'correct' && currentChoice === true) ||
+      (outcome === 'wrong' && currentChoice === false)
+        ? null
+        : outcome === 'correct'
+
+    if (nextChoice === true) playFx('correct')
+    else if (nextChoice === false) playFx('wrong')
+    else playFx('click')
+
+    update((prev) => {
+      const prevApplied = prev.finalApplied?.[teamIdx] ?? 0
+      const baseScore = (prev.teams[teamIdx]?.score ?? 0) - prevApplied
+      const desiredDelta = nextChoice === true ? w : nextChoice === false ? -w : 0
+      const nextScore = Math.max(0, baseScore + desiredDelta)
+      const actualDelta = nextScore - baseScore
+
+      const nextCorrect = prev.teams.map((_, j) => (j === teamIdx ? nextChoice : (prev.finalCorrect?.[j] ?? null)))
+      const nextApplied = prev.teams.map((_, j) => (j === teamIdx ? actualDelta : (prev.finalApplied?.[j] ?? 0)))
+
+      return {
+        ...prev,
+        teams: prev.teams.map((x, j) => (j === teamIdx ? { ...x, score: nextScore } : x)),
+        finalCorrect: nextCorrect,
+        finalApplied: nextApplied,
+        confettiAt: nextChoice === true ? Date.now() : prev.confettiAt,
+      }
+    })
+  }
+
   function resetGame() {
     if (!isHost) return
-    if (!confirm('Taasta algseis? Skoorid ja avatud kaardid nullitakse.')) return
+    if (!confirm('Taasta algseis? Skoorid, finaali tulemused ja avatud kaardid nullitakse.')) return
     playFx('click')
+    lastFinishedConfetti.current = false
+    lastTickSec.current = null
     update((prev) => ({
       ...prev,
       disabledCards: [],
       currentQuestion: null,
       showAnswer: false,
       teams: prev.teams.map((t) => ({ ...t, score: 0 })),
+      finalPhase: 'none',
+      finalWagers: [],
+      finalCorrect: [],
+      finalApplied: [],
       dailyDoubleStep: null,
+      dailyDoubleWager: null,
+      dailyDoubleTeam: null,
       timer: null,
       buzz: null,
       floatingScore: null,
+      confettiAt: undefined,
     }))
   }
 
@@ -559,7 +718,19 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
   const boardClear = totalCards > 0 && playedCards >= totalCards && !currentQuestion
   const finished = boardClear && (!fj || finalPhase === 'done')
   const showFinalPrompt = boardClear && fj && finalPhase === 'none' && isHost
-  const leader = [...teams].sort((a,b) => b.score-a.score)[0]
+
+  const topScore = teams.length > 0 ? Math.max(...teams.map((tm) => tm.score)) : 0
+  const winners = teams.filter((tm) => tm.score === topScore)
+  const isTie = winners.length > 1
+
+  useEffect(() => {
+    if (finished && !lastFinishedConfetti.current) {
+      lastFinishedConfetti.current = true
+      confettiBurst({ particleCount: 150, spread: 80, y: 0.6 })
+    } else if (!finished) {
+      lastFinishedConfetti.current = false
+    }
+  }, [finished])
 
   return (
     <GameShowFrame display={!isHost} title={t('game_kuldvillak').toUpperCase()} hasSessionBg={!!(state as any).bgMedia?.dataUrl}>
@@ -594,7 +765,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                 }`}
                 title="Kuva õiged vastused otse mängulaual"
               >
-                {hostPeek ? <EyeOff size={14} /> : <EyeIcon size={14} />}
+                {hostPeek ? <EyeOff size={14} /> : <Eye size={14} />}
                 <span>{hostPeek ? t('toolbarHideAnswers') : t('toolbarShowAnswers')}</span>
               </button>
 
@@ -616,6 +787,8 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                     update({
                       finalPhase: 'wager',
                       finalWagers: teams.map(() => 0),
+                      finalCorrect: teams.map(() => null),
+                      finalApplied: teams.map(() => 0),
                       currentQuestion: null,
                       showAnswer: false,
                     })
@@ -668,25 +841,21 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
       <div id="game-scale-root">
         <div className="flex flex-col items-center justify-center mb-5">
-          <div className="flex items-center gap-3">
-            <span className="text-gold text-2xl animate-pulse">★</span>
-            <h1 className="font-display text-center text-3xl md:text-5xl font-black kuldvillak-gold-text tracking-wider drop-shadow-[0_0_25px_rgba(223,179,66,0.6)]">
-              KULDVILLAK
-            </h1>
-            <span className="text-gold text-2xl animate-pulse">★</span>
-          </div>
-          <div className="flex items-center gap-3 mt-1 text-xs text-white/50">
-            <span>{playedCards} / {totalCards} küsimust mängitud</span>
+          <h1 className="font-display text-center text-3xl md:text-5xl font-black kuldvillak-gold-text tracking-[0.12em]">
+            KULDVILLAK
+          </h1>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-1.5 text-xs text-white/50">
+            <span className="tabular-nums">{playedCards} / {totalCards} küsimust mängitud</span>
             {isHost && (
-              <label className="flex items-center gap-1.5 cursor-pointer ml-2 text-white/70 hover:text-white">
+              <label className="flex items-center gap-1.5 cursor-pointer text-white/65 hover:text-white transition">
                 <input
                   type="checkbox"
-                  checked={autoTimerEnabled}
-                  onChange={(e) => setAutoTimerEnabled(e.target.checked)}
-                  className="rounded border-white/30 text-gold focus:ring-gold"
+                  checked={autoStart}
+                  onChange={(e) => toggleAutoTimer(e.target.checked)}
+                  className="rounded border-white/30 accent-gold focus:ring-gold cursor-pointer"
                 />
                 <span>
-                  Automaattaimer ({readingSec > 0 ? `${readingSec}s lugemine + ` : ''}{thinkingSec}s mõtlemine)
+                  Automaattaimer ({readingSec > 0 ? `${readingSec}s + ` : ''}{thinkingSec}s)
                 </span>
               </label>
             )}
@@ -701,10 +870,9 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
           {categories.map((cat, col) => (
             <div
               key={col}
-              className="relative overflow-hidden bg-gradient-to-b from-[#1c3c78] via-[#10274f] to-[#091730] border-2 border-gold/80 rounded-xl py-3 px-2 text-center font-display text-gold text-xs sm:text-sm md:text-base font-black shadow-lg min-h-[58px] flex items-center justify-center leading-tight transition-all duration-300 hover:border-gold"
+              className="relative overflow-hidden bg-[#102344] border border-gold/50 rounded-xl py-3 px-2 text-center font-display text-gold text-xs sm:text-sm md:text-base font-bold min-h-[58px] flex items-center justify-center leading-tight"
             >
-              <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/15 to-transparent pointer-events-none" />
-              <BilingualText text={cat.name} translation={cat.name_tr} layout="board" primaryClassName="text-gold drop-shadow" />
+              <BilingualText text={cat.name} translation={cat.name_tr} layout="board" primaryClassName="text-gold" />
             </div>
           ))}
 
@@ -720,39 +888,51 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
               return (
                 <button
                   key={cardId}
+                  type="button"
                   disabled={!isHost}
                   onClick={() => openCard(col, row)}
+                  title={
+                    !isHost
+                      ? undefined
+                      : disabled
+                      ? 'Klõpsa, et kaart lauale tagasi panna'
+                      : `${cat.name} · ${q.points} p`
+                  }
                   className={`
-                    kuldvillak-tile min-h-[76px] sm:min-h-[88px] md:min-h-[104px] rounded-xl font-display font-black
-                    border-2 relative overflow-hidden flex items-center justify-center
+                    kuldvillak-tile group min-h-[76px] sm:min-h-[88px] md:min-h-[104px] rounded-xl font-display font-black
+                    border relative overflow-hidden flex items-center justify-center transition
                     ${
                       disabled
-                        ? 'bg-[#040813]/90 border-white/10 cursor-default opacity-50 shadow-inner'
-                        : `bg-gradient-to-br from-[#163867] via-[#0d2342] to-[#071324] border-gold/75 text-gold shadow-md hover:border-gold hover:shadow-[0_0_24px_rgba(223,179,66,0.35)] cursor-pointer ${
-                            isOpening ? 'kuldvillak-tile-opening ring-4 ring-gold' : ''
+                        ? `bg-[#070d18]/90 border-white/[0.06] ${isHost ? 'cursor-pointer hover:border-white/25' : 'cursor-default'} opacity-45`
+                        : `bg-[#0f2445] border-gold/45 text-gold hover:bg-[#142f59] hover:border-gold cursor-pointer ${
+                            isOpening ? 'kuldvillak-tile-opening ring-2 ring-gold' : ''
                           }`
                     }
                   `}
                 >
-                  <div className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
-                  
                   {/* Subtle Daily Double indicator for host peek */}
                   {showPeek && isDaily && !disabled && (
-                    <span className="absolute top-1 right-1.5 text-[9px] font-sans font-bold bg-amber-500/20 text-amber-300 px-1 py-0.5 rounded border border-amber-500/40">
-                      ★ 2X
+                    <span className="absolute top-1.5 right-2 text-[9px] font-sans font-bold text-amber-300 tracking-wider">
+                      2X
+                    </span>
+                  )}
+
+                  {disabled && isHost && !showPeek && (
+                    <span className="text-[10px] font-sans uppercase tracking-wider text-white/0 group-hover:text-white/60 transition">
+                      Tagasi
                     </span>
                   )}
 
                   <span
-                    className={`kuldvillak-gold-text text-2xl sm:text-3xl md:text-4xl font-black ${
-                      disabled && !showPeek ? 'opacity-0' : ''
+                    className={`kuldvillak-gold-text text-2xl sm:text-3xl md:text-4xl font-black tabular-nums ${
+                      disabled && !showPeek ? 'hidden' : ''
                     }`}
                   >
                     {disabled && !showPeek ? '' : q.points}
                   </span>
 
                   {showPeek && (
-                    <span className="absolute inset-x-1 bottom-1 text-[0.55rem] md:text-[0.65rem] leading-tight text-accent-green font-sans font-bold opacity-95 line-clamp-2 px-1">
+                    <span className="absolute inset-x-1 bottom-1 text-[0.55rem] md:text-[0.65rem] leading-tight text-accent-green font-sans font-semibold opacity-95 line-clamp-2 px-1">
                       <BilingualText text={q.a} translation={q.a_tr} layout="inline" />
                     </span>
                   )}
@@ -763,48 +943,51 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
         </div>
 
         {/* Podium Scoreboard */}
-        <div className={`grid ${teamCols} gap-4 mb-4 justify-items-stretch`}>
+        <div className={`grid ${teamCols} gap-3.5 mb-4 justify-items-stretch`}>
           {teams.map((team, i) => {
-            const isLeading = leader && leader.score > 0 && leader.score === team.score
+            const isLeading = topScore > 0 && team.score === topScore
             const isFloating = floatingScore && floatingScore.teamIdx === i
 
             return (
               <div
                 key={i}
-                className={`relative card-panel p-4 flex flex-col items-center gap-1 border-2 transition-all duration-300 bg-gradient-to-b from-[#0e2140]/95 to-[#07101c] shadow-lg ${
-                  isLeading ? 'border-gold shadow-[0_0_25px_rgba(223,179,66,0.25)]' : 'border-gold/40'
+                className={`relative card-panel p-4 flex flex-col items-center gap-1 border transition-colors duration-200 bg-[#0d1626] ${
+                  isLeading ? 'border-gold/70' : 'border-white/[0.08]'
                 }`}
               >
                 {/* Floating score notification */}
                 {isFloating && (
                   <div
                     key={floatingScore.id}
-                    className="floating-score-badge absolute -top-10 z-30 font-display font-black text-3xl md:text-4xl text-gold drop-shadow-[0_0_15px_rgba(223,179,66,0.9)]"
+                    className={`floating-score-badge absolute -top-9 z-30 font-display font-black text-3xl md:text-4xl tabular-nums ${
+                      floatingScore.delta >= 0 ? 'text-gold' : 'text-rose-400'
+                    }`}
                   >
                     {floatingScore.delta > 0 ? `+${floatingScore.delta}` : floatingScore.delta}
                   </div>
                 )}
 
-                {/* Crown for leader */}
+                {/* Calm leader indicator */}
                 {isLeading && (
-                  <div className="absolute -top-3.5 right-3 bg-gradient-to-r from-amber-400 to-yellow-500 text-black text-[11px] font-black px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-md animate-bounce">
-                    <Crown size={12} className="fill-black" />
-                    <span>LIIDER</span>
+                  <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold mb-0.5">
+                    <Crown size={11} />
+                    <span>{isTie ? 'Viik' : 'Liider'}</span>
                   </div>
                 )}
 
                 {isHost ? (
                   <input
-                    className="bg-transparent text-center font-display text-gold text-lg font-bold border-b border-gold/30 focus:outline-none focus:border-gold w-full max-w-[170px]"
+                    className="bg-transparent text-center font-display text-gold text-lg font-bold border-b border-transparent focus:outline-none focus:border-gold/60 hover:border-white/20 w-full max-w-[180px] transition"
                     value={team.name}
                     onChange={(e) => renameTeam(i, e.target.value)}
+                    aria-label={`Meeskonna ${i + 1} nimi`}
                   />
                 ) : (
                   <div className="font-display text-gold text-lg font-bold">{team.name}</div>
                 )}
 
                 <div
-                  className={`text-4xl md:text-5xl font-display font-black text-white tabular-nums drop-shadow-[0_0_15px_rgba(223,179,66,0.4)] ${
+                  className={`text-4xl md:text-5xl font-display font-black text-white tabular-nums ${
                     pulseTeam === i ? 'score-pulse' : ''
                   }`}
                 >
@@ -839,8 +1022,8 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
       {showFinalPrompt && (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-black/75 backdrop-blur-md">
-          <div className="card-panel max-w-md w-full p-8 text-center border-gold/50">
-            <p className="font-display text-2xl text-gold mb-4">{t('boardClear')}</p>
+          <div className="card-panel max-w-md w-full p-8 text-center border-white/15 bg-[#0d1626]">
+            <p className="font-display text-2xl text-gold mb-3">{t('boardClear')}</p>
             <p className="text-white/60 text-sm mb-6">{t('finalPrompt')}</p>
             <div className="flex flex-wrap gap-3 justify-center">
               <button
@@ -850,6 +1033,8 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                   update({
                     finalPhase: 'wager',
                     finalWagers: teams.map(() => 0),
+                    finalCorrect: teams.map(() => null),
+                    finalApplied: teams.map(() => 0),
                   })
                 }
               >
@@ -929,7 +1114,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                 {t('showAnswer')}
               </button>
             )}
-            {(finalPhase === 'reveal' || (!isHost && false)) && isHost && (
+            {isHost && finalPhase === 'reveal' && (
               <div className="bg-accent-green/15 border border-accent-green/40 rounded-xl px-4 py-3 mb-6">
                 <BilingualText
                   text={fj.a}
@@ -940,47 +1125,46 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
               </div>
             )}
             {isHost && finalPhase === 'reveal' && (
-              <div className="space-y-3">
-                {teams.map((tm, i) => (
-                  <div key={i} className="flex flex-wrap items-center justify-between gap-2 border border-white/10 rounded-xl px-3 py-2">
-                    <span className="text-gold font-bold">{tm.name}</span>
-                    <span className="text-white/50 text-sm">±{finalWagers[i] ?? 0}</span>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        className="btn-gold text-xs !py-1"
-                        onClick={() => {
-                          const w = finalWagers[i] ?? 0
-                          update((prev) => ({
-                            ...prev,
-                            teams: prev.teams.map((x, j) =>
-                              j === i ? { ...x, score: x.score + w } : x
-                            ),
-                            confettiAt: Date.now(),
-                          }))
-                        }}
-                      >
-                        ✓ +
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-outline text-xs !py-1 border-accent-red text-accent-red"
-                        onClick={() => {
-                          const w = finalWagers[i] ?? 0
-                          update((prev) => ({
-                            ...prev,
-                            teams: prev.teams.map((x, j) =>
-                              j === i ? { ...x, score: Math.max(0, x.score - w) } : x
-                            ),
-                          }))
-                        }}
-                      >
-                        ✗ −
-                      </button>
+              <div className="space-y-2.5">
+                {teams.map((tm, i) => {
+                  const choice = finalCorrect[i] ?? null
+                  return (
+                    <div key={i} className="flex flex-wrap items-center justify-between gap-2 border border-white/10 bg-black/20 rounded-xl px-3.5 py-2.5">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-gold font-bold truncate">{tm.name}</span>
+                        <span className="text-white/50 text-xs tabular-nums">panus {finalWagers[i] ?? 0}</span>
+                        <span className="text-white/80 text-xs tabular-nums font-semibold">= {tm.score} p</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => scoreFinalTeam(i, 'correct')}
+                          className={`text-xs !py-1.5 px-3 rounded-lg border font-bold transition ${
+                            choice === true
+                              ? 'bg-emerald-500 text-black border-emerald-400'
+                              : 'btn-outline border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15'
+                          }`}
+                          title="Õige (+panus) — klõpsa uuesti tühistamiseks"
+                        >
+                          ✓ +
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => scoreFinalTeam(i, 'wrong')}
+                          className={`text-xs !py-1.5 px-3 rounded-lg border font-bold transition ${
+                            choice === false
+                              ? 'bg-rose-500 text-white border-rose-400'
+                              : 'btn-outline border-accent-red/50 text-accent-red hover:bg-rose-500/15'
+                          }`}
+                          title="Vale (−panus) — klõpsa uuesti tühistamiseks"
+                        >
+                          ✗ −
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
-                <button type="button" className="btn-gold w-full mt-2" onClick={() => update({ finalPhase: 'done' })}>
+                  )
+                })}
+                <button type="button" className="btn-gold w-full mt-3" onClick={() => update({ finalPhase: 'done' })}>
                   {t('finalFinish')}
                 </button>
               </div>
@@ -1003,38 +1187,30 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
       )}
 
       {finished && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/90 backdrop-blur-xl animate-in fade-in duration-1000">
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            {/* Simple CSS-based confetti effect for outro without external libs */}
-            {Array.from({ length: 50 }).map((_, i) => (
-              <div 
-                key={i}
-                className="absolute w-3 h-8 rounded-full"
-                style={{
-                  top: `${Math.random() * -20}%`,
-                  left: `${Math.random() * 100}%`,
-                  backgroundColor: ['#dfb342', '#10b981', '#3b82f6', '#f43f5e', '#a855f7'][Math.floor(Math.random() * 5)],
-                  animation: `fall ${Math.random() * 3 + 2}s linear infinite`,
-                  animationDelay: `${Math.random() * 3}s`,
-                  opacity: Math.random() * 0.5 + 0.5,
-                  transform: `rotate(${Math.random() * 360}deg)`
-                }}
-              />
-            ))}
-            <style dangerouslySetInnerHTML={{ __html: "@keyframes fall { 0% { transform: translateY(-100px) rotate(0deg); } 100% { transform: translateY(120vh) rotate(360deg); } }" }} />
-          </div>
-          <div className="winner-stage text-center max-w-2xl w-full relative z-10 p-12 rounded-3xl bg-gradient-to-b from-blue-950/80 to-[#030917]/90 border border-gold/30 shadow-[0_0_80px_rgba(223,179,66,0.2)]">
-            <div className="text-gold/80 text-lg uppercase tracking-[.45em] font-bold mb-4 animate-in slide-in-from-bottom-4 duration-700">{t('gameOver')}</div>
-            <div className="text-7xl md:text-9xl mb-8 animate-bounce delay-300 drop-shadow-[0_0_30px_rgba(223,179,66,0.6)]">🏆</div>
-            <h2 className="font-display text-6xl md:text-8xl font-black text-white mb-4 drop-shadow-xl animate-in zoom-in duration-500 delay-500">
-              {leader?.name || t('winner')}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/90 backdrop-blur-xl">
+          <div className="winner-stage text-center max-w-2xl w-full relative z-10 p-10 md:p-12 rounded-3xl bg-[#0d1626] border border-gold/40 shadow-2xl">
+            <div className="text-gold/75 text-xs uppercase tracking-[0.35em] font-bold mb-5">
+              {t('gameOver')}
+            </div>
+            <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-gold/10 border border-gold/30 flex items-center justify-center text-gold">
+              <Trophy size={34} />
+            </div>
+            {isTie && (
+              <div className="text-sm uppercase tracking-[0.25em] text-white/60 mb-2">
+                Viik
+              </div>
+            )}
+            <h2 className="font-display text-4xl sm:text-6xl font-black text-white mb-4 leading-tight">
+              {winners.length > 0 ? winners.map((w) => w.name).join(' · ') : t('winner')}
             </h2>
-            <p className="text-gold/80 text-xl md:text-2xl mb-10 font-bold uppercase tracking-widest animate-in fade-in duration-700 delay-700">
-              {t('winningScore')} <strong className="text-gold text-3xl">{leader?.score ?? 0}</strong> {t('points')}
+            <p className="text-gold/80 text-lg md:text-xl mb-10 font-bold uppercase tracking-widest">
+              {t('winningScore')}{' '}
+              <strong className="text-gold text-2xl md:text-3xl tabular-nums">{topScore}</strong>{' '}
+              {t('points')}
             </p>
             {isHost && (
-              <div className="flex flex-col sm:flex-row gap-4 justify-center animate-in fade-in duration-1000 delay-1000">
-                <button type="button" onClick={resetGame} className="btn-gold text-lg px-8 py-3 rounded-full shadow-[0_0_20px_rgba(223,179,66,0.4)]">
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <button type="button" onClick={resetGame} className="btn-gold text-base px-8 py-3 rounded-xl">
                   {t('playAgain')}
                 </button>
               </div>
@@ -1156,32 +1332,39 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                   </div>
 
                   <div className="pt-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const validatedWager = Math.max(100, wagerInput)
-                        playFx('reveal')
-                        update((prev) => ({
-                          ...prev,
-                          dailyDoubleStep: null,
-                          dailyDoubleWager: validatedWager,
-                          dailyDoubleTeam: selectedWagerTeam,
-                          currentQuestion: prev.currentQuestion
-                            ? { ...prev.currentQuestion, points: validatedWager }
-                            : null,
-                          timer: createInitialTimer(),
-                        }))
-                      }}
-                      className="btn-gold w-full text-base sm:text-lg font-black py-3 rounded-xl shadow-[0_0_20px_rgba(223,179,66,0.4)] flex items-center justify-center gap-2"
-                    >
-                      <Sparkles size={18} />
-                      <span>Kinnita panus ja ava küsimus ({wagerInput}p)</span>
-                    </button>
+                    {(() => {
+                      const maxW = Math.max(teams[selectedWagerTeam]?.score || 0, 500)
+                      const clampedWager = Math.max(100, Math.min(maxW, wagerInput || 100))
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playFx('reveal')
+                            lastTickSec.current = null
+                            setNow(Date.now())
+                            update((prev) => ({
+                              ...prev,
+                              dailyDoubleStep: null,
+                              dailyDoubleWager: clampedWager,
+                              dailyDoubleTeam: selectedWagerTeam,
+                              currentQuestion: prev.currentQuestion
+                                ? { ...prev.currentQuestion, points: clampedWager }
+                                : null,
+                              timer: createInitialTimer(),
+                            }))
+                          }}
+                          className="btn-gold w-full text-base sm:text-lg font-black py-3 rounded-xl flex items-center justify-center gap-2"
+                        >
+                          <Sparkles size={18} />
+                          <span>Kinnita panus ja ava küsimus ({clampedWager}p)</span>
+                        </button>
+                      )
+                    })()}
                   </div>
                 </div>
               ) : (
                 <div className="py-8">
-                  <div className="text-gold text-2xl font-bold font-display animate-pulse mb-2">
+                  <div className="text-gold text-2xl font-bold font-display mb-2">
                     Mängijad teevad panust...
                   </div>
                   <p className="text-white/60 text-sm">
@@ -1193,7 +1376,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
           ) : (
             /* STANDARD QUESTION MODAL */
             <div
-              className="kuldvillak-card-modal card-panel max-w-3xl w-full p-5 sm:p-8 md:p-10 relative border-2 border-gold/70 shadow-[0_0_60px_rgba(223,179,66,0.3)] bg-gradient-to-b from-[#0e2242] via-[#08152b] to-[#040a16] rounded-3xl"
+              className="kuldvillak-card-modal card-panel max-w-3xl w-full p-5 sm:p-8 md:p-10 relative border border-gold/45 bg-[#0b1526] rounded-2xl shadow-2xl"
               onClick={(e) => e.stopPropagation()}
               role="dialog"
               aria-modal="true"
@@ -1202,15 +1385,16 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
               <button
                 type="button"
                 onClick={() => dismissQuestion()}
-                className="absolute top-4 right-4 text-white/40 hover:text-white p-1 rounded-full hover:bg-white/10 transition z-20"
+                className="absolute top-4 right-4 text-white/40 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition z-20"
                 title="Sulge küsimus (Esc)"
+                aria-label="Sulge küsimus"
               >
-                <X size={24} />
+                <X size={22} />
               </button>
 
               {/* Header Bar: Category & Points */}
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-white/10">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-cyan/10 border border-accent-cyan/30 text-accent-cyan text-xs sm:text-sm font-bold uppercase tracking-[0.15em]">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 pr-8 border-b border-white/10">
+                <div className="text-accent-cyan text-xs sm:text-sm font-bold uppercase tracking-[0.18em]">
                   <BilingualText
                     text={currentQuestion.category}
                     translation={currentQuestion.category_tr}
@@ -1218,80 +1402,72 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                   />
                 </div>
 
-                <div className="font-display text-2xl sm:text-3xl kuldvillak-gold-text font-black tracking-wide flex items-center gap-2">
+                <div className="font-display text-2xl sm:text-3xl kuldvillak-gold-text font-black tracking-wide flex items-center gap-2 tabular-nums">
                   {currentQuestion.isDailyDouble && (
-                    <span className="text-amber-400 text-sm font-sans font-bold bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/40">
-                      ★ DUUBEL
+                    <span className="text-amber-300 text-xs font-sans font-bold uppercase tracking-wider">
+                      Duubel ·
                     </span>
                   )}
-                  <span>{currentQuestion.points} PUNKTI</span>
+                  <span>{currentQuestion.points} P</span>
                 </div>
               </div>
 
               {/* Synchronized Two-Stage Question Timer (Reading -> Thinking) */}
               {timer && (
-                <div className="mb-5 bg-black/50 border border-white/15 rounded-2xl p-3 sm:p-4 space-y-3.5 shadow-xl">
+                <div className="mb-5 bg-black/40 border border-white/10 rounded-xl p-3 sm:p-4 space-y-3">
                   {/* Stage 1: Reading Time Bar */}
-                  {readingSec > 0 && (
-                    <div className="transition-all duration-200">
+                  {(timer.readingTotal ?? readingSec) > 0 && (
+                    <div>
                       <div className="flex items-center justify-between mb-1.5 text-xs">
                         <div className="flex items-center gap-2">
                           <BookOpen
                             size={14}
-                            className={
-                              timer.phase === 'reading' && timer.running
-                                ? 'text-amber-400 animate-pulse'
-                                : timer.phase === 'reading'
-                                ? 'text-amber-400'
-                                : 'text-emerald-400'
-                            }
+                            className={timer.phase === 'reading' ? 'text-amber-400' : 'text-emerald-400'}
                           />
                           <span
                             className={`font-bold uppercase tracking-wider text-[11px] sm:text-xs ${
                               timer.phase === 'reading' ? 'text-amber-300' : 'text-emerald-400'
                             }`}
                           >
-                            1. Küsimuse lugemine:
+                            1. Lugemine
                           </span>
-                          <span className="font-mono text-sm sm:text-base font-black text-amber-300">
-                            {timer.phase === 'reading'
-                              ? `${remainingSec}s`
-                              : '✓ Läbitud'}
+                          <span className="font-mono text-sm sm:text-base font-bold text-amber-300 tabular-nums">
+                            {timer.phase === 'reading' ? `${remainingSec}s` : '✓'}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-white/50 hidden sm:inline">
+                          <span className="text-[11px] text-white/45 hidden sm:inline">
                             {timer.phase === 'reading'
                               ? timer.running
                                 ? 'Mängujuht loeb küsimuse ette'
-                                : 'Lugemisaeg pausil'
-                              : 'Küsimus ette loetud'}
+                                : 'Pausil'
+                              : 'Läbitud'}
                           </span>
                           {isHost && timer.phase === 'reading' && (
                             <button
                               type="button"
                               onClick={startThinkingPhase}
-                              className="px-2.5 py-0.5 rounded-lg bg-accent-cyan/20 hover:bg-accent-cyan/30 text-accent-cyan text-[11px] font-bold border border-accent-cyan/40 flex items-center gap-1 transition"
+                              className="px-2.5 py-0.5 rounded-lg bg-accent-cyan/15 hover:bg-accent-cyan/25 text-accent-cyan text-[11px] font-bold border border-accent-cyan/35 flex items-center gap-1 transition"
                               title="Lõpeta lugemine ja alusta mõtlemist kohe (Klahv S)"
                             >
                               <Brain size={12} />
-                              <span>Alusta mõtlemist ⚡</span>
+                              <span>Alusta mõtlemist [S]</span>
                             </button>
                           )}
                         </div>
                       </div>
 
                       {/* Bar 1 */}
-                      <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-amber-400 via-amber-300 to-orange-400 rounded-full transition-all duration-300 shadow-[0_0_12px_rgba(251,191,36,0.6)]"
+                          className="h-full bg-amber-400 rounded-full transition-all duration-200"
                           style={{
                             width:
                               timer.phase === 'reading'
                                 ? `${Math.min(100, (remainingSec / (timer.readingTotal || readingSec || 5)) * 100)}%`
                                 : '100%',
-                            opacity: timer.phase === 'reading' ? 1 : 0.45,
+                            opacity: timer.phase === 'reading' ? 1 : 0.35,
                           }}
                         />
                       </div>
@@ -1299,14 +1475,14 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                   )}
 
                   {/* Stage 2: Thinking Time Bar */}
-                  <div className="transition-all duration-200">
+                  <div>
                     <div className="flex items-center justify-between mb-1.5 text-xs">
                       <div className="flex items-center gap-2">
                         <Brain
-                          size={15}
+                          size={14}
                           className={
                             timer.phase === 'thinking' && remainingSec <= 5 && timer.running
-                              ? 'text-red-400 animate-spin'
+                              ? 'text-red-400'
                               : timer.phase === 'thinking'
                               ? 'text-accent-cyan'
                               : 'text-white/40'
@@ -1317,13 +1493,13 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                             timer.phase === 'thinking' ? 'text-accent-cyan' : 'text-white/50'
                           }`}
                         >
-                          2. Mõtlemisaeg:
+                          Mõtlemisaeg
                         </span>
                         <span
-                          className={`font-mono text-base sm:text-lg font-black ${
+                          className={`font-mono text-base sm:text-lg font-black tabular-nums ${
                             timer.phase === 'thinking'
                               ? remainingSec <= 5
-                                ? 'text-red-400 kuldvillak-timer-urgent font-black animate-pulse'
+                                ? 'text-red-400 kuldvillak-timer-urgent'
                                 : remainingSec <= 10
                                 ? 'text-amber-300'
                                 : 'text-white'
@@ -1425,16 +1601,16 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
               {/* Smart Buzzer TV Alert Banner */}
               {buzz && (
-                <div className="kuldvillak-buzz-banner rounded-2xl p-3 sm:p-4 mb-5 border-2 border-amber-400/80 bg-gradient-to-r from-amber-500/20 via-red-500/20 to-amber-500/20 shadow-lg flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-amber-400 text-black flex items-center justify-center font-black animate-ping">
-                      <Zap size={20} />
+                <div className="rounded-xl p-3 sm:p-4 mb-5 border border-amber-400/50 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-amber-400 text-black flex items-center justify-center shrink-0">
+                      <Zap size={18} />
                     </div>
-                    <div>
-                      <div className="text-[11px] uppercase tracking-widest text-amber-300 font-bold">
-                        Nupu vajutus!
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase tracking-[0.2em] text-amber-300 font-bold">
+                        Nupu vajutus
                       </div>
-                      <div className="text-xl sm:text-2xl font-display font-black text-white">
+                      <div className="text-xl sm:text-2xl font-display font-black text-white truncate">
                         {buzz.name}
                       </div>
                     </div>
@@ -1442,12 +1618,23 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
                   {isHost && (
                     <div className="flex items-center gap-2">
+                      {timer && (
+                        <button
+                          type="button"
+                          onClick={() => (timer.running ? pauseTimer() : resumeTimer())}
+                          className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1"
+                        >
+                          {timer.running ? <Pause size={12} /> : <Play size={12} />}
+                          <span>{timer.running ? 'Peata kell' : 'Jätka'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => update({ buzz: null })}
                         className="btn-outline text-xs !py-1.5 !px-3 text-white/80"
+                        title="Puhasta nupp (C)"
                       >
-                        Puhasta nupp
+                        Puhasta nupp [C]
                       </button>
                     </div>
                   )}
@@ -1527,22 +1714,45 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                   </div>
 
                   {/* Award points to teams */}
-                  <div className="flex flex-wrap gap-2.5 justify-center pt-2">
-                    {teams.map((tm, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => resolveQuestion(i)}
-                        className="btn-gold flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-md active:scale-95 transition"
-                      >
-                        <Trophy size={16} />
-                        <span>{tm.name}</span>
-                        <span className="font-mono font-bold bg-black/20 px-1.5 py-0.5 rounded text-xs">
-                          +{currentQuestion.points}
-                        </span>
-                        <span className="text-[10px] opacity-60 font-mono">[{i + 1}]</span>
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap gap-2 justify-center pt-2">
+                    {teams.map((tm, i) => {
+                      const isDdTarget = currentQuestion.isDailyDouble && dailyDoubleTeam === i
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => resolveQuestion(i)}
+                          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl active:scale-95 transition ${
+                            isDdTarget
+                              ? 'btn-gold ring-2 ring-gold/60 font-black'
+                              : currentQuestion.isDailyDouble && dailyDoubleTeam !== null
+                              ? 'btn-outline text-white/75'
+                              : 'btn-gold'
+                          }`}
+                        >
+                          <Trophy size={15} />
+                          <span>{tm.name}</span>
+                          <span className="font-mono font-bold bg-black/20 px-1.5 py-0.5 rounded text-xs tabular-nums">
+                            +{currentQuestion.points}
+                          </span>
+                          <span className="text-[10px] opacity-60 font-mono">[{i + 1}]</span>
+                        </button>
+                      )
+                    })}
+
+                    {currentQuestion.isDailyDouble &&
+                      typeof dailyDoubleTeam === 'number' &&
+                      teams[dailyDoubleTeam] && (
+                        <button
+                          type="button"
+                          onClick={() => resolveQuestion(dailyDoubleTeam, -currentQuestion.points)}
+                          className="btn-outline border-accent-red/50 text-accent-red hover:bg-rose-500/15 flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold"
+                          title="Meeskond eksis duublil"
+                        >
+                          <span>{teams[dailyDoubleTeam].name}</span>
+                          <span className="font-mono text-xs tabular-nums">−{currentQuestion.points}</span>
+                        </button>
+                      )}
 
                     <button
                       type="button"
@@ -1626,6 +1836,8 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
         promptTemplate='Loo telesaate "Kuldvillak" stiilis 5 kategooriat (igas 5 küsimust 100-500p) + finaalküsimus teemal: "{TOPIC}". Vasta puhta JSON objektina.'
         generateFn={generateKuldvillakAi}
         onApply={(data) => {
+          lastFinishedConfetti.current = false
+          lastTickSec.current = null
           update({
             packData: {
               categories: data.categories,
@@ -1636,6 +1848,15 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
             showAnswer: false,
             finalPhase: 'none',
             finalWagers: teams.map(() => 0),
+            finalCorrect: [],
+            finalApplied: [],
+            dailyDoubleTile: null,
+            dailyDoubleWager: null,
+            dailyDoubleTeam: null,
+            dailyDoubleStep: null,
+            timer: null,
+            buzz: null,
+            confettiAt: undefined,
           })
         }}
         renderPreview={(data) => (

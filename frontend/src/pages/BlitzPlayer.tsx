@@ -7,9 +7,9 @@ import { joinPlayer, setPlayerTeam, usePowerUp, NICK_SUGGESTIONS, setPlayerReady
 import type { BlitzPowerUp } from '@/games/blitz/types'
 import { submitAnswerWithRetry, joinWithRetry, sendReactionWithRetry } from '@/games/blitz/submitAnswer'
 import { playFx } from '@/lib/audio'
-import { Zap, Loader2, Wifi, WifiOff, CheckCircle2, XCircle, Flame, Send, Sliders, Lock } from 'lucide-react'
+import { Zap, Loader2, WifiOff, CheckCircle2, XCircle, Flame, Send, Sliders, Trophy } from 'lucide-react'
 import { BlitzStage, AnswerShape, BLITZ_ANSWER_STYLE } from '@/games/blitz/BlitzStage'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import BilingualText from '@/components/BilingualText'
 
 const PID_KEY = 'ohtu_blitz_pid'
@@ -98,12 +98,35 @@ export default function BlitzPlayer() {
           setPlayerId(pid)
           setJoined(true)
         }
-        unsub = await pb.collection('game_sessions').subscribe<GameSession>(rec.id, (e) => {
-          if (e.action === 'update') {
-            setState(e.record.state as BlitzState)
-            setConn('ok')
+        const unsubFn = await pb
+          .collection('game_sessions')
+          .subscribe<GameSession>(rec.id, (e) => {
+            if (e.action === 'update') {
+              setState(e.record.state as BlitzState)
+              setConn('ok')
+            }
+          })
+          .catch(() => () => {})
+
+        // Fallback poll so mobile players never freeze if SSE drops
+        const pollId = window.setInterval(async () => {
+          try {
+            const latest = await pb
+              .collection('game_sessions')
+              .getOne<GameSession>(rec.id, { requestKey: null })
+            if (!cancelled && latest?.state) {
+              setState(latest.state as BlitzState)
+              setConn('ok')
+            }
+          } catch {
+            if (!cancelled) setConn('weak')
           }
-        })
+        }, 3000)
+
+        unsub = () => {
+          clearInterval(pollId)
+          unsubFn()
+        }
       } catch (e: any) {
         let found = false
         for (let i = 0; i < localStorage.length; i++) {
@@ -359,20 +382,11 @@ export default function BlitzPlayer() {
           {/* Header bar */}
           <div className="blitz-header-bar mb-3">
             <div className="flex items-center gap-2 font-display text-lg blitz-logo">
-              <Zap size={18} className="text-amber-300" />
+              <Zap size={17} className="text-[#dfba58]" />
               BLITZ
-              {(phase === 'question' || phase === 'countdown') && (
-                <span className="blitz-live-dot ml-1" title="Live" />
-              )}
             </div>
             <div className="flex items-center gap-2">
-              {conn === 'ok' ? (
-                <Wifi size={14} className="text-emerald-400" />
-              ) : conn === 'weak' ? (
-                <Wifi size={14} className="text-amber-400" />
-              ) : (
-                <WifiOff size={14} className="text-rose-400" />
-              )}
+              {conn === 'off' && <WifiOff size={14} className="text-rose-400" />}
               <span className="blitz-code-pill !text-[10px] !px-2 !py-0.5 !tracking-[0.2em]">{code}</span>
             </div>
           </div>
@@ -465,11 +479,11 @@ export default function BlitzPlayer() {
                   <span className="text-2xl">{me.avatar || '🦊'}</span>
                   <span className="text-amber-200 font-bold text-base">{me.name}</span>
                 </div>
-                <div className="text-right">
+                <div className="text-right tabular-nums">
                   <span className="font-display font-black text-white text-lg">{me.score}</span>{' '}
                   <span className="text-white/60 text-xs">p</span>
                   {scorePop != null && scorePop > 0 && (
-                    <span className="ml-1 text-emerald-300 font-black text-sm animate-bounce">+{scorePop}</span>
+                    <span className="ml-1.5 text-emerald-300 font-bold text-xs">+{scorePop}</span>
                   )}
                   {myRank > 0 && (
                     <div className="text-[11px] text-amber-300/80 font-bold">
@@ -569,9 +583,9 @@ export default function BlitzPlayer() {
               {/* COUNTDOWN PHASE */}
               {phase === 'countdown' && (
                 <div className="text-center py-14">
-                  {isGolden && (
-                    <p className="inline-block px-3 py-1 rounded-full bg-amber-400/25 border border-amber-400/60 text-amber-300 text-xs font-black uppercase mb-4 animate-pulse">
-                      ★ 2X PUNKTID! ★
+                  {isGolden && !state.isWarmup && (
+                    <p className="inline-block px-3 py-1 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/45 text-[#f3dc9a] text-xs font-bold uppercase tracking-wider mb-4">
+                      ★ 2× punktid
                     </p>
                   )}
                   <p className="text-white/60 text-sm mb-2">
@@ -619,15 +633,15 @@ export default function BlitzPlayer() {
                       </motion.div>
 
                       {/* Power-ups */}
-                      {state.powerUpsEnabled !== false && me.powers && !myAnswer && q.type !== 'slider' && q.type !== 'type_answer' && (
+                      {state.powerUpsEnabled !== false && me.powers && !myAnswer && q.type !== 'slider' && q.type !== 'type_answer' && q.type !== 'poll' && (
                         <motion.div
                           initial={{ opacity: 0, y: -6 }}
                           animate={{ opacity: 1, y: 0 }}
-                          className="flex justify-center gap-2 mb-3"
+                          className="flex flex-wrap justify-center gap-2 mb-3"
                         >
                           {(
                             [
-                              ['fifty', '50/50', me.powers.fifty],
+                              ...(!q.type || q.type === 'quiz' ? [['fifty', '50/50', me.powers.fifty]] : []),
                               ['double', '2×', me.powers.double],
                               ['time', '+5s', me.powers.time],
                             ] as [BlitzPowerUp, string, number | undefined][]
@@ -636,7 +650,11 @@ export default function BlitzPlayer() {
                               key={key}
                               type="button"
                               disabled={!left || busy || (key === 'double' && !!me.activeDouble)}
-                              className="btn-outline !text-[11px] !py-1 !px-2.5 disabled:opacity-30 rounded-full"
+                              className={`btn-outline !text-[11px] !py-1 !px-2.5 disabled:opacity-30 rounded-full ${
+                                key === 'double' && me.activeDouble
+                                  ? '!border-[#dfba58] !bg-[#dfba58]/20 !text-[#f3dc9a] !opacity-100'
+                                  : ''
+                              }`}
                               onClick={async () => {
                                 if (!sessionId) return
                                 try {
@@ -657,7 +675,7 @@ export default function BlitzPlayer() {
                                 } catch {}
                               }}
                             >
-                              {label} ({left || 0})
+                              {key === 'double' && me.activeDouble ? '2× aktiivne' : `${label} (${left || 0})`}
                             </button>
                           ))}
                         </motion.div>
@@ -884,17 +902,17 @@ export default function BlitzPlayer() {
                               <div className="flex justify-center gap-3">
                                 <button
                                   type="button"
-                                  className="btn-outline px-3 py-1 text-sm font-bold"
+                                  className="btn-outline px-3 py-1 text-sm font-bold tabular-nums"
                                   onClick={() => setSliderValue((v) => Math.max(q.sliderMin ?? 0, v - (q.sliderStep ?? 1)))}
                                 >
-                                  -1
+                                  -{q.sliderStep ?? 1}
                                 </button>
                                 <button
                                   type="button"
-                                  className="btn-outline px-3 py-1 text-sm font-bold"
+                                  className="btn-outline px-3 py-1 text-sm font-bold tabular-nums"
                                   onClick={() => setSliderValue((v) => Math.min(q.sliderMax ?? 100, v + (q.sliderStep ?? 1)))}
                                 >
-                                  +1
+                                  +{q.sliderStep ?? 1}
                                 </button>
                               </div>
                               <button
@@ -1082,9 +1100,9 @@ export default function BlitzPlayer() {
                             initial={{ scale: 0.85, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             transition={{ delay: 0.3 }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/30 border border-orange-400/50 text-orange-200 text-sm font-bold my-2 shadow-[0_0_20px_rgba(249,115,22,0.3)]"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/45 text-orange-200 text-sm font-bold my-2"
                           >
-                            <Flame size={16} className="fill-orange-400 text-orange-400 animate-pulse" />
+                            <Flame size={15} className="fill-orange-400 text-orange-400" />
                             {me.streak} järjest! (+{Math.min(200, ((me.streak || 0) - 1) * 50)}p seeriaboonus)
                           </motion.div>
                         )}
@@ -1151,6 +1169,14 @@ export default function BlitzPlayer() {
                       </div>
                     )}
                   </div>
+                  {code && (
+                    <Link
+                      to={`/blitz/${code}/tulemused`}
+                      className="btn-gold inline-flex items-center gap-2 text-sm px-5 py-2.5"
+                    >
+                      <Trophy size={15} /> Vaata kõiki tulemusi
+                    </Link>
+                  )}
                 </div>
               )}
             </>
@@ -1188,9 +1214,10 @@ function QuestionProgress({ state }: { state: BlitzState }) {
     const id = window.setInterval(() => setNow(Date.now()), 200)
     return () => clearInterval(id)
   }, [state.phase, state.questionStartedAt])
-  if (state.phase !== 'question' || !state.questionStartedAt || !state.secondsPerQuestion) return null
-  const left = Math.max(0, state.secondsPerQuestion - (now - state.questionStartedAt) / 1000)
-  const pct = Math.max(0, Math.min(100, (left / state.secondsPerQuestion) * 100))
+  const dur = state.questions?.[state.qIndex]?.timeLimit || state.secondsPerQuestion || 20
+  if (state.phase !== 'question' || !state.questionStartedAt || !dur) return null
+  const left = Math.max(0, dur - (now - state.questionStartedAt) / 1000)
+  const pct = Math.max(0, Math.min(100, (left / dur) * 100))
   return (
     <div className="blitz-progress mb-3 max-w-xs mx-auto">
       <i style={{ width: `${pct}%` }} />
@@ -1205,15 +1232,13 @@ function PlayerTimer({ state }: { state: BlitzState }) {
     const id = window.setInterval(() => setNow(Date.now()), 200)
     return () => clearInterval(id)
   }, [state.phase, state.questionStartedAt])
+  const dur = state.questions?.[state.qIndex]?.timeLimit || state.secondsPerQuestion || 20
   if (state.phase !== 'question' || !state.questionStartedAt) return null
-  const left = Math.max(
-    0,
-    Math.ceil(state.secondsPerQuestion - (now - state.questionStartedAt) / 1000)
-  )
+  const left = Math.max(0, Math.ceil(dur - (now - state.questionStartedAt) / 1000))
   return (
     <span
       className={`ml-2 font-display font-black tabular-nums ${
-        left <= 5 ? 'blitz-timer-urgent text-rose-400' : 'text-amber-300'
+        left <= 5 ? 'blitz-timer-urgent text-rose-400' : 'text-[#f3dc9a]'
       }`}
     >
       {left}s

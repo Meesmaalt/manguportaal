@@ -37,7 +37,8 @@ export type KuldvillakState = {
   /** Final Jeopardy */
   finalPhase?: FinalPhase
   finalWagers?: number[]
-  finalCorrect?: boolean[]
+  finalCorrect?: (boolean | null)[]
+  finalApplied?: number[]
   /** Two-phase question countdown timer (reading + thinking) */
   timer?: {
     phase?: 'reading' | 'thinking' | 'ended'

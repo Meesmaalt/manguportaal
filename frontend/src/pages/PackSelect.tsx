@@ -1,177 +1,16 @@
-import { initialFlex } from '@/games/uno-flex/rules'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { pb, generateCode, formatPbError, type Pack } from '@/lib/pocketbase'
-import { createGameSession, downloadJson, packExportPayload, CloudSessionError, createOwnedPack } from '@/lib/sessions'
+import { buildInitialState } from '@/lib/gameInit'
+import { createGameSession, downloadJson, packExportPayload, createOwnedPack } from '@/lib/sessions'
 import { rememberHostSession } from '@/hooks/useGameSession'
 import { trackSessionStart } from '@/lib/stats'
 import { packTitle, packDescription } from '@/lib/packI18n'
 import { OFFICIAL_PACKS } from '@/data/official-packs'
 import { useAuth } from '@/hooks/useAuth'
-import { ArrowLeft, Play, Plus, User, Trash2, MoreHorizontal, Download, Copy, Printer } from 'lucide-react'
-import { motion } from 'framer-motion'
-import type { GameType } from '@/lib/types'
+import { ArrowLeft, Play, Plus, Trash2, MoreHorizontal, Download, Copy, Printer } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nContext'
 import type { TranslationKey } from '@/i18n/translations'
-
-function buildInitialState(gameType: string, packData: any, code: string) {
-  switch (gameType) {
-    case 'kuldvillak':
-      return {
-        teams: [
-          { name: 'Meeskond 1', score: 0 },
-          { name: 'Meeskond 2', score: 0 },
-        ],
-        disabledCards: [],
-        currentQuestion: null,
-        showAnswer: false,
-        packData,
-        code,
-        buzzEnabled: true,
-        showBuzzQr: false,
-        buzz: null,
-        finalPhase: 'none',
-        finalWagers: [0, 0],
-      }
-    case 'roosidesoda':
-      return {
-        teams: [
-          { name: 'Meeskond 1', score: 0 },
-          { name: 'Meeskond 2', score: 0 },
-        ],
-        currentRoundIdx: 0,
-        revealed: [],
-        strikes: 0,
-        bank: 0,
-        activeTeam: 0,
-        packData,
-        code,
-      }
-    case 'sonaseletus': {
-      const words = [...(packData.words || [])].sort(() => Math.random() - 0.5)
-      return {
-        teams: [
-          { name: 'Tiim 1', score: 0 },
-          { name: 'Tiim 2', score: 0 },
-        ],
-        activeTeam: 0,
-        words,
-        wordIndex: 0,
-        roundSeconds: packData.roundSeconds || 60,
-        timeLeft: packData.roundSeconds || 60,
-        running: false,
-        packData,
-        code,
-      }
-    }
-    case 'ma_ei_ole_kunagi':
-      return {
-        players: [
-          { name: 'Mängija 1', lives: 3 },
-          { name: 'Mängija 2', lives: 3 },
-          { name: 'Mängija 3', lives: 3 },
-        ],
-        statements: packData.statements || [],
-        index: 0,
-        packData,
-        code,
-      }
-    case 'viimane_pusti': {
-      const lives = packData.startingLives || 3
-      return {
-        players: [
-          { name: 'Mängija 1', lives, standing: true },
-          { name: 'Mängija 2', lives, standing: true },
-          { name: 'Mängija 3', lives, standing: true },
-        ],
-        statements: packData.statements || [],
-        index: 0,
-        startingLives: lives,
-        packData,
-        code,
-      }
-    }
-    case 'tode_voi_tegu':
-      return {
-        players: [{ name: 'Mängija 1' }, { name: 'Mängija 2' }, { name: 'Mängija 3' }],
-        currentPlayer: 0,
-        truths: packData.truths || [],
-        dares: packData.dares || [],
-        currentCard: null,
-        packData,
-        code,
-      }
-    case 'blitz': {
-      return {
-        phase: 'lobby',
-        players: [],
-        questions: packData.questions || [],
-        qIndex: 0,
-        secondsPerQuestion: packData.secondsPerQuestion || 20,
-        pointsMax: packData.pointsMax || 1000,
-        answers: {},
-        lastRoundPoints: {},
-        revealSeconds: packData.revealSeconds ?? 5,
-        shuffleOnStart: packData.shuffleOnStart !== false,
-        preCountdownSeconds: packData.preCountdownSeconds ?? 3,
-        teamsEnabled: !!packData.teamsEnabled,
-        code,
-        packData,
-      }
-    }
-    case 'uno_flex': return initialFlex(code, crypto.randomUUID(), [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()], packData.startHand || 7)
-    case 'kinnistu_deal': {
-      const tok = () => Math.random().toString(36).slice(2, 10)
-      return {
-        players: [
-          { token: tok(), name: 'Mängija 1', hand: [], bank: [], props: {} },
-          { token: tok(), name: 'Mängija 2', hand: [], bank: [], props: {} },
-          { token: tok(), name: 'Mängija 3', hand: [], bank: [], props: {} },
-        ],
-        deck: [],
-        discard: [],
-        current: 0,
-        playsLeft: 0,
-        phase: 'lobby',
-        log: [],
-        code,
-        packData: { winSets: packData.winSets || 3, startHand: packData.startHand || 5, theme: packData.theme || 'classic' },
-      }
-    }
-    case 'miljonar': {
-      const qs = Array.isArray(packData.questions) ? packData.questions : []
-      const backupQs = Array.isArray(packData.backupQuestions) ? packData.backupQuestions : []
-      return {
-        phase: 'lobby',
-        contestant: { name: 'Mängija 1' },
-        questions: qs,
-        backupQuestions: backupQs,
-        currentTierIndex: 0,
-        lifelines: {
-          fifty_fifty: true,
-          ask_audience: true,
-          phone_friend: true,
-          switch_question: true,
-        },
-        selectedChoice: null,
-        isLocked: false,
-        eliminatedChoices: [],
-        accumulatedBank: 0,
-        guaranteedBank: 0,
-        musicEnabled: true,
-        sfxEnabled: true,
-        audienceVotes: {},
-        audienceStats: null,
-        phoneTimer: null,
-        contestantHistory: [],
-        code,
-        packData,
-      }
-    }
-    default:
-      return { packData, code }
-  }
-}
 
 function blitzDiffSummary(data: unknown): string {
   const qs = (data as { questions?: { difficulty?: string }[] })?.questions
@@ -182,7 +21,7 @@ function blitzDiffSummary(data: unknown): string {
     else if (q.difficulty === 'hard') h++
     else m++
   }
-  return `${qs.length} küsimust · ${e}K ${m}S ${h}R`
+  return `${qs.length} küsimust · ${e}K / ${m}S / ${h}R`
 }
 
 function localOfficial(gameType: string): Pack[] {
@@ -194,6 +33,18 @@ function localOfficial(gameType: string): Pack[] {
   })) as Pack[]
 }
 
+const VALID_GAMES = [
+  'kuldvillak',
+  'roosidesoda',
+  'sonaseletus',
+  'ma_ei_ole_kunagi',
+  'viimane_pusti',
+  'tode_voi_tegu',
+  'kinnistu_deal',
+  'uno_flex',
+  'blitz',
+  'miljonar',
+]
 
 export default function PackSelect() {
   const { gameType } = useParams<{ gameType: string }>()
@@ -213,39 +64,13 @@ export default function PackSelect() {
     return () => window.removeEventListener('click', close)
   }, [])
 
-  const isValid = [
-    'kuldvillak',
-    'roosidesoda',
-    'sonaseletus',
-    'ma_ei_ole_kunagi',
-    'viimane_pusti',
-    'tode_voi_tegu',
-    'kinnistu_deal',
-    'uno_flex',
-    'blitz',
-    'miljonar',
-  ].includes(gameType || '')
+  const isValid = VALID_GAMES.includes(gameType || '')
   const gameTitle = isValid ? t(('game_' + gameType) as TranslationKey) : ''
-  const emoji =
-    (
-      {
-        kuldvillak: '🏆',
-        roosidesoda: '🌹',
-        sonaseletus: '🗣️',
-        ma_ei_ole_kunagi: '🙅',
-        viimane_pusti: '🧍',
-        tode_voi_tegu: '🎲',
-        kinnistu_deal: '🏠',
-        uno_flex: '🃏',
-        blitz: '⚡',
-        miljonar: '💰',
-      } as Record<string, string>
-    )[gameType || ''] || ''
 
   useEffect(() => {
     if (!isValid) return
     loadPacks()
-  }, [gameType, user])
+  }, [gameType, user?.id])
 
   async function loadPacks() {
     setLoading(true)
@@ -254,37 +79,28 @@ export default function PackSelect() {
     try {
       let remote: Pack[] = []
       let pbOk = false
-      // Avoid server-side filter (some PB + listRule combos return 400)
       try {
-        const list = await pb.collection('packs').getList<Pack>(1, 200, {
-          requestKey: null,
-        })
+        const list = await pb.collection('packs').getList<Pack>(1, 200, { requestKey: null })
         remote = list.items
         pbOk = true
-      } catch (e1) {
-        console.warn('[ohtu] packs list page1', e1)
+      } catch {
         try {
-          remote = await pb.collection('packs').getFullList<Pack>({
-            requestKey: null,
-          })
+          remote = await pb.collection('packs').getFullList<Pack>({ requestKey: null })
           pbOk = true
-        } catch (e2) {
-          console.warn('[ohtu] packs list full', e2)
+        } catch {
+          pbOk = false
         }
       }
 
       if (pbOk) {
-        // Database is the source of truth for public packs.
-        // Admin can seed/delete/toggle is_official & is_public — code templates are only a seed source.
         remote = remote.filter((p) => {
           if (p.game_type !== gameType) return false
           if (p.is_official || p.is_public) return true
           if (uid && p.owner === uid) return true
           return false
         })
-        setPacks(remote)
+        setPacks(remote.length > 0 ? remote : local)
       } else {
-        // PocketBase unreachable — fall back to built-in code templates so guests can still play offline
         setPacks(local)
       }
     } catch {
@@ -293,7 +109,6 @@ export default function PackSelect() {
       setLoading(false)
     }
   }
-
 
   async function duplicatePack(pack: Pack) {
     if (!isLoggedIn) {
@@ -309,9 +124,7 @@ export default function PackSelect() {
         game_type: pack.game_type,
         data: pack.data,
       })
-      setStartError('') // clear
-      // success banner via same error slot (green) — use a short message
-      setStartError(`✓ ${t('duplicateOk')}: ${created?.name || pack.name + ' (' + t('packCopySuffix') + ')'}`)
+      setStartError(`✓ ${t('duplicateOk')}: ${created?.name || pack.name}`)
       await loadPacks()
     } catch (e: any) {
       setStartError(e?.message || formatPbError(e))
@@ -319,7 +132,6 @@ export default function PackSelect() {
       setStarting(null)
     }
   }
-
 
   async function deletePack(pack: Pack) {
     if (!isLoggedIn || !user || pack.owner !== user.id || pack.id.startsWith('local-')) return
@@ -349,7 +161,6 @@ export default function PackSelect() {
         packId: pack.id.startsWith('local-') ? null : pack.id,
         hostId: user?.id || null,
         state: initialState as Record<string, unknown>,
-        // Külaline: PB ebaõnnestumisel kohalik sessioon — mäng käib ilma kontota
         allowLocal: true,
       })
       rememberHostSession({ sessionId, code: sessCode, gameType: gameType! })
@@ -370,9 +181,9 @@ export default function PackSelect() {
 
   if (!isValid) {
     return (
-      <div className="text-center py-20">
-        <p className="text-white/60">{t('packUnknown')}</p>
-        <Link to="/dashboard" className="text-gold mt-4 inline-block">
+      <div className="text-center py-20 px-5">
+        <p className="text-slate-400">{t('packUnknown')}</p>
+        <Link to="/dashboard" className="text-gold mt-4 inline-block text-sm hover:underline">
           ← {t('packBack')}
         </Link>
       </div>
@@ -380,62 +191,75 @@ export default function PackSelect() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10">
+    <div className="max-w-4xl mx-auto px-5 py-10 sm:py-12">
       <Link
         to="/dashboard"
-        className="inline-flex items-center gap-2 text-white/60 hover:text-gold mb-6 text-sm"
+        className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white mb-6 text-xs transition-colors"
       >
-        <ArrowLeft size={16} /> {t('packBack')}
+        <ArrowLeft size={14} /> {t('packBack')}
       </Link>
 
-      <h1 className="font-display text-3xl text-gold mb-2">
-        {emoji} {t('packTitle', { game: gameTitle })}
-      </h1>
-      <p className="text-white/60 mb-2">{t('packSub')}</p>
-      {!isLoggedIn && (
-        <p className="text-white/40 text-sm mb-6 flex items-center gap-2 flex-wrap">
-          <User size={14} />
-          {t('packGuestNote')}{' '}
-          <Link to="/login" className="text-gold hover:underline">
-            {t('dashLogin')}
-          </Link>
-        </p>
-      )}
-      {isLoggedIn && <div className="mb-6" />}
+      <div className="pb-6 border-b border-white/[0.08] mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-white tracking-tight">
+            {t('packTitle', { game: gameTitle })}
+          </h1>
+          <p className="text-slate-400 text-sm mt-1">
+            {t('packSub')}
+            {!isLoggedIn && (
+              <>
+                {' · '}
+                <Link to="/login" className="text-gold hover:underline">
+                  {t('dashLogin')}
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
 
-      {packs.length > 1 && (isLoggedIn && packs.some((p) => p.owner === user?.id)) && (
-        <div className="mb-5">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['all', t('packFilterAll')],
-                ['official', t('packFilterOfficial')],
-                ['mine', t('packFilterMine')],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setPackFilter(id)}
-                className={`text-xs px-3 py-1.5 rounded-full border transition ${
-                  packFilter === id
-                    ? 'bg-gold text-bg border-gold font-bold'
-                    : 'border-gold/35 text-gold/90 hover:border-gold'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        {isLoggedIn && (
+          <div className="flex items-center gap-2 shrink-0">
+            <Link to="/packs/new" className="btn-outline text-xs !py-2 !px-3.5 inline-flex items-center gap-1.5">
+              <Plus size={14} /> {t('packCreate')}
+            </Link>
+            <Link to="/packs/import" className="btn-outline text-xs !py-2 !px-3.5">
+              {t('importPack')}
+            </Link>
           </div>
+        )}
+      </div>
+
+      {packs.length > 1 && isLoggedIn && packs.some((p) => p.owner === user?.id) && (
+        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0d1626] border border-white/[0.08] mb-5">
+          {(
+            [
+              ['all', t('packFilterAll')],
+              ['official', t('packFilterOfficial')],
+              ['mine', t('packFilterMine')],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setPackFilter(id)}
+              className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
+                packFilter === id
+                  ? 'bg-gold text-[#070d18] font-semibold'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
 
       {startError && (
         <div
-          className={`mb-4 p-3 rounded-xl text-sm border ${
+          className={`mb-5 px-4 py-3 rounded-lg text-sm border ${
             startError.startsWith('✓')
-              ? 'border-accent-green/40 bg-accent-green/10 text-accent-green'
-              : 'border-accent-red/40 bg-accent-red/10 text-accent-red'
+              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+              : 'border-rose-500/35 bg-rose-500/10 text-rose-300'
           }`}
         >
           {startError}
@@ -443,160 +267,136 @@ export default function PackSelect() {
       )}
 
       {loading ? (
-        <div className="text-center text-gold animate-pulse py-12">{t('packLoading')}</div>
+        <div className="text-center text-slate-400 text-sm py-16">{t('packLoading')}</div>
       ) : visiblePacks.length === 0 ? (
-        <div className="card-panel p-6 text-center space-y-3">
-          <p className="text-white/60 text-sm">{t('packEmptyDb')}</p>
-          <p className="text-white/35 text-xs">{t('packEmptyDbHintPublic')}</p>
+        <div className="card-panel p-8 text-center space-y-3">
+          <p className="text-slate-300 text-sm">{t('packEmptyDb')}</p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <Link to="/gallery" className="btn-outline text-xs">
+            <Link to="/gallery" className="btn-outline text-xs !py-2 !px-3.5">
               {t('galleryTitle')}
             </Link>
-            {isLoggedIn && (
-              <Link to="/packs/new" className="btn-outline text-xs">
+            {isLoggedIn ? (
+              <Link to="/packs/new" className="btn-gold text-xs !py-2 !px-3.5">
                 {t('packCreate')}
               </Link>
-            )}
-            {!isLoggedIn && (
-              <Link to="/login" className="btn-outline text-xs">
+            ) : (
+              <Link to="/login" className="btn-gold text-xs !py-2 !px-3.5">
                 {t('dashLogin')}
               </Link>
             )}
           </div>
         </div>
       ) : (
-        <div className={gameType === 'blitz' ? 'grid sm:grid-cols-2 gap-3' : 'space-y-3'}>
-          {visiblePacks.map((pack, i) => (
-            <motion.div
-              key={pack.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.03 }}
-              className={`card-panel p-5 flex flex-col ${gameType === 'blitz' ? '' : 'sm:flex-row sm:items-center'} justify-between gap-4 ${gameType === 'blitz' ? 'border-gold/25 hover:border-gold/50 transition' : ''}`}
-            >
-              <div>
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <h3 className="font-display text-xl text-gold">{packTitle(pack, lang)}</h3>
-                  {gameType === 'blitz' && blitzDiffSummary(pack.data) && (
-                    <span className="text-[10px] text-white/40 border border-white/15 rounded-full px-2 py-0.5">
-                      {blitzDiffSummary(pack.data)}
-                    </span>
-                  )}
-                  {pack.is_official && (
-                    <span className="text-xs bg-gold/20 text-gold px-2 py-0.5 rounded-full">
-                      {t('packOfficial')}
-                    </span>
+        <div className="divide-y divide-white/[0.08] border border-white/[0.08] rounded-xl bg-[#0d1626] overflow-visible">
+          {visiblePacks.map((pack) => {
+            const diff = gameType === 'blitz' ? blitzDiffSummary(pack.data) : ''
+            return (
+              <div
+                key={pack.id}
+                className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#111d31] transition-colors first:rounded-t-xl last:rounded-b-xl"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 mb-1">
+                    {pack.is_official && <span className="text-gold/90 font-medium">{t('packOfficial')}</span>}
+                    {pack.is_official && diff && <span aria-hidden="true">·</span>}
+                    {diff && <span className="tabular-nums">{diff}</span>}
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-white leading-snug">
+                    {packTitle(pack, lang)}
+                  </h3>
+                  {packDescription(pack, lang) && (
+                    <p className="text-slate-400 text-sm mt-1">{packDescription(pack, lang)}</p>
                   )}
                 </div>
-                <p className="text-white/50 text-sm">{packDescription(pack, lang)}</p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-                {isLoggedIn && user && pack.owner === user.id && !pack.id.startsWith('local-') && !pack.is_official && (
-                  <Link
-                    to={`/packs/${pack.id}/edit`}
-                    className="btn-outline text-xs !py-2 !px-3 hover:text-gold"
-                  >
-                    {t('editPack')}
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => startSession(pack)}
-                  disabled={!!starting}
-                  className="btn-gold flex items-center gap-2 font-bold !py-2 px-4 shadow-md active:scale-95 transition"
-                >
-                  <Play size={16} />
-                  {starting === pack.id ? t('packStarting') : t('packPlay')}
-                </button>
-                <div className="relative" onClick={(e) => e.stopPropagation()}>
+
+                <div className="flex items-center gap-2 shrink-0 justify-end">
+                  {isLoggedIn && user && pack.owner === user.id && !pack.id.startsWith('local-') && !pack.is_official && (
+                    <Link to={`/packs/${pack.id}/edit`} className="btn-outline text-xs !py-2 !px-3">
+                      {t('editPack')}
+                    </Link>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setOpenMenuId(openMenuId === pack.id ? null : pack.id)}
-                    className="btn-outline text-xs !py-2 !px-2.5 text-white/60 hover:text-gold"
-                    title="Rohkem valikuid"
-                    aria-label="Rohkem valikuid"
+                    onClick={() => startSession(pack)}
+                    disabled={!!starting}
+                    className="btn-gold inline-flex items-center gap-1.5 text-xs !py-2 !px-4"
                   >
-                    <MoreHorizontal size={16} />
+                    <Play size={13} className="fill-current" />
+                    {starting === pack.id ? t('packStarting') : t('packPlay')}
                   </button>
-                  {openMenuId === pack.id && (
-                    <div className="absolute right-0 top-full mt-1.5 z-40 bg-bg/95 border border-gold/30 rounded-xl shadow-2xl p-1.5 min-w-[170px] flex flex-col gap-1 backdrop-blur-md">
-                      <button
-                        type="button"
-                        className="text-left px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white text-xs flex items-center gap-2 transition"
-                        onClick={() => {
-                          setOpenMenuId(null)
-                          downloadJson(
-                            `${pack.game_type}-${pack.name.slice(0, 40).replace(/\s+/g, '-')}.json`,
-                            packExportPayload(pack)
-                          )
-                        }}
-                      >
-                        <Download size={14} className="text-gold/80" />
-                        {t('exportPack')}
-                      </button>
-                      {isLoggedIn && (
+                  <div className="relative" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenuId(openMenuId === pack.id ? null : pack.id)}
+                      className="btn-outline !p-2 text-slate-300"
+                      title="Rohkem valikuid"
+                      aria-label="Rohkem valikuid"
+                    >
+                      <MoreHorizontal size={15} />
+                    </button>
+                    {openMenuId === pack.id && (
+                      <div className="absolute right-0 top-full mt-1.5 z-40 bg-[#0d1626] border border-white/15 rounded-xl shadow-xl p-1.5 min-w-[175px] flex flex-col gap-0.5">
                         <button
                           type="button"
-                          className="text-left px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white text-xs flex items-center gap-2 transition"
-                          disabled={!!starting}
+                          className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 text-xs flex items-center gap-2 transition-colors"
                           onClick={() => {
                             setOpenMenuId(null)
-                            duplicatePack(pack)
+                            downloadJson(
+                              `${pack.game_type}-${pack.name.slice(0, 40).replace(/\s+/g, '-')}.json`,
+                              packExportPayload(pack)
+                            )
                           }}
                         >
-                          <Copy size={14} className="text-gold/80" />
-                          {t('duplicatePack')}
+                          <Download size={14} className="text-slate-400" />
+                          {t('exportPack')}
                         </button>
-                      )}
-                      {pack.game_type === 'kuldvillak' && (
-                        <Link
-                          to={`/print?name=${encodeURIComponent(pack.name)}${!pack.id.startsWith('local-') ? `&id=${pack.id}` : ''}`}
-                          className="text-left px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white text-xs flex items-center gap-2 transition"
-                          onClick={() => setOpenMenuId(null)}
-                        >
-                          <Printer size={14} className="text-gold/80" />
-                          {t('printPdf')}
-                        </Link>
-                      )}
-                      {isLoggedIn && user && pack.owner === user.id && !pack.id.startsWith('local-') && !pack.is_official && (
-                        <button
-                          type="button"
-                          className="text-left px-3 py-1.5 rounded-lg hover:bg-accent-red/20 text-accent-red text-xs flex items-center gap-2 transition border-t border-white/5 pt-1.5"
-                          disabled={!!starting}
-                          onClick={() => {
-                            setOpenMenuId(null)
-                            deletePack(pack)
-                          }}
-                        >
-                          <Trash2 size={14} />
-                          {t('deletePack')}
-                        </button>
-                      )}
-                    </div>
-                  )}
+                        {isLoggedIn && (
+                          <button
+                            type="button"
+                            className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 text-xs flex items-center gap-2 transition-colors"
+                            disabled={!!starting}
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              duplicatePack(pack)
+                            }}
+                          >
+                            <Copy size={14} className="text-slate-400" />
+                            {t('duplicatePack')}
+                          </button>
+                        )}
+                        {pack.game_type === 'kuldvillak' && (
+                          <Link
+                            to={`/print?name=${encodeURIComponent(pack.name)}${!pack.id.startsWith('local-') ? `&id=${pack.id}` : ''}`}
+                            className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 text-xs flex items-center gap-2 transition-colors"
+                            onClick={() => setOpenMenuId(null)}
+                          >
+                            <Printer size={14} className="text-slate-400" />
+                            {t('printPdf')}
+                          </Link>
+                        )}
+                        {isLoggedIn && user && pack.owner === user.id && !pack.id.startsWith('local-') && !pack.is_official && (
+                          <button
+                            type="button"
+                            className="text-left px-3 py-2 rounded-lg hover:bg-rose-500/10 text-rose-400 text-xs flex items-center gap-2 transition-colors border-t border-white/[0.06] mt-0.5"
+                            disabled={!!starting}
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              deletePack(pack)
+                            }}
+                          >
+                            <Trash2 size={14} />
+                            {t('deletePack')}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-            </motion.div>
-          ))}
+            )
+          })}
         </div>
       )}
-
-      <div className="mt-10 text-center">
-        {isLoggedIn ? (
-          <div className="flex flex-wrap gap-2 justify-center">
-            <Link to="/packs/new" className="btn-outline inline-flex items-center gap-2">
-              <Plus size={16} /> {t('packCreate')}
-            </Link>
-            <Link to="/packs/import" className="btn-outline inline-flex items-center gap-2">
-              {t('importPack')}
-            </Link>
-          </div>
-        ) : (
-          <Link to="/login" className="text-gold/80 text-sm hover:underline">
-            {t('packLoginCreate')}
-          </Link>
-        )}
-      </div>
     </div>
   )
 }

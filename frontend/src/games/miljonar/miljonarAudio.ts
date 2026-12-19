@@ -5,6 +5,7 @@ class MiljonarAudioEngine {
   private sfxGain: GainNode | null = null
   private masterGain: GainNode | null = null
   private droneOsc: OscillatorNode | null = null
+  private droneOsc2: OscillatorNode | null = null
   private droneGain: GainNode | null = null
   private heartbeatInterval: number | null = null
   private isMuted: boolean = false
@@ -12,15 +13,15 @@ class MiljonarAudioEngine {
 
   private getContext(): AudioContext {
     if (!this.ctx || this.ctx.state === 'closed') {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
       this.ctx = new AudioCtx()
 
       this.masterGain = this.ctx.createGain()
-      this.masterGain.gain.setValueAtTime(0.85, this.ctx.currentTime)
+      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.85, this.ctx.currentTime)
       this.masterGain.connect(this.ctx.destination)
 
       this.musicGain = this.ctx.createGain()
-      this.musicGain.gain.setValueAtTime(0.35, this.ctx.currentTime)
+      this.musicGain.gain.setValueAtTime(0.32, this.ctx.currentTime)
       this.musicGain.connect(this.masterGain)
 
       this.sfxGain = this.ctx.createGain()
@@ -38,9 +39,9 @@ class MiljonarAudioEngine {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setValueAtTime(muted ? 0 : 0.85, this.ctx.currentTime)
     }
+    if (muted) this.stopSuspenseDrone()
   }
 
-  // Suspense Drone & Heartbeat that scales with question level (1 to 15)
   startSuspenseDrone(tierIndex: number) {
     if (this.isMuted) return
     const ctx = this.getContext()
@@ -51,13 +52,9 @@ class MiljonarAudioEngine {
     const now = ctx.currentTime
     const droneGain = ctx.createGain()
     droneGain.gain.setValueAtTime(0.001, now)
-    droneGain.gain.exponentialRampToValueAtTime(0.2, now + 1.5)
+    droneGain.gain.exponentialRampToValueAtTime(0.18, now + 1.4)
     droneGain.connect(this.musicGain!)
 
-    // Base pitch depends on tier
-    // Tiers 1-5: Root D2 (73.4 Hz)
-    // Tiers 6-10: Root F#2 (92.5 Hz)
-    // Tiers 11-15: Root A2 (110 Hz) with detuned oscillator
     const baseFreq = this.currentTier <= 5 ? 73.4 : this.currentTier <= 10 ? 92.5 : 110.0
 
     const osc1 = ctx.createOscillator()
@@ -66,12 +63,11 @@ class MiljonarAudioEngine {
 
     const osc2 = ctx.createOscillator()
     osc2.type = 'sine'
-    osc2.frequency.setValueAtTime(baseFreq * 1.5, now) // fifth
+    osc2.frequency.setValueAtTime(baseFreq * 1.5, now)
 
-    // Filter to give it dark, cinematic television warmth
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
-    filter.frequency.setValueAtTime(this.currentTier <= 5 ? 280 : this.currentTier <= 10 ? 420 : 600, now)
+    filter.frequency.setValueAtTime(this.currentTier <= 5 ? 260 : this.currentTier <= 10 ? 390 : 560, now)
 
     osc1.connect(filter)
     osc2.connect(filter)
@@ -81,9 +77,9 @@ class MiljonarAudioEngine {
     osc2.start(now)
 
     this.droneOsc = osc1
+    this.droneOsc2 = osc2
     this.droneGain = droneGain
 
-    // Start heartbeat pulse if tier >= 6
     if (this.currentTier >= 6) {
       const intervalMs = this.currentTier >= 11 ? 1000 : 1400
       this.heartbeatInterval = window.setInterval(() => {
@@ -97,18 +93,26 @@ class MiljonarAudioEngine {
       clearInterval(this.heartbeatInterval)
       this.heartbeatInterval = null
     }
-    if (this.droneGain && this.ctx) {
+    const osc1 = this.droneOsc
+    const osc2 = this.droneOsc2
+    const gain = this.droneGain
+    this.droneOsc = null
+    this.droneOsc2 = null
+    this.droneGain = null
+    if (gain && this.ctx) {
       try {
         const now = this.ctx.currentTime
-        this.droneGain.gain.cancelScheduledValues(now)
-        this.droneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5)
+        gain.gain.cancelScheduledValues(now)
+        gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value), now)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45)
+        osc1?.stop(now + 0.5)
+        osc2?.stop(now + 0.5)
         setTimeout(() => {
           try {
-            this.droneGain?.disconnect()
+            gain.disconnect()
           } catch {}
-        }, 600)
+        }, 550)
       } catch {}
-      this.droneGain = null
     }
   }
 

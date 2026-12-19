@@ -87,10 +87,10 @@ export default function SmartBuzzerPanel({ state, update }: Props) {
       {inputMode === 'buzz' ? (
         <div className="py-2">
           {buzz ? (
-            <div className="flex items-center justify-between bg-accent-cyan/20 border-l-2 border-accent-cyan px-3 py-1.5 rounded-r-lg">
-              <div className="flex items-center gap-2">
-                <Zap size={14} className="text-accent-cyan animate-pulse" />
-                <span className="text-accent-cyan font-bold">{buzz.name}</span>
+            <div className="flex items-center justify-between bg-accent-cyan/15 border border-accent-cyan/40 px-3 py-1.5 rounded-lg">
+              <div className="flex items-center gap-2 min-w-0">
+                <Zap size={14} className="text-accent-cyan shrink-0" />
+                <span className="text-accent-cyan font-bold truncate">{buzz.name}</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
@@ -118,8 +118,8 @@ export default function SmartBuzzerPanel({ state, update }: Props) {
       ) : (
         <div className="flex flex-col gap-2 max-h-[200px] overflow-y-auto">
           {inputsList.length > 0 ? (
-            inputsList.map((pi, idx) => (
-              <div key={idx} className="flex items-center justify-between bg-white/5 px-2 py-1.5 rounded-lg border border-white/10">
+            inputsList.map((pi) => (
+              <div key={`${pi.name}-${pi.at}`} className="flex items-center justify-between bg-white/5 px-2 py-1.5 rounded-lg border border-white/10">
                 <span className="text-white/80 text-sm font-semibold w-1/3 truncate" title={pi.name}>{pi.name}</span>
                 {showAnswers ? (
                   <span className="text-gold text-sm font-bold ml-2 text-right break-all">{pi.value}</span>

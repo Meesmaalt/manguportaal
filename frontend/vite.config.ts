@@ -6,6 +6,7 @@ import { translatePackWithGemini } from './src/server/aiTranslateHandler.ts'
 import { listAvailableGeminiModels } from './src/server/aiModelsHandler.ts'
 import { generateContentWithGemini } from './src/server/aiGenerateHandler.ts'
 import { getGlobalApiKey, getGlobalModel, setGlobalSettings } from '../aiSettings.ts'
+import { handleLocalPbRequest } from '../localStore.ts'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -24,6 +25,18 @@ export default defineConfig(({ mode }) => {
       {
         name: 'ai-quiz-server',
         configureServer(server) {
+          server.middlewares.use('/pb', (req, res) => {
+            const fullUrl = req.originalUrl || req.url || '/'
+            handleLocalPbRequest(req, res, fullUrl).catch((err) => {
+              console.error('[pb-local]', err)
+              if (!res.headersSent) {
+                res.statusCode = 500
+                res.setHeader('Content-Type', 'application/json')
+                res.end(JSON.stringify({ code: 500, message: 'Internal store error', data: {} }))
+              }
+            })
+          })
+
           server.middlewares.use('/api/ai/quiz', async (req, res) => {
             if (req.method !== 'POST') {
               res.statusCode = 405

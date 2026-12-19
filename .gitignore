@@ -9,3 +9,5 @@ pb/pb_data/
 
 /node_modules
 ai_settings.json
+data/
+scripts/generated/
