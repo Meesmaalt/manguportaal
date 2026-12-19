@@ -20,11 +20,11 @@
   },
   "dependencies": {
     "@google/genai": "^2.22.0",
+    "esbuild": "^0.25.12",
     "express": "^5.2.1",
     "http-proxy-middleware": "^3.0.0"
   },
   "devDependencies": {
-    "playwright": "^1.62.1",
-    "esbuild": "^0.25.12"
+    "playwright": "^1.62.1"
   }
 }
