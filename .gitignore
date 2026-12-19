@@ -1,13 +1,13 @@
 node_modules/
-frontend/dist/
-dist/
+/frontend/dist/
+/dist/
 .env
 .env.local
-pb/pb_data/
+/pb/pb_data/
 *.log
 .qa/
 
 /node_modules
-ai_settings.json
-data/
-scripts/generated/
+/ai_settings.json
+/data/
+/scripts/generated/

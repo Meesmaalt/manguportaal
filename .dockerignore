@@ -1,12 +1,13 @@
 node_modules
 **/node_modules
 .git
-dist
-frontend/dist
-pb/pb_data
+/dist
+/frontend/dist
+/pb/pb_data
+/data
 .env
 .env.*
 !.env.example
 *.log
 .qa
-ai_settings.json
+/ai_settings.json
