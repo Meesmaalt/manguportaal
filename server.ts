@@ -15,10 +15,100 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
-const basePath = process.env.BASE_PATH || '/';
-const envBasePath = basePath === '/' ? '' : basePath.replace(/\/$/, '');
-const pbUrlEnv = process.env.PB_PUBLIC_URL || (envBasePath ? `${envBasePath}/pb` : '/pb');
+const rawBasePath = (process.env.BASE_PATH || '').trim();
+const envBasePath =
+  !rawBasePath || rawBasePath === '/' || rawBasePath === './'
+    ? ''
+    : ('/' + rawBasePath).replace(/\/+/g, '/').replace(/\/$/, '');
 const externalPbUrl = process.env.PB_INTERNAL_URL || '';
+const explicitPbPublicUrl = (process.env.PB_PUBLIC_URL || '').trim();
+const distDir = path.join(__dirname, 'dist');
+const distDirPrefix = distDir + path.sep;
+
+// Top-level SPA routes used to distinguish "/play/blitz" (root) from "/mangud/play/blitz" (subpath "/mangud").
+const KNOWN_APP_ROUTES = new Set([
+  'login',
+  'dashboard',
+  'gallery',
+  'playlist',
+  'print',
+  'packs',
+  'pack',
+  'admin',
+  'changelog',
+  'play',
+  'ekraan',
+  'buzzer',
+  'flex',
+  'deal',
+  'blitz',
+  'miljonar',
+  'buzz',
+]);
+
+function sanitizePrefix(raw: string): string {
+  const s = (raw || '').trim();
+  if (!s || s === '/' || s === './') return '';
+  if (!s.startsWith('/') && !/^[a-zA-Z0-9._\-\/]+$/.test(s)) return '';
+  const normalized = ('/' + s).replace(/\/+/g, '/').replace(/\/$/, '');
+  if (!normalized || normalized === '/') return '';
+  const segs = normalized.split('/').filter(Boolean);
+  if (segs.some((seg) => seg === '..' || seg === '.' || !/^[a-zA-Z0-9._\-~]+$/.test(seg))) {
+    return '';
+  }
+  return '/' + segs.join('/');
+}
+
+function getForwardedPrefix(req: express.Request): string {
+  const hdr = req.headers['x-forwarded-prefix'];
+  const first = Array.isArray(hdr) ? hdr[0] : hdr;
+  if (!first) return '';
+  return sanitizePrefix(first.split(',')[0] || '');
+}
+
+function detectPagePrefix(req: express.Request): string {
+  if (envBasePath) return envBasePath;
+  const fwd = getForwardedPrefix(req);
+  if (fwd) return fwd;
+  const segs = (req.path || '/').split('/').filter(Boolean);
+  if (segs.length === 0) return '';
+  const firstRouteIdx = segs.findIndex((seg) => KNOWN_APP_ROUTES.has(seg));
+  if (firstRouteIdx === 0) return '';
+  if (firstRouteIdx > 0) {
+    return sanitizePrefix('/' + segs.slice(0, firstRouteIdx).join('/'));
+  }
+  return sanitizePrefix('/' + segs.join('/'));
+}
+
+function resolvePbPublicUrl(prefix: string): string {
+  if (explicitPbPublicUrl) return explicitPbPublicUrl;
+  return prefix ? `${prefix}/pb` : '/pb';
+}
+
+function safeJsonForHtml(value: string): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+function resolveDistFile(relPath: string): string | null {
+  const clean = relPath.replace(/^\/+/, '');
+  if (!clean) return null;
+  let decoded = clean;
+  try {
+    decoded = decodeURIComponent(clean);
+  } catch {
+    return null;
+  }
+  const resolved = path.resolve(distDir, decoded);
+  if (!resolved.startsWith(distDirPrefix)) return null;
+  try {
+    if (fs.statSync(resolved).isFile()) return resolved;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+const KNOWN_ASSET_ROOTS = ['/assets/', '/images/', '/sounds/'];
 
 // Use built-in self-hosted store by default; proxy to external PocketBase only when PB_INTERNAL_URL is set.
 const pbHandler: express.RequestHandler = externalPbUrl
@@ -45,7 +135,7 @@ const pbHandler: express.RequestHandler = externalPbUrl
       },
     })
   : (req, res) => {
-      handleLocalPbRequest(req, res, req.originalUrl || req.url).catch((err) => {
+      handleLocalPbRequest(req, res, req.url).catch((err) => {
         console.error('[store]', err);
         if (!res.headersSent) {
           res.status(500).json({ code: 500, message: 'Internal store error', data: {} });
@@ -53,10 +143,20 @@ const pbHandler: express.RequestHandler = externalPbUrl
       });
     };
 
-app.use('/pb', pbHandler);
-if (envBasePath) {
-  app.use(`${envBasePath}/pb`, pbHandler);
-}
+// Match "/pb", "/pb/...", or any subpath like "/mangud/pb/..." automatically.
+app.use((req, res, next) => {
+  const pbMatch = req.path.match(/^(.*?)\/pb(\/.*)?$/);
+  if (!pbMatch) return next();
+  const suffix = pbMatch[2] || '/';
+  const qIdx = req.originalUrl.indexOf('?');
+  const qs = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+  if (externalPbUrl) {
+    req.url = suffix + qs;
+  } else {
+    req.url = '/pb' + suffix + qs;
+  }
+  pbHandler(req, res, next);
+});
 
 app.use(express.json({ limit: '10mb' }));
 
@@ -149,22 +249,32 @@ apiRouter.post('/api/ai/translate', async (req, res) => {
   }
 });
 
+// Mount /api/ai/* at root AND strip any subpath prefix like "/mangud/api/ai/*" automatically.
+app.use((req, res, next) => {
+  const aiMatch = req.path.match(/^(.+)\/(api\/ai(?:\/.*)?)$/);
+  if (aiMatch) {
+    const qIdx = req.originalUrl.indexOf('?');
+    const qs = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+    req.url = '/' + aiMatch[2] + qs;
+  }
+  next();
+});
 app.use(apiRouter);
-if (envBasePath) {
-  app.use(envBasePath, apiRouter);
-}
 
-// Dynamic env.js endpoint
-app.get(['/env.js', `${envBasePath}/env.js`].filter(Boolean), (req, res) => {
-  const envJs = `
-window.__APP_CONFIG__ = {
-  basePath: "${envBasePath}",
-  pbUrl: "${pbUrlEnv}"
+// Dynamic env.js endpoint at root or any subpath (e.g. /env.js, /mangud/env.js)
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (req.path !== '/env.js' && !req.path.endsWith('/env.js')) return next();
+  const prefixFromPath = req.path === '/env.js' ? '' : sanitizePrefix(req.path.slice(0, -'/env.js'.length));
+  const prefix = envBasePath || getForwardedPrefix(req) || prefixFromPath;
+  const pbUrl = resolvePbPublicUrl(prefix);
+  const envJs = `window.__APP_CONFIG__ = {
+  basePath: ${JSON.stringify(prefix)},
+  pbUrl: ${JSON.stringify(pbUrl)}
 };
-window.__BASE_PATH__ = "${envBasePath}";
-window.__PB_URL__ = "${pbUrlEnv}";
-console.info("[ohtu] Dynamic config loaded: basePath=${envBasePath || '/'} pbUrl=${pbUrlEnv}");
-  `;
+window.__BASE_PATH__ = ${JSON.stringify(prefix)};
+window.__PB_URL__ = ${JSON.stringify(pbUrl)};
+`;
   res.setHeader('Content-Type', 'application/javascript');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.send(envJs);
@@ -172,50 +282,84 @@ console.info("[ohtu] Dynamic config loaded: basePath=${envBasePath || '/'} pbUrl
 
 const staticOptions = {
   index: false,
-  setHeaders: (res, filePath) => {
+  setHeaders: (res: express.Response, filePath: string) => {
     if (filePath.endsWith('.html')) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     }
   }
 };
 
-// Serve static files from the basePath (e.g. /mangud)
+// Serve static files from configured basePath (if any) and root
 if (envBasePath) {
-  app.use(envBasePath, express.static(path.join(__dirname, 'dist'), staticOptions));
+  app.use(envBasePath, express.static(distDir, staticOptions));
 }
-// Also serve static files from root, so /env.js can be found even if basePath is /mangud
-app.use(express.static(path.join(__dirname, 'dist'), staticOptions));
+app.use(express.static(distDir, staticOptions));
+
+// Auto-serve dist/ assets under any unknown subpath prefix (e.g. /mangud/assets/..., /mangud/favicon.svg)
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  let rel: string | null = null;
+  for (const rootSeg of KNOWN_ASSET_ROOTS) {
+    const idx = req.path.indexOf(rootSeg);
+    if (idx > 0) {
+      rel = req.path.slice(idx + 1);
+      break;
+    }
+  }
+  if (!rel) {
+    const lastSlash = req.path.lastIndexOf('/');
+    if (lastSlash > 0) {
+      const candidate = req.path.slice(lastSlash + 1);
+      if (candidate && candidate.includes('.')) {
+        rel = candidate;
+      }
+    }
+  }
+  if (!rel) return next();
+  const resolved = resolveDistFile(rel);
+  if (!resolved) return next();
+  res.sendFile(resolved);
+});
 
 app.use((req, res) => {
-  // Do not return index.html for missing JS/CSS assets
-  if (req.path.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$/)) {
+  // Do not return index.html for missing JS/CSS/media assets
+  if (req.path.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|map|json)$/)) {
     res.setHeader('Content-Type', 'text/plain');
     res.status(404).send('Not found');
     return;
   }
-  
+
+  const indexPath = path.join(distDir, 'index.html');
+  if (!fs.existsSync(indexPath)) {
+    console.error(`[server] Missing ${indexPath}`);
+    res.status(500).send('Frontend build missing (dist/index.html not found)');
+    return;
+  }
+
+  const detectedPrefix = detectPagePrefix(req);
+  const pbUrl = resolvePbPublicUrl(detectedPrefix);
+  const inlineConfigScript = `<script>window.__APP_CONFIG__={basePath:${safeJsonForHtml(detectedPrefix)},pbUrl:${safeJsonForHtml(pbUrl)}};window.__BASE_PATH__=${safeJsonForHtml(detectedPrefix)};window.__PB_URL__=${safeJsonForHtml(pbUrl)};</script>`;
+
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  
-  let html = fs.readFileSync(path.join(__dirname, 'dist', 'index.html'), 'utf-8');
-  
-  // Dynamically inject the correct basePath into asset paths if it's not root
-  if (envBasePath) {
-    const prefix = envBasePath + '/';
-    // Replace src="/xyz" or href="/xyz" with src="/mangud/xyz"
-    // Also ignore cases where it already has the prefix (for safety)
-    html = html.replace(/(href|src)="\/([^"]*)"/g, (match, attr, p1) => {
-      // If it already starts with our envBasePath (e.g., /mangud/...), leave it alone
+  let html = fs.readFileSync(indexPath, 'utf-8');
+
+  // Dynamically inject the detected base prefix into root-relative asset paths (skip protocol-relative // URLs)
+  if (detectedPrefix) {
+    const prefix = detectedPrefix + '/';
+    html = html.replace(/(href|src)="\/(?!\/)([^"]*)"/g, (_match, attr, p1) => {
       if (('/' + p1).startsWith(prefix)) {
         return `${attr}="/${p1}"`;
       }
       return `${attr}="${prefix}${p1}"`;
     });
   }
-  
+
+  html = html.replace('</head>', `    ${inlineConfigScript}\n  </head>`);
   res.send(html);
 });
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => {
-  console.log(`Server listening on port ${port}, basePath: ${basePath}`);
+  const hasIndex = fs.existsSync(path.join(distDir, 'index.html'));
+  console.log(`Server listening on port ${port}, basePath: ${envBasePath || 'auto'}, distReady: ${hasIndex}`);
 });
