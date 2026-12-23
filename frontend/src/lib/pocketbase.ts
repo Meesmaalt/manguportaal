@@ -88,18 +88,22 @@ export type KuldvillakPackData = {
 
 export type RoosidesodaAnswer = {
   text: string
+  text_tr?: string
   points: number
 }
 
 export type RoosidesodaRound = {
   title: string
+  title_tr?: string
   multiplier: number
   question: string
+  question_tr?: string
   answers: RoosidesodaAnswer[]
 }
 
 export type RoosidesodaFinalQuestion = {
   question: string
+  question_tr?: string
   answers: RoosidesodaAnswer[]
 }
 

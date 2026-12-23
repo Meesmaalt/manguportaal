@@ -1,11 +1,10 @@
-import { aiHeaders } from '@/lib/aiAuth'
 import { useState } from 'react'
 import type { BlitzQuestion, BlitzQuestionType } from './types'
 import { parseBlitzQuestions, questionsToCsv } from './parseQuestions'
 import { generateBlitzQuiz } from './generateQuiz'
-import { Plus, Trash2, Upload, Sparkles, Loader2, Star, Globe, Languages, Check, AlertCircle } from 'lucide-react'
+import { Plus, Trash2, Upload, Sparkles, Loader2, Star, Globe } from 'lucide-react'
 import ImagePickerField from '@/components/ImagePickerField'
-import { appUrl } from '@/lib/config'
+import AiTranslatePanel from '@/components/AiTranslatePanel'
 import { splitBilingualText } from '@/components/BilingualText'
 
 type Props = {
@@ -51,61 +50,32 @@ export default function BlitzPackEditor({
 
   // AI Translation state
   const [translateOpen, setTranslateOpen] = useState(false)
-  const [targetLang, setTargetLang] = useState('Inglise')
-  const [translating, setTranslating] = useState(false)
-  const [translateMsg, setTranslateMsg] = useState('')
-  const [translateErr, setTranslateErr] = useState('')
 
   const hasAnyTranslations = questions.some(
-    (q) => q.q_tr || (q.choices_tr && q.choices_tr.some(Boolean)) || (q.acceptedAnswers_tr && q.acceptedAnswers_tr.length > 0)
+    (q) =>
+      Boolean(q.q_tr?.trim()) ||
+      Boolean(q.choices_tr && q.choices_tr.some((c) => Boolean(c?.trim()))) ||
+      Boolean(q.acceptedAnswers_tr && q.acceptedAnswers_tr.length > 0)
   )
 
-  async function handleTranslateQuestions(lang: string) {
-    if (!questions.length) return
-    setTranslating(true)
-    setTranslateErr('')
-    setTranslateMsg('')
-    try {
-      const res = await fetch(appUrl('/api/ai/translate'), {
-        method: 'POST',
-        headers: aiHeaders(),
-        body: JSON.stringify({
-          packData: { questions },
-          gameType: 'blitz',
-          targetLanguage: lang,
-        }),
-      })
-      const json = await res.json()
-      if (!json.ok) throw new Error(json.error || 'Tõlkimine ebaõnnestus')
+  function handleApplyTranslated(raw: any) {
+    const nextQs: BlitzQuestion[] = Array.isArray(raw)
+      ? raw
+      : Array.isArray(raw?.questions)
+      ? raw.questions
+      : []
 
-      const raw = json.translatedData
-      const nextQs: BlitzQuestion[] = Array.isArray(raw)
-        ? raw
-        : Array.isArray(raw?.questions)
-        ? raw.questions
-        : []
+    if (!nextQs.length) return
 
-      if (!nextQs.length) {
-        throw new Error('Vastus ei sisaldanud küsimusi')
-      }
-
-      onChange({
-        questions: nextQs,
-        secondsPerQuestion,
-        pointsMax,
-        revealSeconds,
-      })
-      setTranslateMsg(`Tõlge (${lang}) lisatud edukalt kõigile ${nextQs.length} küsimusele!`)
-      setTranslateOpen(false)
-    } catch (e: any) {
-      setTranslateErr(e.message || 'Tõlkimine ebaõnnestus')
-    } finally {
-      setTranslating(false)
-    }
+    onChange({
+      questions: nextQs,
+      secondsPerQuestion,
+      pointsMax,
+      revealSeconds,
+    })
   }
 
   function handleClearTranslations() {
-    if (!confirm('Kas soovid eemaldada kõik teise keele tõlked?')) return
     const cleared = questions.map((q) => {
       const { q_tr, choices_tr, acceptedAnswers_tr, ...rest } = q
       return rest as BlitzQuestion
@@ -116,7 +86,6 @@ export default function BlitzPackEditor({
       pointsMax,
       revealSeconds,
     })
-    setTranslateMsg('Kõik tõlked on eemaldatud.')
   }
 
   function patchQ(i: number, patch: Partial<BlitzQuestion>) {
@@ -318,103 +287,18 @@ export default function BlitzPackEditor({
       </div>
 
       {/* AI Bilingual Translation Tool */}
-      <div className="card-panel border-accent-cyan/40 bg-gradient-to-r from-accent-cyan/10 via-blue-500/10 to-transparent p-4 rounded-2xl">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2 text-accent-cyan font-display font-black text-sm">
-            <Languages size={18} className="text-accent-cyan" />
-            <span>AI Tõlge & Kakskeelsus (Bilingual)</span>
-            {hasAnyTranslations && (
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-accent-cyan/20 border border-accent-cyan/40 text-accent-cyan font-semibold">
-                Tõlgitud
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {hasAnyTranslations && (
-              <button
-                type="button"
-                onClick={handleClearTranslations}
-                className="text-[11px] text-white/50 hover:text-accent-red underline py-1 px-2 transition"
-              >
-                Eemalda tõlked
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setTranslateOpen((v) => !v)
-                setTranslateErr('')
-                setTranslateMsg('')
-              }}
-              className="btn-outline text-xs !py-1 !px-3 font-bold border-accent-cyan/50 text-accent-cyan hover:bg-accent-cyan/15 flex items-center gap-1.5 transition"
-            >
-              <Globe size={14} />
-              {translateOpen ? 'Sulge tõlke tööriist' : '🌐 Ava AI tõlge'}
-            </button>
-          </div>
-        </div>
-
-        {translateMsg && (
-          <div className="mt-3 p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
-            <Check size={14} />
-            <span>{translateMsg}</span>
-          </div>
-        )}
-
-        {translateErr && (
-          <div className="mt-3 p-2.5 rounded-xl bg-accent-red/15 border border-accent-red/30 text-accent-red text-xs flex items-center gap-2">
-            <AlertCircle size={14} />
-            <span>{translateErr}</span>
-          </div>
-        )}
-
-        {translateOpen && (
-          <div className="mt-4 space-y-3 pt-3 border-t border-white/10 animate-in fade-in">
-            <p className="text-xs text-white/70 leading-relaxed">
-              Gemini lisab igale Blitz küsimusele ja kõigile 4 valikule teise keele tõlke. Mängijad näevad teleriekraanil ja oma telefonides korraga nii eesti- kui ka võõrkeelseid küsimusi ja vastuseid!
-            </p>
-
-            <div>
-              <label className="text-xs font-semibold text-white/80 block mb-1.5">Vali sihtkeel:</label>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                {['Inglise', 'Vene', 'Soome', 'Saksa', 'Hispaania', 'Prantsuse'].map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    onClick={() => setTargetLang(lang)}
-                    className={`text-xs py-2 px-2.5 rounded-xl border font-medium text-center transition ${
-                      targetLang === lang
-                        ? 'bg-accent-cyan/25 border-accent-cyan text-accent-cyan font-bold shadow-[0_0_10px_rgba(34,211,238,0.2)]'
-                        : 'bg-slate-900/80 border-white/10 text-white/70 hover:border-white/30'
-                    }`}
-                  >
-                    {lang}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                type="button"
-                disabled={translating || !questions.length}
-                onClick={() => handleTranslateQuestions(targetLang)}
-                className="btn-gold !bg-accent-cyan !text-slate-950 hover:brightness-110 flex-1 text-xs py-2.5 font-black flex items-center justify-center gap-2 shadow-lg"
-              >
-                {translating ? (
-                  <>
-                    <Loader2 size={15} className="animate-spin" /> Tõlgin {questions.length} küsimust ja valikuid ({targetLang})...
-                  </>
-                ) : (
-                  <>
-                    <Globe size={15} /> Tõlgi kõik küsimused ja valikud {targetLang} keelde ({questions.length} tk)
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+      <AiTranslatePanel
+        open={translateOpen}
+        onToggleOpen={setTranslateOpen}
+        gameType="blitz"
+        hasTranslations={hasAnyTranslations}
+        itemCountLabel={`${questions.length} küsimust`}
+        helperText="Vali sihtkeel, et lisada igale küsimusele ja valikuvastustele tõlge. Tõlkeväljad ilmuvad siia alla ainult siis, kui tõlge on avatud."
+        disabled={!questions.length}
+        onGetData={() => ({ questions })}
+        onApplyTranslated={(translatedData) => handleApplyTranslated(translatedData)}
+        onClearTranslations={handleClearTranslations}
+      />
 
       {/* Global timings */}
       <div className="grid grid-cols-3 gap-2">
@@ -596,17 +480,19 @@ export default function BlitzPackEditor({
                     }
                   }}
                 />
-                <div className="flex items-center gap-1.5">
-                  <div className="text-[10px] text-accent-cyan/90 font-bold uppercase tracking-wider flex items-center gap-1 shrink-0 px-2 py-1 rounded bg-accent-cyan/10 border border-accent-cyan/20">
-                    <Globe size={11} /> TR
+                {translateOpen && (
+                  <div className="flex items-center gap-1.5">
+                    <div className="text-[10px] text-accent-cyan/90 font-bold uppercase tracking-wider flex items-center gap-1 shrink-0 px-2 py-1 rounded bg-accent-cyan/10 border border-accent-cyan/20">
+                      <Globe size={11} /> TR
+                    </div>
+                    <input
+                      className="input-field text-xs text-white/90 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan flex-1"
+                      placeholder="Küsimuse tõlge…"
+                      value={q.q_tr || ''}
+                      onChange={(e) => patchQ(i, { q_tr: e.target.value })}
+                    />
                   </div>
-                  <input
-                    className="input-field text-xs text-white/90 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan flex-1"
-                    placeholder="Küsimuse tõlge (nt. inglise keeles)…"
-                    value={q.q_tr || ''}
-                    onChange={(e) => patchQ(i, { q_tr: e.target.value })}
-                  />
-                </div>
+                )}
               </div>
 
               {/* CONTROLS BASED ON QUESTION TYPE */}
@@ -656,18 +542,20 @@ export default function BlitzPackEditor({
                           }}
                         />
                       </div>
-                      <div className="flex items-center gap-1 pl-5">
-                        <input
-                          className="input-field text-[11px] text-white/80 bg-slate-950/40 border-dashed border-white/15 focus:border-solid focus:border-accent-cyan flex-1"
-                          placeholder={`Valiku ${['A', 'B', 'C', 'D'][ci]} tõlge…`}
-                          value={q.choices_tr?.[ci] || ''}
-                          onChange={(e) => {
-                            const choices_tr = [...(q.choices_tr || ['', '', '', ''])] as [string, string, string, string]
-                            choices_tr[ci] = e.target.value
-                            patchQ(i, { choices_tr })
-                          }}
-                        />
-                      </div>
+                      {translateOpen && (
+                        <div className="flex items-center gap-1 pl-5">
+                          <input
+                            className="input-field text-[11px] text-white/80 bg-slate-950/40 border-dashed border-white/15 focus:border-solid focus:border-accent-cyan flex-1"
+                            placeholder={`Valiku ${['A', 'B', 'C', 'D'][ci]} tõlge…`}
+                            value={q.choices_tr?.[ci] || ''}
+                            onChange={(e) => {
+                              const choices_tr = [...(q.choices_tr || ['', '', '', ''])] as [string, string, string, string]
+                              choices_tr[ci] = e.target.value
+                              patchQ(i, { choices_tr })
+                            }}
+                          />
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -697,31 +585,33 @@ export default function BlitzPackEditor({
                       VÄÄR
                     </label>
                   </div>
-                  <div className="flex items-center gap-2 pt-1 border-t border-white/10">
-                    <span className="text-[10px] text-accent-cyan flex items-center gap-1 font-medium shrink-0">
-                      <Globe size={11} /> Tõlge:
-                    </span>
-                    <input
-                      className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
-                      placeholder="True (Tõene tõlge)"
-                      value={q.choices_tr?.[0] || ''}
-                      onChange={(e) => {
-                        const tr = [...(q.choices_tr || ['', '', '', ''])] as [string, string, string, string]
-                        tr[0] = e.target.value
-                        patchQ(i, { choices_tr: tr })
-                      }}
-                    />
-                    <input
-                      className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
-                      placeholder="False (Väär tõlge)"
-                      value={q.choices_tr?.[1] || ''}
-                      onChange={(e) => {
-                        const tr = [...(q.choices_tr || ['', '', '', ''])] as [string, string, string, string]
-                        tr[1] = e.target.value
-                        patchQ(i, { choices_tr: tr })
-                      }}
-                    />
-                  </div>
+                  {translateOpen && (
+                    <div className="flex items-center gap-2 pt-1 border-t border-white/10">
+                      <span className="text-[10px] text-accent-cyan flex items-center gap-1 font-medium shrink-0">
+                        <Globe size={11} /> Tõlge:
+                      </span>
+                      <input
+                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        placeholder="True (Tõene tõlge)"
+                        value={q.choices_tr?.[0] || ''}
+                        onChange={(e) => {
+                          const tr = [...(q.choices_tr || ['', '', '', ''])] as [string, string, string, string]
+                          tr[0] = e.target.value
+                          patchQ(i, { choices_tr: tr })
+                        }}
+                      />
+                      <input
+                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        placeholder="False (Väär tõlge)"
+                        value={q.choices_tr?.[1] || ''}
+                        onChange={(e) => {
+                          const tr = [...(q.choices_tr || ['', '', '', ''])] as [string, string, string, string]
+                          tr[1] = e.target.value
+                          patchQ(i, { choices_tr: tr })
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -790,23 +680,25 @@ export default function BlitzPackEditor({
                       }}
                     />
                   </div>
-                  <div>
-                    <label className="block text-accent-cyan/80 mb-1 flex items-center gap-1 font-semibold">
-                      <Globe size={11} /> Tõlgitud vastused (nt inglise k, eralda komaga):
-                    </label>
-                    <input
-                      className="input-field text-xs text-white/90 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
-                      placeholder="nt Tallinn, Revel"
-                      value={(q.acceptedAnswers_tr || []).join(', ')}
-                      onChange={(e) => {
-                        const split = e.target.value
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean)
-                        patchQ(i, { acceptedAnswers_tr: split })
-                      }}
-                    />
-                  </div>
+                  {translateOpen && (
+                    <div>
+                      <label className="block text-accent-cyan/80 mb-1 flex items-center gap-1 font-semibold">
+                        <Globe size={11} /> Tõlgitud vastused (eralda komaga):
+                      </label>
+                      <input
+                        className="input-field text-xs text-white/90 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        placeholder="nt Tallinn, Revel"
+                        value={(q.acceptedAnswers_tr || []).join(', ')}
+                        onChange={(e) => {
+                          const split = e.target.value
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                          patchQ(i, { acceptedAnswers_tr: split })
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 

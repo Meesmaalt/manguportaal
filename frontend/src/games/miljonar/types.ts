@@ -5,10 +5,14 @@ export type MiljonarQuestion = {
   tier: number // 1 to 15 (or 0 for backup)
   prize: number // e.g. 100, 200, ..., 1000000
   q: string
+  q_tr?: string
   choices: [string, string, string, string] // A, B, C, D
+  choices_tr?: [string, string, string, string]
   correct: 0 | 1 | 2 | 3
   hostNote?: string
+  hostNote_tr?: string
   funFact?: string
+  funFact_tr?: string
   difficulty?: 'easy' | 'medium' | 'hard' | 'expert'
   backup?: boolean // whether this is a reserve question for "switch question"
 }

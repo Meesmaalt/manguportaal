@@ -22,6 +22,7 @@ import {
   generateTodeVoiTeguAi,
 } from '@/lib/aiGameGenerators'
 import AiGeneratorBar from '@/components/AiGeneratorBar'
+import AiTranslatePanel, { hasLineTranslations, stripLineTranslations } from '@/components/AiTranslatePanel'
 import ImagePickerField from '@/components/ImagePickerField'
 import type { MiljonarQuestion } from '@/games/miljonar/types'
 import { MILJONAR_LADDER, formatPrize } from '@/games/miljonar/types'
@@ -47,6 +48,7 @@ export default function CreatePack() {
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [translateOpen, setTranslateOpen] = useState(false)
 
   // Kuldvillak
   const [finalQ, setFinalQ] = useState('')
@@ -70,12 +72,23 @@ export default function CreatePack() {
 
   // Rooside Sõda
   const [finalRound, setFinalRound] = useState<any>(null)
-  const [rounds, setRounds] = useState([
+  const [rounds, setRounds] = useState<
+    {
+      title: string
+      title_tr?: string
+      multiplier: number
+      question: string
+      question_tr?: string
+      answers: { text: string; text_tr?: string; points: number }[]
+    }[]
+  >([
     {
       title: 'VOOR 1',
+      title_tr: '',
       multiplier: 1,
       question: '',
-      answers: [30, 20, 15, 10, 8, 5].map((p) => ({ text: '', points: p })),
+      question_tr: '',
+      answers: [30, 20, 15, 10, 8, 5].map((p) => ({ text: '', text_tr: '', points: p })),
     },
   ])
 
@@ -292,7 +305,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
       return
     }
     if (!user?.id || !pb.authStore.isValid) {
-      setError('Salvestamiseks pead olema sisse logitud (lehe konto, mitte ainult PocketBase admin).')
+      setError('Salvestamiseks pead olema sisse logitud.')
       return
     }
     setSaving(true)
@@ -332,7 +345,10 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               <button
                 key={t}
                 type="button"
-                onClick={() => setGameType(t)}
+                onClick={() => {
+                  setGameType(t)
+                  setTranslateOpen(false)
+                }}
                 className={`px-3 py-1.5 rounded-full font-bold text-xs transition ${
                   gameType === t
                     ? 'bg-gold text-bg'
@@ -386,39 +402,77 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               }}
             />
 
+            <AiTranslatePanel
+              open={translateOpen}
+              onToggleOpen={setTranslateOpen}
+              gameType="kuldvillak"
+              hasTranslations={
+                categories.some(
+                  (c) => Boolean(c.name_tr?.trim()) || c.questions.some((q) => Boolean(q.q_tr?.trim() || q.a_tr?.trim()))
+                ) || Boolean(finalQ_tr.trim() || finalA_tr.trim())
+              }
+              itemCountLabel={`${categories.reduce((acc, c) => acc + c.questions.length, 0)} küsimust`}
+              helperText="Vali sihtkeel, et lisada kategooriatele, küsimustele, vastustele ja finaalküsimusele teise keele tõlge."
+              onGetData={() => buildData()}
+              onApplyTranslated={(td) => {
+                if (Array.isArray(td?.categories)) {
+                  setCategories(
+                    td.categories.map((c: any) => ({
+                      name: c.name || '',
+                      name_tr: c.name_tr || '',
+                      questions: Array.isArray(c.questions)
+                        ? c.questions.map((q: any) => ({
+                            points: q.points,
+                            q: q.q || '',
+                            q_tr: q.q_tr || '',
+                            a: q.a || '',
+                            a_tr: q.a_tr || '',
+                            hostNote: q.hostNote || '',
+                            imageUrl: q.imageUrl,
+                          }))
+                        : [],
+                    }))
+                  )
+                }
+                if (td?.finalJeopardy) {
+                  setFinalQ(td.finalJeopardy.q || finalQ)
+                  setFinalQ_tr(td.finalJeopardy.q_tr || '')
+                  setFinalA(td.finalJeopardy.a || finalA)
+                  setFinalA_tr(td.finalJeopardy.a_tr || '')
+                  setFinalNote(td.finalJeopardy.hostNote ?? finalNote)
+                }
+              }}
+              onClearTranslations={() => {
+                setCategories((prev) =>
+                  prev.map((c) => ({
+                    ...c,
+                    name_tr: '',
+                    questions: c.questions.map((q) => ({ ...q, q_tr: '', a_tr: '' })),
+                  }))
+                )
+                setFinalQ_tr('')
+                setFinalA_tr('')
+              }}
+            />
+
             {categories.map((cat, cIdx) => (
               <div key={cIdx} className="card-panel p-4 border-gold/30">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
-                  <div>
-                    <label className="text-[11px] text-gold/80 block mb-1 font-semibold">Kategooria nimi</label>
-                    <input
-                      className="input-field font-display text-gold"
-                      placeholder="nt. Geograafia"
-                      value={cat.name}
-                      onChange={(e) => {
-                        const next = [...categories]
-                        next[cIdx] = { ...next[cIdx], name: e.target.value }
-                        setCategories(next)
-                      }}
-                    />
-                  </div>
+                <div className={`grid grid-cols-1 gap-2 mb-4 ${translateOpen ? 'sm:grid-cols-2' : ''}`}>
                   <div className="flex gap-2 items-end">
                     <div className="flex-1">
-                      <label className="text-[11px] text-white/50 block mb-1 font-semibold">
-                        🌐 Kategooria tõlge (valikuline)
-                      </label>
+                      <label className="text-[11px] text-gold/80 block mb-1 font-semibold">Kategooria nimi</label>
                       <input
-                        className="input-field font-display text-white/90 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-gold"
-                        placeholder="nt. Geography"
-                        value={cat.name_tr || ''}
+                        className="input-field font-display text-gold"
+                        placeholder="nt. Geograafia"
+                        value={cat.name}
                         onChange={(e) => {
                           const next = [...categories]
-                          next[cIdx] = { ...next[cIdx], name_tr: e.target.value }
+                          next[cIdx] = { ...next[cIdx], name: e.target.value }
                           setCategories(next)
                         }}
                       />
                     </div>
-                    {categories.length > 1 && (
+                    {!translateOpen && categories.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setCategories(categories.filter((_, i) => i !== cIdx))}
@@ -429,6 +483,35 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                       </button>
                     )}
                   </div>
+                  {translateOpen && (
+                    <div className="flex gap-2 items-end">
+                      <div className="flex-1">
+                        <label className="text-[11px] text-cyan-300/80 block mb-1 font-semibold">
+                          Kategooria tõlge
+                        </label>
+                        <input
+                          className="input-field font-display text-white/90 bg-slate-950/40 border-dashed border-cyan-400/30 focus:border-solid focus:border-cyan-400"
+                          placeholder="nt. Geography"
+                          value={cat.name_tr || ''}
+                          onChange={(e) => {
+                            const next = [...categories]
+                            next[cIdx] = { ...next[cIdx], name_tr: e.target.value }
+                            setCategories(next)
+                          }}
+                        />
+                      </div>
+                      {categories.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setCategories(categories.filter((_, i) => i !== cIdx))}
+                          className="text-accent-red p-2 hover:bg-accent-red/10 rounded-lg transition"
+                          title="Kustuta kategooria"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-3">
@@ -460,31 +543,33 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                         />
                       </div>
 
-                      <div className="grid grid-cols-[54px_1fr_1fr] gap-2 items-center">
-                        <div className="text-[10px] text-accent-cyan/80 font-bold uppercase tracking-wider text-center">
-                          🌐 TR
+                      {translateOpen && (
+                        <div className="grid grid-cols-[54px_1fr_1fr] gap-2 items-center">
+                          <div className="text-[10px] text-accent-cyan/80 font-bold uppercase tracking-wider text-center">
+                            TR
+                          </div>
+                          <input
+                            className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                            placeholder="Tõlgitud küsimus"
+                            value={q.q_tr || ''}
+                            onChange={(e) => {
+                              const next = [...categories]
+                              next[cIdx].questions[qIdx] = { ...next[cIdx].questions[qIdx], q_tr: e.target.value }
+                              setCategories(next)
+                            }}
+                          />
+                          <input
+                            className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                            placeholder="Tõlgitud vastus"
+                            value={q.a_tr || ''}
+                            onChange={(e) => {
+                              const next = [...categories]
+                              next[cIdx].questions[qIdx] = { ...next[cIdx].questions[qIdx], a_tr: e.target.value }
+                              setCategories(next)
+                            }}
+                          />
                         </div>
-                        <input
-                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
-                          placeholder="🌐 Tõlgitud küsimus (nt inglise k.)"
-                          value={q.q_tr || ''}
-                          onChange={(e) => {
-                            const next = [...categories]
-                            next[cIdx].questions[qIdx] = { ...next[cIdx].questions[qIdx], q_tr: e.target.value }
-                            setCategories(next)
-                          }}
-                        />
-                        <input
-                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
-                          placeholder="🌐 Tõlgitud vastus (nt inglise k.)"
-                          value={q.a_tr || ''}
-                          onChange={(e) => {
-                            const next = [...categories]
-                            next[cIdx].questions[qIdx] = { ...next[cIdx].questions[qIdx], a_tr: e.target.value }
-                            setCategories(next)
-                          }}
-                        />
-                      </div>
+                      )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         <input
@@ -530,25 +615,29 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
             </button>
             <div className="card-panel p-4 border-gold/30 space-y-3">
               <div className="font-display text-gold text-sm font-bold">🏆 Final Jeopardy (valikuline)</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className={`grid grid-cols-1 gap-2 ${translateOpen ? 'sm:grid-cols-2' : ''}`}>
                 <div>
                   <label className="text-[11px] text-gold/70 block mb-1">Final küsimus</label>
                   <input className="input-field text-sm" placeholder="Küsimus" value={finalQ} onChange={(e) => setFinalQ(e.target.value)} />
                 </div>
-                <div>
-                  <label className="text-[11px] text-white/50 block mb-1">🌐 Final küsimuse tõlge</label>
-                  <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20" placeholder="Tõlgitud küsimus" value={finalQ_tr} onChange={(e) => setFinalQ_tr(e.target.value)} />
-                </div>
+                {translateOpen && (
+                  <div>
+                    <label className="text-[11px] text-cyan-300/80 block mb-1">Final küsimuse tõlge</label>
+                    <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30" placeholder="Tõlgitud küsimus" value={finalQ_tr} onChange={(e) => setFinalQ_tr(e.target.value)} />
+                  </div>
+                )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className={`grid grid-cols-1 gap-2 ${translateOpen ? 'sm:grid-cols-2' : ''}`}>
                 <div>
                   <label className="text-[11px] text-gold/70 block mb-1">Final vastus</label>
                   <input className="input-field text-sm" placeholder="Õige vastus" value={finalA} onChange={(e) => setFinalA(e.target.value)} />
                 </div>
-                <div>
-                  <label className="text-[11px] text-white/50 block mb-1">🌐 Final vastuse tõlge</label>
-                  <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20" placeholder="Tõlgitud vastus" value={finalA_tr} onChange={(e) => setFinalA_tr(e.target.value)} />
-                </div>
+                {translateOpen && (
+                  <div>
+                    <label className="text-[11px] text-cyan-300/80 block mb-1">Final vastuse tõlge</label>
+                    <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30" placeholder="Tõlgitud vastus" value={finalA_tr} onChange={(e) => setFinalA_tr(e.target.value)} />
+                  </div>
+                )}
               </div>
               <div>
                 <label className="text-[11px] text-amber-200/70 block mb-1">Hosti märkus</label>
@@ -576,9 +665,55 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               }}
             />
 
+            <AiTranslatePanel
+              open={translateOpen}
+              onToggleOpen={setTranslateOpen}
+              gameType="roosidesoda"
+              hasTranslations={rounds.some(
+                (r) =>
+                  Boolean(r.title_tr?.trim()) ||
+                  Boolean(r.question_tr?.trim()) ||
+                  r.answers.some((a) => Boolean(a.text_tr?.trim()))
+              )}
+              itemCountLabel={`${rounds.length} vooru`}
+              helperText="Vali sihtkeel, et lisada voorude pealkirjadele, küsimustele ja vastustele tõlge."
+              onGetData={() => ({ rounds, finalRound })}
+              onApplyTranslated={(td) => {
+                if (Array.isArray(td?.rounds)) {
+                  setRounds(
+                    td.rounds.map((r: any, idx: number) => ({
+                      title: r.title || `VOOR ${idx + 1}`,
+                      title_tr: r.title_tr || '',
+                      multiplier: Number(r.multiplier) || 1,
+                      question: r.question || '',
+                      question_tr: r.question_tr || '',
+                      answers: Array.isArray(r.answers)
+                        ? r.answers.map((a: any) => ({
+                            text: typeof a === 'string' ? a : a.text || '',
+                            text_tr: typeof a === 'object' ? a.text_tr || '' : '',
+                            points: typeof a === 'object' ? Number(a.points) || 0 : 0,
+                          }))
+                        : [],
+                    }))
+                  )
+                }
+                if (td?.finalRound) setFinalRound(td.finalRound)
+              }}
+              onClearTranslations={() => {
+                setRounds((prev) =>
+                  prev.map((r) => ({
+                    ...r,
+                    title_tr: '',
+                    question_tr: '',
+                    answers: r.answers.map((a) => ({ ...a, text_tr: '' })),
+                  }))
+                )
+              }}
+            />
+
             {rounds.map((r, rIdx) => (
-              <div key={rIdx} className="card-panel p-4">
-                <div className="flex gap-2 mb-2">
+              <div key={rIdx} className="card-panel p-4 space-y-2">
+                <div className="flex gap-2">
                   <input
                     className="input-field font-display text-gold flex-1"
                     value={r.title}
@@ -603,8 +738,20 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                     <option value={4}>4×</option>
                   </select>
                 </div>
+                {translateOpen && (
+                  <input
+                    className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                    placeholder="Vooru pealkirja tõlge"
+                    value={r.title_tr || ''}
+                    onChange={(e) => {
+                      const next = [...rounds]
+                      next[rIdx].title_tr = e.target.value
+                      setRounds(next)
+                    }}
+                  />
+                )}
                 <input
-                  className="input-field mb-2"
+                  className="input-field"
                   placeholder="Küsimus"
                   value={r.question}
                   onChange={(e) => {
@@ -613,28 +760,54 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                     setRounds(next)
                   }}
                 />
+                {translateOpen && (
+                  <input
+                    className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                    placeholder="Küsimuse tõlge"
+                    value={r.question_tr || ''}
+                    onChange={(e) => {
+                      const next = [...rounds]
+                      next[rIdx].question_tr = e.target.value
+                      setRounds(next)
+                    }}
+                  />
+                )}
                 {r.answers.map((a, aIdx) => (
-                  <div key={aIdx} className="grid grid-cols-[1fr_80px] gap-2 mb-2">
-                    <input
-                      className="input-field text-sm"
-                      placeholder={`Vastus ${aIdx + 1}`}
-                      value={a.text}
-                      onChange={(e) => {
-                        const next = [...rounds]
-                        next[rIdx].answers[aIdx].text = e.target.value
-                        setRounds(next)
-                      }}
-                    />
-                    <input
-                      type="number"
-                      className="input-field text-sm"
-                      value={a.points}
-                      onChange={(e) => {
-                        const next = [...rounds]
-                        next[rIdx].answers[aIdx].points = Number(e.target.value)
-                        setRounds(next)
-                      }}
-                    />
+                  <div key={aIdx} className="space-y-1.5">
+                    <div className="grid grid-cols-[1fr_80px] gap-2">
+                      <input
+                        className="input-field text-sm"
+                        placeholder={`Vastus ${aIdx + 1}`}
+                        value={a.text}
+                        onChange={(e) => {
+                          const next = [...rounds]
+                          next[rIdx].answers[aIdx].text = e.target.value
+                          setRounds(next)
+                        }}
+                      />
+                      <input
+                        type="number"
+                        className="input-field text-sm"
+                        value={a.points}
+                        onChange={(e) => {
+                          const next = [...rounds]
+                          next[rIdx].answers[aIdx].points = Number(e.target.value)
+                          setRounds(next)
+                        }}
+                      />
+                    </div>
+                    {translateOpen && (
+                      <input
+                        className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                        placeholder={`Vastuse ${aIdx + 1} tõlge`}
+                        value={a.text_tr || ''}
+                        onChange={(e) => {
+                          const next = [...rounds]
+                          next[rIdx].answers[aIdx].text_tr = e.target.value
+                          setRounds(next)
+                        }}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
@@ -646,9 +819,11 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                   ...rounds,
                   {
                     title: `VOOR ${rounds.length + 1}`,
+                    title_tr: '',
                     multiplier: 1,
                     question: '',
-                    answers: [30, 20, 15, 10].map((p) => ({ text: '', points: p })),
+                    question_tr: '',
+                    answers: [30, 20, 15, 10].map((p) => ({ text: '', text_tr: '', points: p })),
                   },
                 ])
               }
@@ -675,6 +850,27 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               }}
             />
 
+            <AiTranslatePanel
+              open={translateOpen}
+              onToggleOpen={setTranslateOpen}
+              gameType="sonaseletus"
+              hasTranslations={hasLineTranslations(wordsText)}
+              itemCountLabel={`${wordsText.split('\n').filter((w) => w.trim()).length} sõna`}
+              helperText='Vali sihtkeel. Tõlge lisatakse kujul "Originaal / Tõlge" igale reale.'
+              disabled={!wordsText.trim()}
+              onGetData={() => ({
+                words: wordsText
+                  .split('\n')
+                  .map((w) => w.trim())
+                  .filter(Boolean),
+                roundSeconds,
+              })}
+              onApplyTranslated={(td) => {
+                if (Array.isArray(td?.words)) setWordsText(td.words.join('\n'))
+              }}
+              onClearTranslations={() => setWordsText((prev) => stripLineTranslations(prev))}
+            />
+
             <div>
               <label className="block text-sm text-gold/80 mb-1">Vooru pikkus (sek)</label>
               <input
@@ -685,7 +881,9 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               />
             </div>
             <div>
-              <label className="block text-sm text-gold/80 mb-1">Sõnad (üks real)</label>
+              <label className="block text-sm text-gold/80 mb-1">
+                Sõnad (üks real{translateOpen ? ' — kujul Originaal / Tõlge' : ''})
+              </label>
               <textarea
                 className="input-field min-h-[180px] font-mono text-sm"
                 value={wordsText}
@@ -714,6 +912,27 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               }}
             />
 
+            <AiTranslatePanel
+              open={translateOpen}
+              onToggleOpen={setTranslateOpen}
+              gameType={gameType}
+              hasTranslations={hasLineTranslations(statementsText)}
+              itemCountLabel={`${statementsText.split('\n').filter((s) => s.trim()).length} väidet`}
+              helperText='Vali sihtkeel. Tõlge lisatakse kujul "Originaal / Tõlge" igale reale.'
+              disabled={!statementsText.trim()}
+              onGetData={() => ({
+                statements: statementsText
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+                ...(gameType === 'viimane_pusti' ? { startingLives } : {}),
+              })}
+              onApplyTranslated={(td) => {
+                if (Array.isArray(td?.statements)) setStatementsText(td.statements.join('\n'))
+              }}
+              onClearTranslations={() => setStatementsText((prev) => stripLineTranslations(prev))}
+            />
+
             {gameType === 'viimane_pusti' && (
               <div>
                 <label className="block text-sm text-gold/80 mb-1">Algused elud</label>
@@ -726,7 +945,9 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               </div>
             )}
             <div>
-              <label className="block text-sm text-gold/80 mb-1">Väited (üks real)</label>
+              <label className="block text-sm text-gold/80 mb-1">
+                Väited (üks real{translateOpen ? ' — kujul Originaal / Tõlge' : ''})
+              </label>
               <textarea
                 className="input-field min-h-[180px] text-sm"
                 value={statementsText}
@@ -753,9 +974,39 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               }}
             />
 
+            <AiTranslatePanel
+              open={translateOpen}
+              onToggleOpen={setTranslateOpen}
+              gameType="tode_voi_tegu"
+              hasTranslations={hasLineTranslations(truthsText) || hasLineTranslations(daresText)}
+              itemCountLabel={`${truthsText.split('\n').filter((s) => s.trim()).length + daresText.split('\n').filter((s) => s.trim()).length} kirjet`}
+              helperText='Vali sihtkeel. Tõlge lisatakse nii tõdedele kui tegudele kujul "Originaal / Tõlge".'
+              disabled={!truthsText.trim() && !daresText.trim()}
+              onGetData={() => ({
+                truths: truthsText
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+                dares: daresText
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })}
+              onApplyTranslated={(td) => {
+                if (Array.isArray(td?.truths)) setTruthsText(td.truths.join('\n'))
+                if (Array.isArray(td?.dares)) setDaresText(td.dares.join('\n'))
+              }}
+              onClearTranslations={() => {
+                setTruthsText((prev) => stripLineTranslations(prev))
+                setDaresText((prev) => stripLineTranslations(prev))
+              }}
+            />
+
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm text-gold/80 mb-1">Tõed (üks real)</label>
+                <label className="block text-sm text-gold/80 mb-1">
+                  Tõed (üks real{translateOpen ? ' — Originaal / Tõlge' : ''})
+                </label>
                 <textarea
                   className="input-field min-h-[160px] text-sm"
                   value={truthsText}
@@ -763,7 +1014,9 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 />
               </div>
               <div>
-                <label className="block text-sm text-gold/80 mb-1">Teod (üks real)</label>
+                <label className="block text-sm text-gold/80 mb-1">
+                  Teod (üks real{translateOpen ? ' — Originaal / Tõlge' : ''})
+                </label>
                 <textarea
                   className="input-field min-h-[160px] text-sm"
                   value={daresText}
@@ -869,6 +1122,43 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               </button>
             </div>
 
+            <AiTranslatePanel
+              open={translateOpen}
+              onToggleOpen={setTranslateOpen}
+              gameType="miljonar"
+              hasTranslations={miljonarQs.some(
+                (q) => Boolean(q.q_tr?.trim()) || Boolean(q.choices_tr?.some((c) => Boolean(c?.trim())))
+              )}
+              itemCountLabel={`${miljonarQs.length} küsimust`}
+              helperText="Vali sihtkeel, et tõlkida kõik 15 küsimust ja nende vastusevariandid."
+              onGetData={() => ({ questions: miljonarQs })}
+              onApplyTranslated={(td) => {
+                const list = Array.isArray(td) ? td : Array.isArray(td?.questions) ? td.questions : []
+                if (!list.length) return
+                setMiljonarQs((prev) =>
+                  prev.map((q, idx) => {
+                    const tr = list[idx]
+                    if (!tr) return q
+                    return {
+                      ...q,
+                      q_tr: tr.q_tr || '',
+                      choices_tr:
+                        Array.isArray(tr.choices_tr) && tr.choices_tr.length === 4
+                          ? [tr.choices_tr[0] || '', tr.choices_tr[1] || '', tr.choices_tr[2] || '', tr.choices_tr[3] || '']
+                          : q.choices_tr,
+                      hostNote_tr: tr.hostNote_tr || q.hostNote_tr,
+                      funFact_tr: tr.funFact_tr || q.funFact_tr,
+                    }
+                  })
+                )
+              }}
+              onClearTranslations={() => {
+                setMiljonarQs((prev) =>
+                  prev.map(({ q_tr, choices_tr, hostNote_tr, funFact_tr, ...rest }) => rest as MiljonarQuestion)
+                )
+              }}
+            />
+
             {/* JSON Import Area */}
             {miljonarJsonOpen && (
               <div className="card-panel p-4 border-gold/40 bg-slate-900/90 space-y-3">
@@ -951,38 +1241,68 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                           setMiljonarQs(updated)
                         }}
                       />
+                      {translateOpen && (
+                        <input
+                          type="text"
+                          placeholder={`Tase ${idx + 1} küsimuse tõlge…`}
+                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan w-full"
+                          value={q.q_tr || ''}
+                          onChange={(e) => {
+                            const updated = [...miljonarQs]
+                            updated[idx] = { ...updated[idx], q_tr: e.target.value }
+                            setMiljonarQs(updated)
+                          }}
+                        />
+                      )}
 
                       <div className="grid sm:grid-cols-2 gap-2 pt-1">
                         {q.choices.map((choice, cIdx) => (
-                          <div key={cIdx} className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const updated = [...miljonarQs]
-                                updated[idx] = { ...updated[idx], correct: cIdx as 0 | 1 | 2 | 3 }
-                                setMiljonarQs(updated)
-                              }}
-                              className={`w-7 h-7 rounded-lg text-xs font-bold shrink-0 transition ${
-                                q.correct === cIdx
-                                  ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
-                                  : 'bg-white/5 text-white/40 hover:bg-white/10'
-                              }`}
-                            >
-                              {['A', 'B', 'C', 'D'][cIdx]}
-                            </button>
-                            <input
-                              type="text"
-                              placeholder={`Valik ${['A', 'B', 'C', 'D'][cIdx]}`}
-                              className={`input-field text-xs py-1.5 flex-1 ${q.correct === cIdx ? 'border-emerald-500/50' : ''}`}
-                              value={choice}
-                              onChange={(e) => {
-                                const updated = [...miljonarQs]
-                                const newChoices = [...updated[idx].choices] as [string, string, string, string]
-                                newChoices[cIdx] = e.target.value
-                                updated[idx] = { ...updated[idx], choices: newChoices }
-                                setMiljonarQs(updated)
-                              }}
-                            />
+                          <div key={cIdx} className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const updated = [...miljonarQs]
+                                  updated[idx] = { ...updated[idx], correct: cIdx as 0 | 1 | 2 | 3 }
+                                  setMiljonarQs(updated)
+                                }}
+                                className={`w-7 h-7 rounded-lg text-xs font-bold shrink-0 transition ${
+                                  q.correct === cIdx
+                                    ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
+                                    : 'bg-white/5 text-white/40 hover:bg-white/10'
+                                }`}
+                              >
+                                {['A', 'B', 'C', 'D'][cIdx]}
+                              </button>
+                              <input
+                                type="text"
+                                placeholder={`Valik ${['A', 'B', 'C', 'D'][cIdx]}`}
+                                className={`input-field text-xs py-1.5 flex-1 ${q.correct === cIdx ? 'border-emerald-500/50' : ''}`}
+                                value={choice}
+                                onChange={(e) => {
+                                  const updated = [...miljonarQs]
+                                  const newChoices = [...updated[idx].choices] as [string, string, string, string]
+                                  newChoices[cIdx] = e.target.value
+                                  updated[idx] = { ...updated[idx], choices: newChoices }
+                                  setMiljonarQs(updated)
+                                }}
+                              />
+                            </div>
+                            {translateOpen && (
+                              <input
+                                type="text"
+                                placeholder={`Valiku ${['A', 'B', 'C', 'D'][cIdx]} tõlge…`}
+                                className="input-field text-[11px] py-1 ml-9 w-[calc(100%-2.25rem)] text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                                value={q.choices_tr?.[cIdx] || ''}
+                                onChange={(e) => {
+                                  const updated = [...miljonarQs]
+                                  const nextTr = [...(updated[idx].choices_tr || ['', '', '', ''])] as [string, string, string, string]
+                                  nextTr[cIdx] = e.target.value
+                                  updated[idx] = { ...updated[idx], choices_tr: nextTr }
+                                  setMiljonarQs(updated)
+                                }}
+                              />
+                            )}
                           </div>
                         ))}
                       </div>

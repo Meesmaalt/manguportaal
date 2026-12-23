@@ -1,4 +1,3 @@
-import { aiHeaders } from '@/lib/aiAuth'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { pb, formatPbError, type Pack, type KuldvillakPackData } from '@/lib/pocketbase'
@@ -11,8 +10,6 @@ import {
   LayoutTemplate,
   Plus,
   Trash2,
-  Share2,
-  Languages,
   Globe,
   Sparkles,
   Copy,
@@ -21,22 +18,18 @@ import {
   AlertCircle,
   CheckCircle2,
   Image as ImageIcon,
-  Minimize2,
 } from 'lucide-react'
-import { appUrl } from '@/lib/config'
 import BlitzPackEditor from '@/games/blitz/BlitzPackEditor'
 import type { BlitzQuestion } from '@/games/blitz/types'
 import { splitBilingualText } from '@/components/BilingualText'
+import AiTranslatePanel, { hasLineTranslations, stripLineTranslations } from '@/components/AiTranslatePanel'
 import type { MiljonarQuestion } from '@/games/miljonar/types'
 import { MILJONAR_LADDER, formatPrize } from '@/games/miljonar/types'
 import { MILJONAR_KLASSIKA_QUESTIONS } from '@/games/miljonar/miljonarPacks'
 import ImagePickerField from '@/components/ImagePickerField'
 import {
-  isBase64Image,
   getBase64Size,
   extractAndStripImages,
-  restoreImages,
-  compressImageFile,
 } from '@/lib/imageUtils'
 
 type Mode = 'visual' | 'json'
@@ -46,16 +39,20 @@ type Cat = { name: string; name_tr?: string; questions: CatQ[] }
 
 interface RoosideAnswer {
   text: string
+  text_tr?: string
   points: number
 }
 interface RoosideRound {
   title: string
+  title_tr?: string
   multiplier: number
   question: string
+  question_tr?: string
   answers: RoosideAnswer[]
 }
 interface RoosideFinalQ {
   question: string
+  question_tr?: string
   answers: RoosideAnswer[]
 }
 
@@ -246,12 +243,18 @@ export default function EditPack() {
           tier: idx + 1,
           prize: step.prize,
           q: q.q || '',
+          ...(q.q_tr ? { q_tr: q.q_tr } : {}),
           choices: Array.isArray(q.choices) && q.choices.length === 4
             ? [q.choices[0] || '', q.choices[1] || '', q.choices[2] || '', q.choices[3] || '']
             : ['', '', '', ''],
+          ...(Array.isArray(q.choices_tr) && q.choices_tr.length === 4
+            ? { choices_tr: [q.choices_tr[0] || '', q.choices_tr[1] || '', q.choices_tr[2] || '', q.choices_tr[3] || ''] as [string, string, string, string] }
+            : {}),
           correct: (typeof q.correct === 'number' && q.correct >= 0 && q.correct <= 3 ? q.correct : 0) as 0 | 1 | 2 | 3,
           hostNote: q.hostNote || '',
+          ...(q.hostNote_tr ? { hostNote_tr: q.hostNote_tr } : {}),
           funFact: q.funFact || '',
+          ...(q.funFact_tr ? { funFact_tr: q.funFact_tr } : {}),
           difficulty: q.difficulty || (idx < 5 ? 'easy' : idx < 10 ? 'medium' : 'hard'),
         }
       })
@@ -279,11 +282,14 @@ export default function EditPack() {
         setRoosideRounds(
           rds.map((r: any, rIdx: number) => ({
             title: r.title || `VOOR ${rIdx + 1}`,
+            ...(r.title_tr ? { title_tr: r.title_tr } : {}),
             multiplier: Number(r.multiplier) || (rIdx >= 3 ? 3 : rIdx === 2 ? 2 : 1),
             question: r.question || '',
+            ...(r.question_tr ? { question_tr: r.question_tr } : {}),
             answers: Array.isArray(r.answers)
               ? r.answers.map((ans: any) => ({
                   text: typeof ans === 'string' ? ans : ans.text || '',
+                  ...(typeof ans === 'object' && ans.text_tr ? { text_tr: ans.text_tr } : {}),
                   points: typeof ans === 'object' ? Number(ans.points) || 10 : 10,
                 }))
               : [30, 20, 15, 10, 8, 5].map((p) => ({ text: '', points: p })),
@@ -400,9 +406,17 @@ export default function EditPack() {
       return {
         rounds: roosideRounds.map((r) => ({
           title: r.title,
+          ...(r.title_tr?.trim() ? { title_tr: r.title_tr.trim() } : {}),
           multiplier: r.multiplier,
           question: r.question,
-          answers: r.answers.filter((a) => a.text.trim() !== ''),
+          ...(r.question_tr?.trim() ? { question_tr: r.question_tr.trim() } : {}),
+          answers: r.answers
+            .filter((a) => a.text.trim() !== '')
+            .map((a) => ({
+              text: a.text,
+              ...(a.text_tr?.trim() ? { text_tr: a.text_tr.trim() } : {}),
+              points: a.points,
+            })),
         })),
         ...(roosideFinal.length > 0 ? { finalRound: roosideFinal } : {}),
       }
@@ -560,41 +574,58 @@ export default function EditPack() {
     }
   }
 
-  const [translating, setTranslating] = useState(false)
-  const [translateModalOpen, setTranslateModalOpen] = useState(false)
-  const [targetLang, setTargetLang] = useState('Inglise')
+  const [translateOpen, setTranslateOpen] = useState(false)
 
-  async function handleAITranslate(lang: string) {
-    setTranslating(true)
-    setError('')
-    try {
-      const data = mode === 'json' ? parseDataFromJsonString(jsonText) : buildDataFromVisual()
+  function handleApplyTranslatedData(translatedData: any) {
+    setJsonText(formatDataToJsonString(translatedData, compactBase64))
+    if (pack) hydrateVisual(pack.game_type, translatedData)
+  }
 
-      const res = await fetch(appUrl('/api/ai/translate'), {
-        method: 'POST',
-        headers: aiHeaders(),
-        body: JSON.stringify({
-          packData: data,
-          gameType: pack?.game_type,
-          targetLanguage: lang,
-        }),
-      })
-      const json = await res.json()
-      if (!json.ok) throw new Error(json.error)
-
-      const translatedData = json.translatedData
-
-      setJsonText(formatDataToJsonString(translatedData, compactBase64))
-      if (pack) hydrateVisual(pack.game_type, translatedData)
-
-      alert('Tõlge lisatud! Vaata tulemus üle ja vajuta all "Salvesta muudatused".')
-      setTranslateModalOpen(false)
-    } catch (e: any) {
-      setError(e.message || 'Tõlkimine ebaõnnestus')
-      setTranslateModalOpen(false)
-    } finally {
-      setTranslating(false)
+  function handleClearPackTranslations() {
+    if (!pack) return
+    if (pack.game_type === 'kuldvillak') {
+      setCategories((prev) =>
+        prev.map((c) => ({
+          ...c,
+          name_tr: '',
+          questions: c.questions.map((q) => ({ ...q, q_tr: '', a_tr: '' })),
+        }))
+      )
+      setFinalQ_tr('')
+      setFinalA_tr('')
+      return
     }
+    if (pack.game_type === 'miljonar') {
+      setMiljonarQs((prev) =>
+        prev.map(({ q_tr, choices_tr, hostNote_tr, funFact_tr, ...rest }) => rest as MiljonarQuestion)
+      )
+      return
+    }
+    if (pack.game_type === 'roosidesoda') {
+      setRoosideRounds((prev) =>
+        prev.map((r) => ({
+          ...r,
+          title_tr: '',
+          question_tr: '',
+          answers: r.answers.map(({ text_tr, ...rest }) => rest),
+        }))
+      )
+      setRoosideFinal((prev) =>
+        prev.map((fq) => ({
+          ...fq,
+          question_tr: '',
+          answers: fq.answers.map(({ text_tr, ...rest }) => rest),
+        }))
+      )
+      return
+    }
+    if (pack.game_type === 'blitz') {
+      setBlitzQs((prev) =>
+        prev.map(({ q_tr, choices_tr, acceptedAnswers_tr, ...rest }) => rest as BlitzQuestion)
+      )
+      return
+    }
+    setLinesText((prev) => stripLineTranslations(prev))
   }
 
   if (!isLoggedIn) {
@@ -647,17 +678,6 @@ export default function EditPack() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* AI Translate button */}
-          <button
-            type="button"
-            onClick={() => setTranslateModalOpen(true)}
-            className="btn-outline text-xs !py-2 !px-3 flex items-center gap-1.5 hover:border-accent-cyan hover:text-accent-cyan"
-            title="Lisa automaatne tõlge teise keelde"
-          >
-            <Languages size={15} className="text-accent-cyan" />
-            <span>AI Tõlge</span>
-          </button>
-
           {/* Mode Switcher */}
           <div className="flex rounded-xl bg-slate-900/80 p-1 border border-white/10">
             <button
@@ -697,67 +717,56 @@ export default function EditPack() {
         </div>
       )}
 
-      {/* AI Translate Modal */}
-      {translateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="card-panel max-w-md w-full p-6 bg-[#08112c] border-accent-cyan/40 shadow-2xl space-y-4">
-            <div className="flex items-center gap-2 text-accent-cyan font-display font-bold text-lg">
-              <Globe size={20} />
-              <span>Automaatne AI Kakskeelsus</span>
-            </div>
-            <p className="text-xs text-white/70 leading-relaxed">
-              Gemini lisab igale küsimusele, vastusele ja kategooriale teise keele tõlke. Mängijad näevad teleris ja telefonis korraga mõlemat keelt!
-            </p>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-white/80 block">Sihtkeel:</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {['Inglise', 'Vene', 'Soome', 'Saksa', 'Hispaania', 'Prantsuse'].map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    onClick={() => setTargetLang(lang)}
-                    className={`text-xs py-2 px-3 rounded-lg border font-medium transition ${
-                      targetLang === lang
-                        ? 'bg-accent-cyan/20 border-accent-cyan text-accent-cyan font-bold'
-                        : 'bg-slate-900 border-white/10 text-white/70 hover:border-white/30'
-                    }`}
-                  >
-                    {lang}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
-              <button
-                type="button"
-                onClick={() => setTranslateModalOpen(false)}
-                className="btn-outline text-xs !py-2 !px-4"
-                disabled={translating}
-              >
-                Tühista
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAITranslate(targetLang)}
-                disabled={translating}
-                className="btn-gold text-xs !py-2 !px-5 flex items-center gap-2 font-bold"
-              >
-                {translating ? (
-                  <>
-                    <Sparkles size={14} className="animate-spin text-gold" />
-                    <span>Tõlgin pakki...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={14} />
-                    <span>Tõlgi {targetLang} keelde</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
+      {/* Unified collapsible AI Translate Panel (Blitz visual mode renders its own inside BlitzPackEditor) */}
+      {(isKuld || isMiljonar || isRoosid || isLines || (pack.game_type === 'blitz' && mode === 'json')) && (
+        <div className="mb-6">
+          <AiTranslatePanel
+            open={translateOpen}
+            onToggleOpen={setTranslateOpen}
+            gameType={pack.game_type}
+            hasTranslations={
+              isKuld
+                ? categories.some(
+                    (c) => Boolean(c.name_tr?.trim()) || c.questions.some((q) => Boolean(q.q_tr?.trim() || q.a_tr?.trim()))
+                  ) || Boolean(finalQ_tr.trim() || finalA_tr.trim())
+                : isMiljonar
+                ? miljonarQs.some((q) => Boolean(q.q_tr?.trim()) || Boolean(q.choices_tr?.some((c) => Boolean(c?.trim()))))
+                : isRoosid
+                ? roosideRounds.some(
+                    (r) =>
+                      Boolean(r.title_tr?.trim()) ||
+                      Boolean(r.question_tr?.trim()) ||
+                      r.answers.some((a) => Boolean(a.text_tr?.trim()))
+                  )
+                : pack.game_type === 'blitz'
+                ? blitzQs.some(
+                    (q) =>
+                      Boolean(q.q_tr?.trim()) ||
+                      Boolean(q.choices_tr?.some((c) => Boolean(c?.trim()))) ||
+                      Boolean(q.acceptedAnswers_tr?.length)
+                  )
+                : hasLineTranslations(linesText)
+            }
+            itemCountLabel={
+              isKuld
+                ? `${categories.reduce((acc, c) => acc + c.questions.length, 0)} küsimust`
+                : isMiljonar
+                ? `${miljonarQs.length} küsimust`
+                : isRoosid
+                ? `${roosideRounds.length} vooru`
+                : pack.game_type === 'blitz'
+                ? `${blitzQs.length} küsimust`
+                : `${linesText.split('\n').filter((l) => l.trim() && !l.startsWith('#')).length} kirjet`
+            }
+            helperText={
+              isLines
+                ? 'Vali sihtkeel. Tõlge lisatakse kujul "Originaal / Tõlge" igale reale.'
+                : 'Vali sihtkeel ja tõlgi komplekt. Tõlkeväljad ilmuvad siia alla ainult siis, kui tõlge on avatud.'
+            }
+            onGetData={() => (mode === 'json' ? parseDataFromJsonString(jsonText) : buildDataFromVisual())}
+            onApplyTranslated={(td) => handleApplyTranslatedData(td)}
+            onClearTranslations={handleClearPackTranslations}
+          />
         </div>
       )}
 
@@ -862,37 +871,22 @@ export default function EditPack() {
           <div className="space-y-4">
             {categories.map((cat, cIdx) => (
               <div key={cIdx} className="card-panel p-4 border-gold/30">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
-                  <div>
-                    <label className="text-[11px] text-gold/80 block mb-1 font-semibold">Kategooria nimi</label>
-                    <input
-                      className="input-field font-display text-gold"
-                      placeholder="nt. Geograafia"
-                      value={cat.name}
-                      onChange={(e) => {
-                        const next = [...categories]
-                        next[cIdx] = { ...next[cIdx], name: e.target.value }
-                        setCategories(next)
-                      }}
-                    />
-                  </div>
+                <div className={`grid grid-cols-1 gap-2 mb-4 ${translateOpen ? 'sm:grid-cols-2' : ''}`}>
                   <div className="flex gap-2 items-end">
                     <div className="flex-1">
-                      <label className="text-[11px] text-white/50 block mb-1 flex items-center gap-1 font-semibold">
-                        <Globe size={12} className="text-accent-cyan" /> Kategooria tõlge (valikuline)
-                      </label>
+                      <label className="text-[11px] text-gold/80 block mb-1 font-semibold">Kategooria nimi</label>
                       <input
-                        className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
-                        placeholder="nt. Geography"
-                        value={cat.name_tr || ''}
+                        className="input-field font-display text-gold"
+                        placeholder="nt. Geograafia"
+                        value={cat.name}
                         onChange={(e) => {
                           const next = [...categories]
-                          next[cIdx] = { ...next[cIdx], name_tr: e.target.value }
+                          next[cIdx] = { ...next[cIdx], name: e.target.value }
                           setCategories(next)
                         }}
                       />
                     </div>
-                    {categories.length > 1 && (
+                    {!translateOpen && categories.length > 1 && (
                       <button
                         type="button"
                         className="text-accent-red hover:text-red-400 p-2.5 rounded-xl border border-accent-red/30 hover:bg-accent-red/10 transition shrink-0"
@@ -903,6 +897,35 @@ export default function EditPack() {
                       </button>
                     )}
                   </div>
+                  {translateOpen && (
+                    <div className="flex gap-2 items-end">
+                      <div className="flex-1">
+                        <label className="text-[11px] text-cyan-300/80 block mb-1 flex items-center gap-1 font-semibold">
+                          <Globe size={12} className="text-accent-cyan" /> Kategooria tõlge
+                        </label>
+                        <input
+                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                          placeholder="nt. Geography"
+                          value={cat.name_tr || ''}
+                          onChange={(e) => {
+                            const next = [...categories]
+                            next[cIdx] = { ...next[cIdx], name_tr: e.target.value }
+                            setCategories(next)
+                          }}
+                        />
+                      </div>
+                      {categories.length > 1 && (
+                        <button
+                          type="button"
+                          className="text-accent-red hover:text-red-400 p-2.5 rounded-xl border border-accent-red/30 hover:bg-accent-red/10 transition shrink-0"
+                          title="Kustuta kategooria"
+                          onClick={() => setCategories(categories.filter((_, i) => i !== cIdx))}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-3">
@@ -939,31 +962,33 @@ export default function EditPack() {
                       </div>
 
                       {/* 2. Tõlgitud lahtrid */}
-                      <div className="grid grid-cols-[54px_1fr_1fr] gap-2 items-center">
-                        <div className="text-[10px] text-accent-cyan/80 font-bold uppercase tracking-wider text-center flex items-center justify-center gap-0.5">
-                          <Globe size={11} /> TR
+                      {translateOpen && (
+                        <div className="grid grid-cols-[54px_1fr_1fr] gap-2 items-center">
+                          <div className="text-[10px] text-accent-cyan/80 font-bold uppercase tracking-wider text-center flex items-center justify-center gap-0.5">
+                            <Globe size={11} /> TR
+                          </div>
+                          <input
+                            className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                            placeholder="Tõlgitud küsimus"
+                            value={q.q_tr || ''}
+                            onChange={(e) => {
+                              const next = [...categories]
+                              next[cIdx].questions[qIdx] = { ...q, q_tr: e.target.value }
+                              setCategories(next)
+                            }}
+                          />
+                          <input
+                            className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                            placeholder="Tõlgitud vastus"
+                            value={q.a_tr || ''}
+                            onChange={(e) => {
+                              const next = [...categories]
+                              next[cIdx].questions[qIdx] = { ...q, a_tr: e.target.value }
+                              setCategories(next)
+                            }}
+                          />
                         </div>
-                        <input
-                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
-                          placeholder="🌐 Tõlgitud küsimus (nt inglise k.)"
-                          value={q.q_tr || ''}
-                          onChange={(e) => {
-                            const next = [...categories]
-                            next[cIdx].questions[qIdx] = { ...q, q_tr: e.target.value }
-                            setCategories(next)
-                          }}
-                        />
-                        <input
-                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
-                          placeholder="🌐 Tõlgitud vastus (nt inglise k.)"
-                          value={q.a_tr || ''}
-                          onChange={(e) => {
-                            const next = [...categories]
-                            next[cIdx].questions[qIdx] = { ...q, a_tr: e.target.value }
-                            setCategories(next)
-                          }}
-                        />
-                      </div>
+                      )}
 
                       {/* 3. Märkus ja pildivalija */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -1016,29 +1041,33 @@ export default function EditPack() {
               <div className="font-display text-gold text-sm font-bold flex items-center gap-2">
                 🏆 Final Jeopardy
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className={`grid grid-cols-1 gap-2 ${translateOpen ? 'sm:grid-cols-2' : ''}`}>
                 <div>
                   <label className="text-[11px] text-gold/70 block mb-1">Finaali küsimus</label>
                   <input className="input-field text-sm" placeholder="Küsimus" value={finalQ} onChange={(e) => setFinalQ(e.target.value)} />
                 </div>
-                <div>
-                  <label className="text-[11px] text-white/50 block mb-1 flex items-center gap-1">
-                    <Globe size={11} className="text-accent-cyan" /> Finaali küsimuse tõlge
-                  </label>
-                  <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan" placeholder="🌐 Tõlgitud küsimus" value={finalQ_tr} onChange={(e) => setFinalQ_tr(e.target.value)} />
-                </div>
+                {translateOpen && (
+                  <div>
+                    <label className="text-[11px] text-cyan-300/80 block mb-1 flex items-center gap-1">
+                      <Globe size={11} className="text-accent-cyan" /> Finaali küsimuse tõlge
+                    </label>
+                    <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan" placeholder="Tõlgitud küsimus" value={finalQ_tr} onChange={(e) => setFinalQ_tr(e.target.value)} />
+                  </div>
+                )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className={`grid grid-cols-1 gap-2 ${translateOpen ? 'sm:grid-cols-2' : ''}`}>
                 <div>
                   <label className="text-[11px] text-gold/70 block mb-1">Finaali vastus</label>
                   <input className="input-field text-sm" placeholder="Vastus" value={finalA} onChange={(e) => setFinalA(e.target.value)} />
                 </div>
-                <div>
-                  <label className="text-[11px] text-white/50 block mb-1 flex items-center gap-1">
-                    <Globe size={11} className="text-accent-cyan" /> Finaali vastuse tõlge
-                  </label>
-                  <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan" placeholder="🌐 Tõlgitud vastus" value={finalA_tr} onChange={(e) => setFinalA_tr(e.target.value)} />
-                </div>
+                {translateOpen && (
+                  <div>
+                    <label className="text-[11px] text-cyan-300/80 block mb-1 flex items-center gap-1">
+                      <Globe size={11} className="text-accent-cyan" /> Finaali vastuse tõlge
+                    </label>
+                    <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan" placeholder="Tõlgitud vastus" value={finalA_tr} onChange={(e) => setFinalA_tr(e.target.value)} />
+                  </div>
+                )}
               </div>
               <div>
                 <label className="text-[11px] text-amber-200/70 block mb-1">Hosti märkus</label>
@@ -1096,7 +1125,7 @@ export default function EditPack() {
                       <span className="text-xs text-white/40">Aste {idx + 1}/15</span>
                     </div>
 
-                    <div>
+                    <div className="space-y-1.5">
                       <label className="text-xs text-white/70 block mb-1">Küsimus</label>
                       <input
                         type="text"
@@ -1109,6 +1138,19 @@ export default function EditPack() {
                           setMiljonarQs(next)
                         }}
                       />
+                      {translateOpen && (
+                        <input
+                          type="text"
+                          placeholder={`Aste ${idx + 1} küsimuse tõlge…`}
+                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                          value={q.q_tr || ''}
+                          onChange={(e) => {
+                            const next = [...miljonarQs]
+                            next[idx] = { ...q, q_tr: e.target.value }
+                            setMiljonarQs(next)
+                          }}
+                        />
+                      )}
                     </div>
 
                     <div className="space-y-1.5">
@@ -1117,44 +1159,60 @@ export default function EditPack() {
                         {q.choices.map((choice, cIdx) => {
                           const isCorrect = q.correct === cIdx
                           return (
-                            <div
-                              key={cIdx}
-                              onClick={() => {
-                                const next = [...miljonarQs]
-                                next[idx] = { ...q, correct: cIdx as 0 | 1 | 2 | 3 }
-                                setMiljonarQs(next)
-                              }}
-                              className={`flex items-center gap-2 p-2 rounded-xl border cursor-pointer transition ${
-                                isCorrect
-                                  ? 'bg-emerald-950/60 border-emerald-500/80 shadow-md shadow-emerald-500/10'
-                                  : 'bg-slate-950/40 border-white/10 hover:border-white/30'
-                              }`}
-                            >
-                              <span
-                                className={`w-6 h-6 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
-                                  isCorrect ? 'bg-emerald-500 text-black' : 'bg-slate-800 text-amber-400'
-                                }`}
-                              >
-                                {letters[cIdx]}
-                              </span>
-                              <input
-                                type="text"
-                                placeholder={`Valik ${letters[cIdx]}`}
-                                className="input-field text-xs flex-1 !bg-transparent !border-0 focus:!ring-0 p-0"
-                                value={choice}
-                                onClick={(e) => e.stopPropagation()}
-                                onChange={(e) => {
+                            <div key={cIdx} className="space-y-1">
+                              <div
+                                onClick={() => {
                                   const next = [...miljonarQs]
-                                  const nextChoices = [...q.choices] as [string, string, string, string]
-                                  nextChoices[cIdx] = e.target.value
-                                  next[idx] = { ...q, choices: nextChoices }
+                                  next[idx] = { ...q, correct: cIdx as 0 | 1 | 2 | 3 }
                                   setMiljonarQs(next)
                                 }}
-                              />
-                              {isCorrect && (
-                                <span className="text-[10px] font-bold text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-500/20 shrink-0">
-                                  ÕIGE ✓
+                                className={`flex items-center gap-2 p-2 rounded-xl border cursor-pointer transition ${
+                                  isCorrect
+                                    ? 'bg-emerald-950/60 border-emerald-500/80 shadow-md shadow-emerald-500/10'
+                                    : 'bg-slate-950/40 border-white/10 hover:border-white/30'
+                                }`}
+                              >
+                                <span
+                                  className={`w-6 h-6 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
+                                    isCorrect ? 'bg-emerald-500 text-black' : 'bg-slate-800 text-amber-400'
+                                  }`}
+                                >
+                                  {letters[cIdx]}
                                 </span>
+                                <input
+                                  type="text"
+                                  placeholder={`Valik ${letters[cIdx]}`}
+                                  className="input-field text-xs flex-1 !bg-transparent !border-0 focus:!ring-0 p-0"
+                                  value={choice}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) => {
+                                    const next = [...miljonarQs]
+                                    const nextChoices = [...q.choices] as [string, string, string, string]
+                                    nextChoices[cIdx] = e.target.value
+                                    next[idx] = { ...q, choices: nextChoices }
+                                    setMiljonarQs(next)
+                                  }}
+                                />
+                                {isCorrect && (
+                                  <span className="text-[10px] font-bold text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-500/20 shrink-0">
+                                    ÕIGE ✓
+                                  </span>
+                                )}
+                              </div>
+                              {translateOpen && (
+                                <input
+                                  type="text"
+                                  placeholder={`Valiku ${letters[cIdx]} tõlge…`}
+                                  className="input-field text-[11px] py-1 text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                                  value={q.choices_tr?.[cIdx] || ''}
+                                  onChange={(e) => {
+                                    const next = [...miljonarQs]
+                                    const nextTr = [...(q.choices_tr || ['', '', '', ''])] as [string, string, string, string]
+                                    nextTr[cIdx] = e.target.value
+                                    next[idx] = { ...q, choices_tr: nextTr }
+                                    setMiljonarQs(next)
+                                  }}
+                                />
                               )}
                             </div>
                           )
@@ -1176,6 +1234,19 @@ export default function EditPack() {
                             setMiljonarQs(next)
                           }}
                         />
+                        {translateOpen && (
+                          <input
+                            type="text"
+                            placeholder="Hosti märkuse tõlge…"
+                            className="input-field text-[11px] mt-1 text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                            value={q.hostNote_tr || ''}
+                            onChange={(e) => {
+                              const next = [...miljonarQs]
+                              next[idx] = { ...q, hostNote_tr: e.target.value }
+                              setMiljonarQs(next)
+                            }}
+                          />
+                        )}
                       </div>
                       <div>
                         <label className="text-[11px] text-cyan-200/70 block mb-1">Põnev fakt (peale vastust)</label>
@@ -1190,6 +1261,19 @@ export default function EditPack() {
                             setMiljonarQs(next)
                           }}
                         />
+                        {translateOpen && (
+                          <input
+                            type="text"
+                            placeholder="Põneva fakti tõlge…"
+                            className="input-field text-[11px] mt-1 text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                            value={q.funFact_tr || ''}
+                            onChange={(e) => {
+                              const next = [...miljonarQs]
+                              next[idx] = { ...q, funFact_tr: e.target.value }
+                              setMiljonarQs(next)
+                            }}
+                          />
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1235,7 +1319,21 @@ export default function EditPack() {
                     )}
                   </div>
 
-                  <div className="space-y-1">
+                  {translateOpen && (
+                    <input
+                      type="text"
+                      placeholder="Vooru pealkirja tõlge…"
+                      className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                      value={round.title_tr || ''}
+                      onChange={(e) => {
+                        const next = [...roosideRounds]
+                        next[rIdx] = { ...round, title_tr: e.target.value }
+                        setRoosideRounds(next)
+                      }}
+                    />
+                  )}
+
+                  <div className="space-y-1.5">
                     <label className="text-xs text-white/70 block">Vooru küsimus</label>
                     <input
                       type="text"
@@ -1248,6 +1346,19 @@ export default function EditPack() {
                         setRoosideRounds(next)
                       }}
                     />
+                    {translateOpen && (
+                      <input
+                        type="text"
+                        placeholder="Vooru küsimuse tõlge…"
+                        className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                        value={round.question_tr || ''}
+                        onChange={(e) => {
+                          const next = [...roosideRounds]
+                          next[rIdx] = { ...round, question_tr: e.target.value }
+                          setRoosideRounds(next)
+                        }}
+                      />
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -1256,39 +1367,53 @@ export default function EditPack() {
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {round.answers.map((ans, aIdx) => (
-                        <div
-                          key={aIdx}
-                          className="flex items-center gap-2 p-1.5 bg-black/30 rounded-xl border border-white/10"
-                        >
-                          <span className="w-5 h-5 rounded-md bg-white/10 text-gold text-xs font-bold flex items-center justify-center shrink-0">
-                            {aIdx + 1}
-                          </span>
-                          <input
-                            type="text"
-                            placeholder={`Vastus ${aIdx + 1}`}
-                            className="input-field text-xs flex-1 !bg-transparent !border-0 focus:!ring-0 p-0"
-                            value={ans.text}
-                            onChange={(e) => {
-                              const next = [...roosideRounds]
-                              const nextAns = [...round.answers]
-                              nextAns[aIdx] = { ...ans, text: e.target.value }
-                              next[rIdx] = { ...round, answers: nextAns }
-                              setRoosideRounds(next)
-                            }}
-                          />
-                          <input
-                            type="number"
-                            placeholder="Pkt"
-                            className="input-field text-xs w-14 text-center font-mono text-gold !py-1 !px-1"
-                            value={ans.points || ''}
-                            onChange={(e) => {
-                              const next = [...roosideRounds]
-                              const nextAns = [...round.answers]
-                              nextAns[aIdx] = { ...ans, points: Number(e.target.value) || 0 }
-                              next[rIdx] = { ...round, answers: nextAns }
-                              setRoosideRounds(next)
-                            }}
-                          />
+                        <div key={aIdx} className="space-y-1">
+                          <div className="flex items-center gap-2 p-1.5 bg-black/30 rounded-xl border border-white/10">
+                            <span className="w-5 h-5 rounded-md bg-white/10 text-gold text-xs font-bold flex items-center justify-center shrink-0">
+                              {aIdx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              placeholder={`Vastus ${aIdx + 1}`}
+                              className="input-field text-xs flex-1 !bg-transparent !border-0 focus:!ring-0 p-0"
+                              value={ans.text}
+                              onChange={(e) => {
+                                const next = [...roosideRounds]
+                                const nextAns = [...round.answers]
+                                nextAns[aIdx] = { ...ans, text: e.target.value }
+                                next[rIdx] = { ...round, answers: nextAns }
+                                setRoosideRounds(next)
+                              }}
+                            />
+                            <input
+                              type="number"
+                              placeholder="Pkt"
+                              className="input-field text-xs w-14 text-center font-mono text-gold !py-1 !px-1"
+                              value={ans.points || ''}
+                              onChange={(e) => {
+                                const next = [...roosideRounds]
+                                const nextAns = [...round.answers]
+                                nextAns[aIdx] = { ...ans, points: Number(e.target.value) || 0 }
+                                next[rIdx] = { ...round, answers: nextAns }
+                                setRoosideRounds(next)
+                              }}
+                            />
+                          </div>
+                          {translateOpen && (
+                            <input
+                              type="text"
+                              placeholder={`Vastuse ${aIdx + 1} tõlge…`}
+                              className="input-field text-[11px] py-1 text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                              value={ans.text_tr || ''}
+                              onChange={(e) => {
+                                const next = [...roosideRounds]
+                                const nextAns = [...round.answers]
+                                nextAns[aIdx] = { ...ans, text_tr: e.target.value }
+                                next[rIdx] = { ...round, answers: nextAns }
+                                setRoosideRounds(next)
+                              }}
+                            />
+                          )}
                         </div>
                       ))}
                     </div>
