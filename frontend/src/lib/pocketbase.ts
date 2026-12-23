@@ -189,6 +189,13 @@ export function formatPbError(
     )
   }
   if (status === 400 || msg.includes('Failed to create')) {
+    const isAuthError =
+      msg.includes('Vale e-post') ||
+      msg.includes('Failed to authenticate') ||
+      msg.includes('pole veel loodud')
+    if (isAuthError) {
+      return msg + fieldHints
+    }
     if (opts?.adminContext) {
       return (
         msg +

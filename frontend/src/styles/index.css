@@ -9,6 +9,7 @@
   --hairline: rgba(255, 255, 255, 0.08);
   --gold: #dfba58;
   --gold-hover: #edd180;
+  color-scheme: dark;
 }
 
 html, body, #root {
@@ -74,6 +75,15 @@ body {
     @apply w-full bg-[#070d18] border border-white/15 rounded-lg px-4 py-2.5
            text-white placeholder:text-slate-500 focus:outline-none
            focus:border-gold/80 focus:ring-1 focus:ring-gold/40 transition-colors;
+  }
+  .input-field:-webkit-autofill,
+  .input-field:-webkit-autofill:hover,
+  .input-field:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f8fafc;
+    caret-color: #f8fafc;
+    -webkit-box-shadow: 0 0 0 1000px #070d18 inset;
+    box-shadow: 0 0 0 1000px #070d18 inset;
+    transition: background-color 9999s ease-in-out 0s;
   }
 }
 

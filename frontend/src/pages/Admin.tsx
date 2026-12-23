@@ -86,10 +86,24 @@ export default function Admin() {
   }
 
   useEffect(() => {
+    let cancelled = false
     ensurePbUrl()
-    setAsAdmin(isSuperuserAuth())
-    fetchNeedsSetup().then(setNeedsSetup)
-    setLoading(false)
+    const valid = isSuperuserAuth()
+    setAsAdmin(valid)
+    if (valid) {
+      setLoading(false)
+      return
+    }
+    fetchNeedsSetup()
+      .then((needed) => {
+        if (!cancelled) setNeedsSetup(needed)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
@@ -107,7 +121,10 @@ export default function Admin() {
       backupUserAuth()
       try {
         await pb.collection('_superusers').authWithPassword(em, pw)
-      } catch {
+      } catch (firstErr: any) {
+        if (firstErr?.data?.data?.needsSetup || firstErr?.response?.data?.needsSetup) {
+          throw firstErr
+        }
         await pb.collection('superusers').authWithPassword(em, pw)
       }
       if (pw === LEGACY_DEFAULT_PASSWORD) {
@@ -117,10 +134,21 @@ export default function Admin() {
       setNeedsSetup(false)
       setAsAdmin(true)
     } catch (err: any) {
-      setError(
-        formatPbError(err) +
-          ' — Kasuta PB superuser kontot (nt admin@ohtu.local), mitte tavalist lehe kasutajat.'
-      )
+      const flaggedSetup =
+        Boolean(err?.data?.data?.needsSetup || err?.response?.data?.needsSetup) ||
+        String(err?.message || '').includes('pole veel loodud')
+      if (flaggedSetup || (await fetchNeedsSetup())) {
+        setNeedsSetup(true)
+        setError('')
+        setAsAdmin(false)
+        return
+      }
+      const status = err?.status
+      if (status === 400 || status === 401) {
+        setError('Vale e-post või parool. Kasuta administraatori kontot.')
+      } else {
+        setError(formatPbError(err, { adminContext: true }))
+      }
       setAsAdmin(false)
     } finally {
       setBusy(null)

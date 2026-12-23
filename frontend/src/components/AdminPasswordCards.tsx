@@ -1,18 +1,24 @@
 import { useState } from 'react'
-import { pb, formatPbError } from '@/lib/pocketbase'
+import { pb, ensurePbUrl, formatPbError } from '@/lib/pocketbase'
 import { ShieldAlert, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react'
 
 export const LEGACY_DEFAULT_PASSWORD = 'ohtu123456'
 
 function pbBase() {
-  return String(pb.baseUrl || '').replace(/\/$/, '')
+  ensurePbUrl()
+  return String(pb.baseUrl || '/pb').replace(/\/$/, '')
 }
 
 /** Kas serveris puudub veel päris administraator? Vigade korral eeldame, et pole esmakordne seadistus. */
 export async function fetchNeedsSetup(): Promise<boolean> {
   try {
-    const res = await fetch(`${pbBase()}/api/admin-setup/status`)
+    const res = await fetch(`${pbBase()}/api/admin-setup/status`, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
     if (!res.ok) return false
+    const ct = res.headers.get('content-type') || ''
+    if (!ct.includes('application/json')) return false
     return Boolean((await res.json()).needsSetup)
   } catch {
     return false

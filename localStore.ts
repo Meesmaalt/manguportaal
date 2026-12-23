@@ -678,6 +678,9 @@ export async function handleLocalPbRequest(
       const body = await readJsonBody(req)
       const identity = String(body?.identity || body?.email || '').trim().toLowerCase()
       const password = String(body?.password || '')
+      if (isSuper && s.superusers.length === 0) {
+        return sendError(res, 400, 'Administraatori kontot pole veel loodud', { needsSetup: true })
+      }
       const rec = list.find((u) => u.email.toLowerCase() === identity)
       if (!rec || !verifyPassword(password, rec.passwordHash, rec.passwordSalt)) {
         return sendError(res, 400, 'Vale e-post või parool')
