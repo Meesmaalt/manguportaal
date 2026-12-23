@@ -9,20 +9,44 @@ function pbBase() {
   return String(pb.baseUrl || '/pb').replace(/\/$/, '')
 }
 
-/** Kas serveris puudub veel päris administraator? Vigade korral eeldame, et pole esmakordne seadistus. */
-export async function fetchNeedsSetup(): Promise<boolean> {
+export type AdminSetupStatus = {
+  needsSetup: boolean
+  mode?: 'embedded' | 'pocketbase'
+  url: string
+  status?: number
+  error?: string
+}
+
+/** Kas serveris puudub veel päris administraator? Tagastab ka täpse vea/oleku diagnoosiks. */
+export async function checkAdminSetupStatus(): Promise<AdminSetupStatus> {
+  const url = `${pbBase()}/api/admin-setup/status`
   try {
-    const res = await fetch(`${pbBase()}/api/admin-setup/status`, {
+    const res = await fetch(url, {
       cache: 'no-store',
       headers: { Accept: 'application/json' },
     })
-    if (!res.ok) return false
+    if (!res.ok) {
+      return { needsSetup: false, url, status: res.status, error: `HTTP ${res.status}` }
+    }
     const ct = res.headers.get('content-type') || ''
-    if (!ct.includes('application/json')) return false
-    return Boolean((await res.json()).needsSetup)
-  } catch {
-    return false
+    if (!ct.includes('application/json')) {
+      return { needsSetup: false, url, status: res.status, error: `Ootamatu vastus (${ct || 'puudub Content-Type'})` }
+    }
+    const data = await res.json()
+    return {
+      needsSetup: Boolean(data?.needsSetup),
+      mode: data?.mode === 'embedded' ? 'embedded' : 'pocketbase',
+      url,
+      status: res.status,
+    }
+  } catch (e: any) {
+    return { needsSetup: false, url, error: e?.message || 'Ühendus ebaõnnestus' }
   }
+}
+
+export async function fetchNeedsSetup(): Promise<boolean> {
+  const st = await checkAdminSetupStatus()
+  return st.needsSetup
 }
 
 /** Esmakordne seadistus: esimene sisenemine määrab administraatori e-posti ja parooli. */

@@ -53,7 +53,7 @@ export function getConfig(): AppConfig {
     c.pbUrl ||
     (typeof window !== 'undefined' ? window.__PB_URL__ : undefined) ||
     import.meta.env.VITE_PB_URL ||
-    (basePath ? `${basePath}/pb` : 'http://127.0.0.1:8090')
+    (basePath ? `${basePath}/pb` : '/pb')
 
   return { basePath, pbUrl: resolvePbUrl(rawPb) }
 }

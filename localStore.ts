@@ -490,7 +490,7 @@ export async function handleLocalPbRequest(
 
     // First-run admin setup
     if (pathname === '/api/admin-setup/status' && method === 'GET') {
-      return sendJson(res, 200, { needsSetup: s.superusers.length === 0 })
+      return sendJson(res, 200, { needsSetup: s.superusers.length === 0, mode: 'embedded' })
     }
     if (pathname === '/api/admin-setup' && method === 'POST') {
       const body = await readJsonBody(req)

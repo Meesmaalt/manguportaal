@@ -6,7 +6,14 @@ import AdminSounds from '@/components/AdminSounds'
 import AdminAiSettingsCard from '@/components/AdminAiSettingsCard'
 import AdminGameSettings from '@/components/AdminGameSettings'
 import { backupUserAuth, restoreUserAuth } from '@/lib/adminAuth'
-import { ChangePasswordCard, FirstSetupForm, LEGACY_DEFAULT_PASSWORD, fetchNeedsSetup } from '@/components/AdminPasswordCards'
+import {
+  ChangePasswordCard,
+  FirstSetupForm,
+  LEGACY_DEFAULT_PASSWORD,
+  checkAdminSetupStatus,
+  fetchNeedsSetup,
+  type AdminSetupStatus,
+} from '@/components/AdminPasswordCards'
 import { hideTemplate, isTemplateHidden, clearHiddenTemplates, unhideTemplate } from '@/lib/hiddenTemplates'
 import { useI18n } from '@/i18n/I18nContext'
 import type { TranslationKey } from '@/i18n/translations'
@@ -62,6 +69,7 @@ export default function Admin() {
   const [password, setPassword] = useState('')
   const [asAdmin, setAsAdmin] = useState(false)
   const [needsSetup, setNeedsSetup] = useState(false)
+  const [setupStatus, setSetupStatus] = useState<AdminSetupStatus | null>(null)
   const [weakPassword, setWeakPassword] = useState(false)
   const [loading, setLoading] = useState(true)
   const [packs, setPacks] = useState<Pack[]>([])
@@ -94,9 +102,12 @@ export default function Admin() {
       setLoading(false)
       return
     }
-    fetchNeedsSetup()
-      .then((needed) => {
-        if (!cancelled) setNeedsSetup(needed)
+    checkAdminSetupStatus()
+      .then((st) => {
+        if (!cancelled) {
+          setSetupStatus(st)
+          setNeedsSetup(st.needsSetup)
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -492,13 +503,35 @@ export default function Admin() {
             <Shield className="text-gold shrink-0" size={24} />
             <h1 className="font-display text-2xl font-bold text-white tracking-tight">{t('adminTitle')}</h1>
           </div>
-          <p className="text-slate-400 text-sm">{t('adminSub')}</p>
+          <p className="text-slate-400 text-sm">
+            {setupStatus?.mode === 'embedded'
+              ? 'Sisseehitatud andmebaas (PocketBase-ühilduv) · ametlikud setid'
+              : t('adminSub')}
+          </p>
         </div>
 
         {needsSetup ? (
-          <FirstSetupForm onDone={(em, pw) => login(undefined, { email: em, password: pw })} />
+          <div className="space-y-3">
+            <FirstSetupForm onDone={(em, pw) => login(undefined, { email: em, password: pw })} />
+            <button
+              type="button"
+              onClick={() => {
+                setNeedsSetup(false)
+                setError('')
+              }}
+              className="text-xs text-slate-400 hover:text-gold transition-colors"
+            >
+              Mul on juba admini konto — logi sisse
+            </button>
+          </div>
         ) : (
           <form onSubmit={login} className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-6 sm:p-7 space-y-4">
+            {setupStatus?.error && (
+              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs leading-relaxed">
+                Andmebaasi oleku kontroll ebaõnnestus ({setupStatus.error}). Kontrollitav aadress:{' '}
+                <code className="text-amber-100 break-all">{setupStatus.url}</code>
+              </div>
+            )}
             <div>
               <label htmlFor="admin-email" className="text-slate-300 text-xs font-medium block mb-1.5">
                 E-post
@@ -535,7 +568,25 @@ export default function Admin() {
             <button type="submit" className="btn-gold w-full min-h-[44px] text-sm" disabled={!!busy}>
               {busy === 'login' ? 'Logib sisse…' : t('adminLogin')}
             </button>
-            <p className="text-slate-500 text-xs leading-relaxed pt-1">{t('adminHint')}</p>
+            <div className="flex flex-col gap-2 pt-1">
+              {setupStatus?.mode === 'embedded' ? (
+                <p className="text-slate-500 text-xs leading-relaxed">
+                  Andmed salvestuvad serveri sisseehitatud andmebaasi (<code className="text-slate-400">data/store.json</code>). Eraldi PocketBase’i kontot pole vaja.
+                </p>
+              ) : (
+                <p className="text-slate-500 text-xs leading-relaxed">{t('adminHint')}</p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setError('')
+                  setNeedsSetup(true)
+                }}
+                className="text-left text-xs text-gold/90 hover:text-gold transition-colors w-fit"
+              >
+                Pole veel admini kontot? Ava esmakordne seadistus →
+              </button>
+            </div>
           </form>
         )}
 
