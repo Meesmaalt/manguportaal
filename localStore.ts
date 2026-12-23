@@ -550,28 +550,46 @@ export function getSqliteStatus() {
   }
 }
 
+const JWT_HEADER_B64 = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'utf8').toString('base64url')
+
 function signToken(payload: { id: string; role: 'user' | 'superuser'; email: string }): string {
-  const data = Buffer.from(
-    JSON.stringify({ ...payload, exp: Date.now() + TOKEN_TTL_MS }),
+  const collectionId = payload.role === 'superuser' ? COLLECTION_IDS._superusers : COLLECTION_IDS.users
+  const nowSec = Math.floor(Date.now() / 1000)
+  const expSec = nowSec + Math.floor(TOKEN_TTL_MS / 1000)
+  const bodyB64 = Buffer.from(
+    JSON.stringify({
+      id: payload.id,
+      role: payload.role,
+      email: payload.email,
+      collectionId,
+      type: 'auth',
+      iat: nowSec,
+      exp: expSec,
+    }),
     'utf8'
   ).toString('base64url')
-  const sig = crypto.createHmac('sha256', getSecret()).update(data).digest('base64url')
-  return `${data}.${sig}`
+  const signingInput = `${JWT_HEADER_B64}.${bodyB64}`
+  const sig = crypto.createHmac('sha256', getSecret()).update(signingInput).digest('base64url')
+  return `${signingInput}.${sig}`
 }
 
 function verifyToken(tokenRaw: string): AuthInfo | null {
   const token = tokenRaw.replace(/^Bearer\s+/i, '').trim()
   if (!token) return null
   const parts = token.split('.')
-  if (parts.length !== 2) return null
-  const [data, sig] = parts
-  const expected = crypto.createHmac('sha256', getSecret()).update(data).digest('base64url')
+  if (parts.length !== 3) return null
+  const [headerB64, bodyB64, sig] = parts
+  const signingInput = `${headerB64}.${bodyB64}`
+  const expected = crypto.createHmac('sha256', getSecret()).update(signingInput).digest('base64url')
   const sigBuf = Buffer.from(sig)
   const expBuf = Buffer.from(expected)
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null
   try {
-    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'))
-    if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null
+    const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'))
+    if (header?.alg !== 'HS256') return null
+    const parsed = JSON.parse(Buffer.from(bodyB64, 'base64url').toString('utf8'))
+    const nowSec = Math.floor(Date.now() / 1000)
+    if (!parsed || typeof parsed.exp !== 'number' || parsed.exp <= nowSec) return null
     const db = getDb()
     if (parsed.role === 'superuser') {
       const rec = db.prepare('SELECT * FROM superusers WHERE id = ?').get(String(parsed.id)) as AuthRecord | undefined
