@@ -70,23 +70,27 @@ export async function listAvailableGeminiModels(customKey?: string): Promise<Usa
       displayName: rawModel.displayName || modelName,
       description: rawModel.description,
       tier: isFlash ? 'flash' : isPro ? 'pro' : 'other',
-      recommended: modelName === 'gemini-2.5-flash' || modelName === 'gemini-3.7-flash' || modelName === 'gemini-3.1-flash-lite',
+      recommended:
+        modelName === 'gemini-helium' ||
+        modelName === 'gemini-3.5-flash-lite' ||
+        modelName === 'gemini-4-neon' ||
+        modelName === 'gemini-2.5-flash',
       supportedActions: methods
     })
   }
 
-  // Smart ranking: Flash models first (light & fast), then Pro, then others
+  // Smart ranking: current fast & balanced models first, then heavier reasoning models
   const priorityOrder = [
+    'gemini-helium',
+    'gemini-3.5-flash-lite',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-4-argon',
+    'gemini-4-carbon',
     'gemini-2.5-flash',
-    'gemini-3.7-flash',
-    'gemini-3.8-flash',
-    'gemini-3.1-flash-lite',
-    'gemini-3.5-flash',
-    'gemini-3.6-flash',
     'gemini-flash-latest',
     'gemini-2.5-pro',
     'gemini-pro-latest',
-    'gemini-3.1-pro-preview'
   ]
 
   return models.sort((a, b) => {

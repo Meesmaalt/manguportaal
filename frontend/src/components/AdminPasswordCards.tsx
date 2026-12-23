@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { pb, formatPbError } from '@/lib/pocketbase'
+import { ShieldAlert, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react'
 
 export const LEGACY_DEFAULT_PASSWORD = 'ohtu123456'
 
@@ -49,23 +50,72 @@ export function FirstSetupForm({ onDone }: { onDone: (email: string, password: s
   }
 
   return (
-    <form onSubmit={submit} className="card-panel p-6 space-y-4">
-      <h2 className="font-display text-gold text-lg font-bold">Esmakordne seadistus</h2>
-      <p className="text-white/60 text-sm">Määra administraatori e-post ja parool. Seda näed ainult üks kord: pärast seda on sisselogimine tavaline.</p>
-      <div>
-        <label className="text-white/50 text-xs block mb-1">Email</label>
-        <input className="input-field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
+    <form onSubmit={submit} className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-6 sm:p-7 space-y-5">
+      <div className="space-y-1.5">
+        <h2 className="font-display text-xl font-semibold text-white tracking-tight">Esmakordne seadistus</h2>
+        <p className="text-slate-400 text-sm leading-relaxed">
+          Määra administraatori e-post ja parool. Seda sammu näed ainult üks kord — pärast seda on sisselogimine tavaline.
+        </p>
       </div>
-      <div>
-        <label className="text-white/50 text-xs block mb-1">Parool (vähemalt 10 märki)</label>
-        <input className="input-field" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" minLength={10} required />
+
+      <div className="space-y-3.5">
+        <div>
+          <label htmlFor="setup-email" className="text-slate-300 text-xs font-medium block mb-1.5">
+            E-post
+          </label>
+          <input
+            id="setup-email"
+            className="input-field min-h-[44px] text-sm"
+            type="email"
+            placeholder="admin@näide.ee"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor="setup-pw" className="text-slate-300 text-xs font-medium block mb-1.5">
+            Parool (vähemalt 10 märki)
+          </label>
+          <input
+            id="setup-pw"
+            className="input-field min-h-[44px] text-sm"
+            type="password"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+            autoComplete="new-password"
+            minLength={10}
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor="setup-pw2" className="text-slate-300 text-xs font-medium block mb-1.5">
+            Korda parooli
+          </label>
+          <input
+            id="setup-pw2"
+            className="input-field min-h-[44px] text-sm"
+            type="password"
+            value={pw2}
+            onChange={(e) => setPw2(e.target.value)}
+            autoComplete="new-password"
+            minLength={10}
+            required
+          />
+        </div>
       </div>
-      <div>
-        <label className="text-white/50 text-xs block mb-1">Korda parooli</label>
-        <input className="input-field" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" minLength={10} required />
-      </div>
-      {err && <p className="text-accent-red text-sm">{err}</p>}
-      <button type="submit" className="btn-gold w-full" disabled={busy}>{busy ? '…' : 'Loo administraator'}</button>
+
+      {err && (
+        <div className="flex items-start gap-2 text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2.5 text-sm">
+          <AlertCircle size={16} className="shrink-0 mt-0.5" />
+          <span>{err}</span>
+        </div>
+      )}
+
+      <button type="submit" className="btn-gold w-full min-h-[44px] text-sm" disabled={busy}>
+        {busy ? 'Loon konto…' : 'Loo administraator'}
+      </button>
     </form>
   )
 }
@@ -81,7 +131,8 @@ export function ChangePasswordCard({ warn }: { warn?: boolean }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    setErr(''); setMsg('')
+    setErr('')
+    setMsg('')
     if (pw !== pw2) return setErr('Paroolid ei kattu')
     if (pw.length < 10) return setErr('Parool peab olema vähemalt 10 märki')
     const rec: any = pb.authStore.record || pb.authStore.model
@@ -90,8 +141,10 @@ export function ChangePasswordCard({ warn }: { warn?: boolean }) {
     try {
       await pb.collection('_superusers').update(rec.id, { oldPassword: oldPw, password: pw, passwordConfirm: pw })
       await pb.collection('_superusers').authWithPassword(rec.email, pw)
-      setOldPw(''); setPw(''); setPw2('')
-      setMsg('✓ Parool vahetatud')
+      setOldPw('')
+      setPw('')
+      setPw2('')
+      setMsg('Parool on edukalt vahetatud.')
     } catch (e: any) {
       setErr(formatPbError(e))
     } finally {
@@ -100,15 +153,99 @@ export function ChangePasswordCard({ warn }: { warn?: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} className={`card-panel p-5 space-y-3 ${warn ? 'border-2 border-accent-red/70' : ''}`}>
-      <h2 className="font-display text-gold text-lg font-bold">Muuda administraatori parooli</h2>
-      {warn && <p className="text-accent-red text-sm font-medium">Kasutad vana vaikeparooli. Vaheta see kohe!</p>}
-      <input className="input-field" type="password" placeholder="Praegune parool" value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" required />
-      <input className="input-field" type="password" placeholder="Uus parool (vähemalt 10 märki)" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" minLength={10} required />
-      <input className="input-field" type="password" placeholder="Korda uut parooli" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" minLength={10} required />
-      {err && <p className="text-accent-red text-sm">{err}</p>}
-      {msg && <p className="text-green-400 text-sm">{msg}</p>}
-      <button type="submit" className="btn-gold" disabled={busy}>{busy ? '…' : 'Vaheta parool'}</button>
+    <form
+      onSubmit={submit}
+      className={`rounded-xl bg-[#0d1626] border p-5 sm:p-6 space-y-4 ${
+        warn ? 'border-rose-500/45' : 'border-white/[0.08]'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/[0.06]">
+        <div className="space-y-1">
+          <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
+            <KeyRound size={17} className="text-gold shrink-0" />
+            <span>Administraatori parool</span>
+          </h2>
+          <p className="text-slate-400 text-xs">
+            Soovitame kasutada vähemalt 10-märgilist unikaalset parooli.
+          </p>
+        </div>
+      </div>
+
+      {warn && (
+        <div className="flex items-center gap-2 text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3.5 py-2.5 text-sm">
+          <ShieldAlert size={16} className="shrink-0" />
+          <span>Kasutad vana vaikeparooli. Vaheta see kohe turvalisema vastu.</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div>
+          <label htmlFor="pw-old" className="text-xs text-slate-400 block mb-1.5">
+            Praegune parool
+          </label>
+          <input
+            id="pw-old"
+            className="input-field min-h-[42px] text-sm"
+            type="password"
+            placeholder="••••••••"
+            value={oldPw}
+            onChange={(e) => setOldPw(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor="pw-new" className="text-xs text-slate-400 block mb-1.5">
+            Uus parool
+          </label>
+          <input
+            id="pw-new"
+            className="input-field min-h-[42px] text-sm"
+            type="password"
+            placeholder="Vähemalt 10 märki"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+            autoComplete="new-password"
+            minLength={10}
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor="pw-confirm" className="text-xs text-slate-400 block mb-1.5">
+            Korda uut parooli
+          </label>
+          <input
+            id="pw-confirm"
+            className="input-field min-h-[42px] text-sm"
+            type="password"
+            placeholder="Korda uut parooli"
+            value={pw2}
+            onChange={(e) => setPw2(e.target.value)}
+            autoComplete="new-password"
+            minLength={10}
+            required
+          />
+        </div>
+      </div>
+
+      {err && (
+        <div className="flex items-center gap-2 text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2 text-sm">
+          <AlertCircle size={15} className="shrink-0" />
+          <span>{err}</span>
+        </div>
+      )}
+      {msg && (
+        <div className="flex items-center gap-2 text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-3 py-2 text-sm">
+          <CheckCircle2 size={15} className="shrink-0" />
+          <span>{msg}</span>
+        </div>
+      )}
+
+      <div className="flex justify-end">
+        <button type="submit" className="btn-gold text-sm !py-2.5 !px-5 min-h-[42px]" disabled={busy}>
+          {busy ? 'Salvestan…' : 'Vaheta parool'}
+        </button>
+      </div>
     </form>
   )
 }

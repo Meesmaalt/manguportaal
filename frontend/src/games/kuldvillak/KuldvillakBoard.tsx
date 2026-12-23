@@ -126,7 +126,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
   const activeFontFamily = getFontCssFamily(currentSettings.displayFont)
 
   useEffect(() => {
-    bgmRef.current = createBgm(sounds.kuldvillakBgm, 0.3)
+    bgmRef.current = createBgm(() => sounds.kuldvillakBgm, 0.3)
     return () => bgmRef.current?.pause()
   }, [])
 

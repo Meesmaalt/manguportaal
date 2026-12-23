@@ -6,7 +6,7 @@ import { sortedPlayers } from '@/games/blitz/types'
 import { teamTotals } from '@/games/blitz/logic'
 import { BlitzStage } from '@/games/blitz/BlitzStage'
 import { appUrl } from '@/lib/config'
-import { Trophy, Copy, Check, Share2 } from 'lucide-react'
+import { Trophy, Copy, Check, Share2, QrCode, ArrowLeft } from 'lucide-react'
 import { playFx } from '@/lib/audio'
 
 type ResultRow = { name: string; score: number; avatar?: string; team?: BlitzTeamId }
@@ -32,6 +32,7 @@ export default function BlitzResults() {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [qrFailed, setQrFailed] = useState(false)
 
   useEffect(() => {
     if (!code) {
@@ -139,7 +140,7 @@ export default function BlitzResults() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#060b16] text-[#dfba58] text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-[#060b16] text-slate-400 text-sm">
         Laadin tulemusi…
       </div>
     )
@@ -147,75 +148,67 @@ export default function BlitzResults() {
 
   return (
     <BlitzStage>
-      <div className="min-h-screen px-4 py-10">
-        <div className="max-w-md mx-auto">
-          <div className="text-center mb-6">
-            <Trophy className="mx-auto text-[#dfba58] mb-2" size={44} />
-            <h1 className="font-display text-3xl blitz-logo">Tulemused</h1>
-            <p className="blitz-code-pill inline-block mt-3 text-sm">{code}</p>
+      <div className="min-h-screen px-4 py-8 sm:py-12">
+        <div className="max-w-lg mx-auto space-y-6">
+          <div className="text-center space-y-2">
+            <Trophy className="mx-auto text-gold" size={38} strokeWidth={1.75} />
+            <h1 className="font-display text-3xl font-bold text-white tracking-tight">Tulemused</h1>
+            <p className="text-xs text-slate-400 font-mono tracking-[0.2em] tabular-nums">
+              {code}
+            </p>
           </div>
 
-          {error && <p className="text-rose-400 text-sm text-center mb-4">{error}</p>}
+          {error && (
+            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-sm text-center">
+              {error}
+            </div>
+          )}
 
           {teams && rows.length > 0 && (
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              <div
-                className={`rounded-xl border px-3 py-2.5 text-center ${
-                  teams.a >= teams.b
-                    ? 'bg-rose-500/15 border-rose-400/50'
-                    : 'bg-white/[0.03] border-white/10'
-                }`}
-              >
-                <div className="text-[11px] uppercase tracking-wider text-rose-300 font-bold">Tiim A</div>
-                <div className="font-display font-black text-2xl text-white tabular-nums">{teams.a}</div>
+            <div className="grid grid-cols-2 divide-x divide-white/[0.08] rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+              <div className={`px-4 py-4 text-center ${teams.a >= teams.b ? 'bg-rose-500/10' : ''}`}>
+                <div className="text-xs text-rose-300 font-medium">Tiim A</div>
+                <div className="font-display font-bold text-2xl text-white tabular-nums mt-0.5">{teams.a}</div>
               </div>
-              <div
-                className={`rounded-xl border px-3 py-2.5 text-center ${
-                  teams.b >= teams.a
-                    ? 'bg-sky-500/15 border-sky-400/50'
-                    : 'bg-white/[0.03] border-white/10'
-                }`}
-              >
-                <div className="text-[11px] uppercase tracking-wider text-sky-300 font-bold">Tiim B</div>
-                <div className="font-display font-black text-2xl text-white tabular-nums">{teams.b}</div>
+              <div className={`px-4 py-4 text-center ${teams.b >= teams.a ? 'bg-sky-500/10' : ''}`}>
+                <div className="text-xs text-sky-300 font-medium">Tiim B</div>
+                <div className="font-display font-bold text-2xl text-white tabular-nums mt-0.5">{teams.b}</div>
               </div>
             </div>
           )}
 
           {!rankedRows.length ? (
-            <p className="text-center text-white/55 text-sm">
+            <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-8 text-center text-slate-400 text-sm">
               Tulemusi ei leitud. Mäng võib olla alles pooleli või sessioon aegunud.
-            </p>
+            </div>
           ) : (
-            <div className="blitz-glass rounded-2xl p-4 space-y-2 mb-6">
+            <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.06]">
               {rankedRows.map((r, i) => (
                 <div
                   key={`${r.name}-${i}`}
-                  className={`flex justify-between items-center px-3.5 py-2.5 rounded-xl text-sm border ${
-                    r.rank === 1
-                      ? 'bg-[#dfba58]/15 border-[#dfba58]/45'
-                      : 'bg-white/[0.03] border-white/10'
+                  className={`flex items-center justify-between gap-3 px-4 py-3.5 text-sm ${
+                    r.rank === 1 ? 'bg-gold/[0.08]' : ''
                   }`}
                 >
-                  <span className="font-semibold text-white flex items-center gap-2 min-w-0">
-                    <span className="w-6 text-center shrink-0 tabular-nums">
-                      {r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : `${r.rank}.`}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`w-6 text-center shrink-0 font-mono tabular-nums font-semibold ${
+                        r.rank === 1 ? 'text-gold' : r.rank === 2 ? 'text-slate-200' : r.rank === 3 ? 'text-amber-500' : 'text-slate-500'
+                      }`}
+                    >
+                      {r.rank}.
                     </span>
-                    {r.avatar ? <span className="shrink-0">{r.avatar}</span> : null}
-                    <span className="truncate">{r.name}</span>
-                    {r.team && state?.teamsEnabled && (
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase shrink-0 ${
-                          r.team === 'a'
-                            ? 'bg-rose-500/20 text-rose-300'
-                            : 'bg-sky-500/20 text-sky-300'
-                        }`}
-                      >
-                        {r.team}
-                      </span>
-                    )}
-                  </span>
-                  <span className="font-display font-black text-[#f3dc9a] tabular-nums shrink-0 ml-2">
+                    {r.avatar && <span className="shrink-0 text-base">{r.avatar}</span>}
+                    <div className="min-w-0">
+                      <span className="font-medium text-white truncate block">{r.name}</span>
+                      {r.team && state?.teamsEnabled && (
+                        <span className={`text-[11px] ${r.team === 'a' ? 'text-rose-300' : 'text-sky-300'}`}>
+                          Tiim {r.team.toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span className={`font-display font-bold tabular-nums shrink-0 ${r.rank === 1 ? 'text-gold' : 'text-slate-200'}`}>
                     {r.score} p
                   </span>
                 </div>
@@ -223,32 +216,53 @@ export default function BlitzResults() {
             </div>
           )}
 
-          <div className="flex flex-col items-center gap-3 mb-8">
-            <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(shareUrl)}`}
-              alt="QR"
-              referrerPolicy="no-referrer"
-              className="rounded-xl border border-white/15 bg-white p-2"
-              width={160}
-              height={160}
-            />
-            <p className="text-xs text-white/45 text-center break-all max-w-xs">{shareUrl}</p>
-            <div className="flex flex-wrap gap-2 justify-center">
-              <button type="button" className="btn-outline text-xs flex items-center gap-1" onClick={copyLink}>
-                {copied ? <Check size={12} /> : <Copy size={12} />}
-                {copied ? 'Kopeeritud' : 'Kopeeri link'}
+          <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 flex flex-col items-center gap-4">
+            {qrFailed ? (
+              <div className="w-36 h-36 rounded-xl bg-[#070d18] border border-white/[0.08] flex flex-col items-center justify-center gap-2 text-slate-400">
+                <QrCode size={36} className="text-gold/70" />
+                <span className="text-xs font-mono tracking-widest text-white tabular-nums">{code}</span>
+              </div>
+            ) : (
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(shareUrl)}`}
+                alt={`QR-kood tulemustele ${code}`}
+                referrerPolicy="no-referrer"
+                onError={() => setQrFailed(true)}
+                className="rounded-xl bg-white p-2"
+                width={148}
+                height={148}
+              />
+            )}
+            <p className="text-xs text-slate-400 text-center break-all max-w-xs">{shareUrl}</p>
+            <div className="flex flex-wrap gap-2.5 justify-center w-full sm:w-auto">
+              <button
+                type="button"
+                className="btn-outline flex-1 sm:flex-initial text-xs min-h-[42px] inline-flex items-center justify-center gap-1.5"
+                onClick={copyLink}
+              >
+                {copied ? <Check size={14} /> : <Copy size={14} />}
+                <span>{copied ? 'Kopeeritud' : 'Kopeeri link'}</span>
               </button>
-              <button type="button" className="btn-gold text-xs flex items-center gap-1" onClick={nativeShare}>
-                <Share2 size={12} /> Jaga
+              <button
+                type="button"
+                className="btn-gold flex-1 sm:flex-initial text-xs min-h-[42px] inline-flex items-center justify-center gap-1.5"
+                onClick={nativeShare}
+              >
+                <Share2 size={14} />
+                <span>Jaga</span>
               </button>
             </div>
           </div>
 
-          <p className="text-center">
-            <Link to={`/blitz/${code}`} className="text-[#dfba58]/85 text-sm hover:text-[#f3dc9a]">
-              ← Tagasi mängija vaatesse
+          <div className="text-center">
+            <Link
+              to={`/blitz/${code}`}
+              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-gold text-sm transition-colors"
+            >
+              <ArrowLeft size={14} />
+              <span>Tagasi mängija vaatesse</span>
             </Link>
-          </p>
+          </div>
         </div>
       </div>
     </BlitzStage>

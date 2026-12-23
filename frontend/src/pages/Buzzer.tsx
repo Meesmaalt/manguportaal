@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { pb, type GameSession } from '@/lib/pocketbase'
 import { tryClaimBuzz, submitPlayerInput } from '@/lib/sessions'
 import { useGameSession } from '@/hooks/useGameSession'
 import { useI18n } from '@/i18n/I18nContext'
-import { Zap, Send, Pencil, Check } from 'lucide-react'
+import { Zap, Send, Pencil, Check, CheckCircle2, XCircle, ArrowLeft, Loader2, BellRing, MessageSquare } from 'lucide-react'
 import { playFx } from '@/lib/audio'
 import QuickJoinCard from '@/components/QuickJoinCard'
 
@@ -13,7 +13,7 @@ export default function Buzzer() {
   const code = (codeParam || '').toUpperCase()
   const { t } = useI18n()
   const navigate = useNavigate()
-  
+
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [isLocal, setIsLocal] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
@@ -42,7 +42,7 @@ export default function Buzzer() {
           return
         }
       } catch {}
-      
+
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i)
         if (!key?.startsWith('session_')) continue
@@ -64,7 +64,7 @@ export default function Buzzer() {
           }
         } catch {}
       }
-      
+
       if (!cancelled) {
         setErrorMsg(t('buzzSessionMissing'))
       }
@@ -76,12 +76,24 @@ export default function Buzzer() {
 
   if (!code) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-bg px-4 py-10">
-        <QuickJoinCard className="w-full max-w-md" />
-        <div className="mt-6 text-center">
-          <Link to="/" className="text-white/40 hover:text-gold text-sm transition">
-            ← {t('brand')}
-          </Link>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#070d18] px-4 py-10">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center space-y-1.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+              {t('buzzTitle')}
+            </h1>
+            <p className="text-sm text-slate-400">{t('buzzGuestLead')}</p>
+          </div>
+          <QuickJoinCard className="w-full" />
+          <div className="text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-gold text-sm transition-colors"
+            >
+              <ArrowLeft size={14} />
+              <span>{t('brand')}</span>
+            </Link>
+          </div>
         </div>
       </div>
     )
@@ -89,15 +101,19 @@ export default function Buzzer() {
 
   if (errorMsg) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-bg px-4 gap-5 py-10">
-        <div className="text-center max-w-md w-full">
-          <div className="bg-accent-red/10 border border-accent-red/30 rounded-xl p-4 mb-6">
-            <p className="text-accent-red text-sm leading-relaxed">{errorMsg}</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#070d18] px-4 py-10">
+        <div className="w-full max-w-md space-y-5">
+          <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-4 text-center">
+            <p className="text-rose-300 text-sm leading-relaxed">{errorMsg}</p>
           </div>
           <QuickJoinCard compact className="w-full" />
-          <div className="mt-4">
-            <Link to="/" className="text-gold text-sm hover:underline">
-              ← {t('packBack')}
+          <div className="text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-gold text-sm hover:underline"
+            >
+              <ArrowLeft size={14} />
+              <span>{t('packBack')}</span>
             </Link>
           </div>
         </div>
@@ -107,8 +123,9 @@ export default function Buzzer() {
 
   if (!sessionId) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-bg px-4 py-10">
-        <p className="text-gold animate-pulse">{t('connecting')}</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#070d18] px-4 gap-3 text-slate-300">
+        <Loader2 size={24} className="animate-spin text-gold" />
+        <p className="text-sm">{t('connecting')}</p>
       </div>
     )
   }
@@ -119,7 +136,7 @@ export default function Buzzer() {
 function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal: boolean; code: string }) {
   const { t } = useI18n()
   const { state } = useGameSession<any>(sessionId)
-  
+
   const [name, setName] = useState(() => localStorage.getItem('ohtu_buzz_name') || '')
   const [selectedTeam, setSelectedTeam] = useState<string>(() => localStorage.getItem('ohtu_buzz_team') || '')
   const [isEditingName, setIsEditingName] = useState(() => !localStorage.getItem('ohtu_buzz_name'))
@@ -128,9 +145,16 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
   const [locked, setLocked] = useState(false)
   const [inputValue, setInputValue] = useState('')
   const [reactionSent, setReactionSent] = useState<string | null>(null)
+  const reactionTimerRef = useRef<number | null>(null)
 
-  const inputMode = state?.inputMode || 'buzz' // 'buzz' | 'text'
+  const inputMode = state?.inputMode || 'buzz'
   const sessionTeams: Array<{ name: string }> = Array.isArray(state?.teams) ? state.teams : []
+
+  useEffect(() => {
+    return () => {
+      if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current)
+    }
+  }, [])
 
   // Reset status if buzz is cleared by host
   useEffect(() => {
@@ -140,13 +164,13 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
       setMsg('')
     }
   }, [state?.buzz, inputMode, status])
-  
+
   // Reset status if inputMode changes or playerInputs is cleared
   useEffect(() => {
     if (inputMode === 'text') {
       const trimmed = name.trim()
       const displayName =
-        selectedTeam && sessionTeams.some((t) => t.name === selectedTeam)
+        selectedTeam && sessionTeams.some((tm) => tm.name === selectedTeam)
           ? `${trimmed} [${selectedTeam}]`
           : trimmed
       const myInput = state?.playerInputs?.[displayName] || state?.playerInputs?.[trimmed]
@@ -158,7 +182,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
       } else if (myInput && status !== 'submitted') {
         setStatus('submitted')
         setLocked(true)
-        setMsg('Vastus saadetud!')
+        setMsg('Vastus on saadetud.')
       }
     }
   }, [state?.playerInputs, inputMode, name, selectedTeam, sessionTeams, status])
@@ -166,10 +190,17 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
   function getEffectiveName() {
     const raw = name.trim()
     if (!raw) return ''
-    if (selectedTeam && sessionTeams.some((t) => t.name === selectedTeam)) {
+    if (selectedTeam && sessionTeams.some((tm) => tm.name === selectedTeam)) {
       return `${raw} [${selectedTeam}]`
     }
     return raw
+  }
+
+  function saveName() {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    localStorage.setItem('ohtu_buzz_name', trimmed)
+    setIsEditingName(false)
   }
 
   async function buzz() {
@@ -199,7 +230,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
       setLocked(false)
     }
   }
-  
+
   async function submitText() {
     const effName = getEffectiveName()
     if (!effName || !inputValue.trim() || locked) return
@@ -209,81 +240,98 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
     const res = await submitPlayerInput({ sessionId, isLocal, name: effName, value: inputValue.trim() })
     if (res.ok) {
       setStatus('submitted')
-      setMsg('Vastus saadetud!')
+      setMsg('Vastus on saadetud.')
       if (navigator.vibrate) navigator.vibrate([50])
     } else {
-      setMsg('Viga saatmisel')
+      setMsg('Saatmine ebaõnnestus, proovi uuesti.')
       setLocked(false)
     }
   }
 
-  async function sendReaction(emoji: string) {
+  function sendReaction(emoji: string) {
     setReactionSent(emoji)
     try {
       if ('vibrate' in navigator) navigator.vibrate([30])
     } catch {}
-    setTimeout(() => setReactionSent(null), 1200)
+    if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current)
+    reactionTimerRef.current = window.setTimeout(() => setReactionSent(null), 1300)
   }
 
+  const canAct = Boolean(name.trim()) && status === 'ready'
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-bg px-4 gap-5 py-8 md:py-10 ohtu-page-enter">
-      <div className="text-center space-y-1.5 max-w-md">
-        <h1 className="font-display text-3xl md:text-5xl text-gold font-black tracking-wide">
-          {inputMode === 'text' ? '📝 Sisesta vastus' : `🔔 ${t('buzzTitle')}`}
-        </h1>
-        <p className="text-white/80 text-sm md:text-base font-medium leading-snug">{t('buzzGuestLead')}</p>
+    <div className="min-h-screen bg-[#070d18] text-slate-100 flex flex-col justify-between px-4 py-5 sm:py-8">
+      {/* Compact top bar */}
+      <div className="w-full max-w-md mx-auto flex items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+        <div className="flex items-center gap-2 text-sm font-display font-semibold text-white min-w-0">
+          {inputMode === 'text' ? (
+            <MessageSquare size={17} className="text-gold shrink-0" />
+          ) : (
+            <BellRing size={17} className="text-gold shrink-0" />
+          )}
+          <span className="truncate">{inputMode === 'text' ? 'Vastus' : t('buzzTitle')}</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-slate-400 shrink-0">
+          <span>{t('sessionCode')}</span>
+          <span className="font-mono font-semibold text-gold tracking-widest tabular-nums">{code || '—'}</span>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2 text-xs text-white/50 bg-white/[0.04] border border-white/10 px-3 py-1 rounded-full">
-        <span>{t('sessionCode')}:</span>
-        <strong className="text-gold font-mono tracking-widest text-sm">{code || '—'}</strong>
-      </div>
+      {/* Main interactive thumb-friendly area */}
+      <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-center py-6 gap-5">
+        <div className="text-center space-y-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight text-balance">
+            {inputMode === 'text' ? 'Sisesta oma vastus' : 'Ole valmis vajutama'}
+          </h1>
+          <p className="text-slate-400 text-sm leading-relaxed">{t('buzzGuestLead')}</p>
+        </div>
 
-      <div className="w-full max-w-sm space-y-4">
         {msg && status === 'ready' && (
-          <p className="text-amber-200/90 text-xs text-center leading-relaxed bg-amber-500/10 border border-amber-500/20 py-2 px-3 rounded-xl">
+          <div className="text-amber-200 text-xs text-center leading-relaxed bg-amber-500/10 border border-amber-500/25 py-2.5 px-3.5 rounded-xl">
             {msg}
-          </p>
+          </div>
         )}
-        
+
+        {/* Player identity card */}
         {!isEditingName && name.trim() && status === 'ready' ? (
-          <div className="bg-white/5 border border-white/10 rounded-2xl py-3 px-4 shadow-sm flex items-center justify-between">
-            <div className="text-left">
-              <div className="flex items-center gap-2">
-                <span className="text-white/40 text-[10px] uppercase tracking-wider font-semibold">Mängija</span>
+          <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] px-4 py-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs text-slate-400 flex items-center gap-1.5">
+                <span>Mängija</span>
                 {selectedTeam && (
-                  <span className="text-[10px] uppercase tracking-wider font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-2 py-0.2 rounded-full">
-                    {selectedTeam}
-                  </span>
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-cyan-300 font-medium truncate">{selectedTeam}</span>
+                  </>
                 )}
               </div>
-              <span className="text-gold font-bold text-lg leading-tight block">{name}</span>
+              <div className="text-white font-semibold text-base truncate mt-0.5">{name}</div>
             </div>
             <button
               type="button"
               onClick={() => setIsEditingName(true)}
-              className="text-white/60 hover:text-gold p-2 rounded-xl hover:bg-white/10 transition flex items-center gap-1.5 text-xs border border-transparent hover:border-gold/30"
+              className="btn-outline text-xs !py-2 !px-3 min-h-[40px] inline-flex items-center gap-1.5 shrink-0"
               title="Muuda nime või tiimi"
             >
-              <Pencil size={14} />
+              <Pencil size={13} />
               <span>Muuda</span>
             </button>
           </div>
         ) : (
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 space-y-2.5">
-            <span className="text-white/60 text-xs block text-center font-medium">{t('buzzName')}</span>
+          <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-4 space-y-3">
+            <label htmlFor="buzzer-player-name" className="text-xs font-medium text-slate-300 block">
+              {t('buzzName')}
+            </label>
             <div className="flex gap-2">
               <input
-                className="input-field text-center text-base flex-1 !py-2.5 rounded-xl font-medium"
+                id="buzzer-player-name"
+                className="input-field flex-1 min-h-[46px] text-base font-medium"
                 placeholder={t('buzzNamePlaceholder')}
                 value={name}
                 disabled={status !== 'ready'}
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && name.trim()) {
-                    localStorage.setItem('ohtu_buzz_name', name.trim())
-                    setIsEditingName(false)
-                  }
+                  if (e.key === 'Enter' && name.trim()) saveName()
                 }}
                 maxLength={24}
                 autoComplete="nickname"
@@ -292,113 +340,136 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
               {name.trim() && (
                 <button
                   type="button"
-                  onClick={() => {
-                    localStorage.setItem('ohtu_buzz_name', name.trim())
-                    setIsEditingName(false)
-                  }}
-                  className="btn-gold !py-2.5 px-3.5 rounded-xl flex items-center justify-center text-sm font-bold active:scale-95"
+                  onClick={saveName}
+                  className="btn-gold !px-4 min-h-[46px] inline-flex items-center justify-center shrink-0"
                   title="Salvesta nimi"
+                  aria-label="Salvesta nimi"
                 >
-                  <Check size={16} />
+                  <Check size={18} />
                 </button>
               )}
             </div>
 
-            {/* Optional Team Picker if game has teams */}
             {sessionTeams.length > 0 && (
-              <div className="pt-2 border-t border-white/10">
-                <span className="text-[11px] text-white/50 block text-center mb-1.5">Vali oma tiim:</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {sessionTeams.map((tm) => (
-                    <button
-                      key={tm.name}
-                      type="button"
-                      onClick={() => {
-                        setSelectedTeam(tm.name === selectedTeam ? '' : tm.name)
-                        if (tm.name !== selectedTeam) localStorage.setItem('ohtu_buzz_team', tm.name)
-                        else localStorage.removeItem('ohtu_buzz_team')
-                      }}
-                      className={`text-xs py-1.5 px-2 rounded-lg border font-medium transition ${
-                        selectedTeam === tm.name
-                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 font-bold'
-                          : 'bg-white/[0.03] border-white/10 text-white/70 hover:border-white/30'
-                      }`}
-                    >
-                      {tm.name}
-                    </button>
-                  ))}
+              <div className="pt-3 border-t border-white/[0.06] space-y-2">
+                <span className="text-xs text-slate-400 block">Vali tiim (valikuline)</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {sessionTeams.map((tm) => {
+                    const active = selectedTeam === tm.name
+                    return (
+                      <button
+                        key={tm.name}
+                        type="button"
+                        onClick={() => {
+                          const next = active ? '' : tm.name
+                          setSelectedTeam(next)
+                          if (next) localStorage.setItem('ohtu_buzz_team', next)
+                          else localStorage.removeItem('ohtu_buzz_team')
+                        }}
+                        className={`text-xs px-3 py-2.5 min-h-[42px] rounded-lg border font-medium transition-colors truncate ${
+                          active
+                            ? 'bg-cyan-500/15 border-cyan-400/70 text-cyan-200 font-semibold'
+                            : 'bg-[#070d18]/60 border-white/[0.08] text-slate-300 hover:border-white/20 hover:text-white'
+                        }`}
+                      >
+                        {tm.name}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             )}
           </div>
         )}
-        
-        {inputMode === 'text' && (
-          <div className="space-y-3 mt-4">
+
+        {/* Primary Action Area */}
+        {inputMode === 'text' ? (
+          <div className="space-y-3">
             <input
-              className="input-field w-full text-center text-xl py-4 rounded-2xl"
-              placeholder="Sinu vastus..."
+              className="input-field w-full text-center text-lg min-h-[54px] rounded-xl"
+              placeholder="Kirjuta oma vastus…"
               value={inputValue}
               disabled={status === 'submitted'}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && submitText()}
+              aria-label="Sinu vastus"
             />
             <button
               type="button"
-              disabled={!name.trim() || !inputValue.trim() || status === 'submitted'}
+              disabled={!canAct || !inputValue.trim()}
               onClick={submitText}
-              className={`w-full py-5 rounded-2xl font-display text-2xl font-black transition active:scale-95 flex items-center justify-center gap-2
-                ${status === 'submitted' ? 'bg-emerald-500 text-white shadow-[0_0_30px_rgba(16,185,129,0.5)]' :
-                  'bg-gold text-bg shadow-[0_0_30px_rgba(223,179,66,0.3)] disabled:opacity-40'}`}
+              className={`w-full min-h-[56px] rounded-xl font-display text-lg font-bold transition-colors active:scale-[0.98] flex items-center justify-center gap-2 ${
+                status === 'submitted'
+                  ? 'bg-emerald-600 text-white border border-emerald-400/50'
+                  : 'bg-gold text-[#070d18] hover:bg-gold-hover disabled:opacity-40 disabled:pointer-events-none'
+              }`}
             >
-              <Send size={24} />
-              <span>{status === 'submitted' ? 'Saadetud!' : 'Saada vastus'}</span>
+              {status === 'submitted' ? <CheckCircle2 size={20} /> : <Send size={20} />}
+              <span>{status === 'submitted' ? 'Vastus saadetud' : 'Saada vastus'}</span>
             </button>
           </div>
-        )}
-
-        {inputMode === 'buzz' && (
+        ) : (
           <button
             type="button"
             disabled={!name.trim() || status === 'won' || status === 'lost'}
             onClick={buzz}
-            className={`w-full py-12 md:py-14 rounded-3xl font-display text-3xl md:text-4xl font-black transition-all active:scale-90 flex flex-col items-center justify-center gap-2 select-none shadow-2xl
-              ${status === 'won' ? 'bg-emerald-500 text-white shadow-[0_0_50px_rgba(16,185,129,0.8)] border-4 border-emerald-300 animate-pulse' :
-                status === 'lost' ? 'bg-red-500/20 text-white/50 border border-red-500/30 opacity-80' :
-                'bg-gold text-bg shadow-[0_0_50px_rgba(223,179,66,0.4)] hover:shadow-[0_0_60px_rgba(223,179,66,0.6)] disabled:opacity-40'}`}
+            className={`w-full min-h-[188px] sm:min-h-[210px] rounded-2xl font-display text-3xl sm:text-4xl font-bold transition-transform active:scale-[0.97] flex flex-col items-center justify-center gap-3 select-none border ${
+              status === 'won'
+                ? 'bg-emerald-600 text-white border-emerald-300/70'
+                : status === 'lost'
+                ? 'bg-[#0d1626] text-slate-400 border-rose-500/35'
+                : 'bg-gold text-[#070d18] border-amber-200/40 hover:bg-gold-hover disabled:opacity-40 disabled:pointer-events-none'
+            }`}
           >
-            <Zap size={40} strokeWidth={2.5} className="animate-bounce" />
-            <span>{t('buzzMe')}</span>
+            {status === 'won' ? (
+              <CheckCircle2 size={44} strokeWidth={2.2} />
+            ) : status === 'lost' ? (
+              <XCircle size={44} strokeWidth={2} className="text-rose-400" />
+            ) : (
+              <Zap size={44} strokeWidth={2.2} />
+            )}
+            <span>
+              {status === 'won' ? 'Sinu kord!' : status === 'lost' ? 'Liiga hilja' : t('buzzMe')}
+            </span>
           </button>
         )}
 
-        {/* Quick Reaction Emojis */}
-        <div className="pt-2 flex items-center justify-center gap-2">
+        {/* Status feedback */}
+        {msg && (status === 'won' || status === 'lost' || status === 'submitted') && (
+          <div
+            className={`text-center text-sm font-medium px-4 py-3 rounded-xl border ${
+              status === 'won' || status === 'submitted'
+                ? 'text-emerald-200 bg-emerald-500/10 border-emerald-500/30'
+                : 'text-rose-200 bg-rose-500/10 border-rose-500/30'
+            }`}
+          >
+            {msg}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom reaction dock */}
+      <footer className="w-full max-w-md mx-auto pt-4 border-t border-white/[0.08] space-y-2">
+        {reactionSent && (
+          <div className="text-center text-xs text-gold">
+            Reaktsioon saadetud: {reactionSent}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2">
           {['👏', '🔥', '😂', '🎯', '🎉'].map((emo) => (
             <button
               key={emo}
               type="button"
               onClick={() => sendReaction(emo)}
-              className="text-xl p-2 rounded-xl bg-white/[0.04] hover:bg-white/10 active:scale-125 border border-white/10 transition-transform"
+              className="flex-1 min-h-[46px] rounded-xl bg-[#0d1626] border border-white/[0.08] hover:border-gold/40 active:scale-95 text-xl transition-transform flex items-center justify-center"
               title="Saada reaktsioon"
+              aria-label={`Saada reaktsioon ${emo}`}
             >
               {emo}
             </button>
           ))}
         </div>
-
-        {reactionSent && (
-          <div className="text-center text-xs text-gold animate-pulse">
-            Saadetud: {reactionSent}
-          </div>
-        )}
-
-        {msg && (status === 'won' || status === 'lost') && (
-          <p className={`text-center text-lg font-bold p-3.5 rounded-2xl ${
-            status === 'won' ? 'text-emerald-300 bg-emerald-900/40 border border-emerald-500/30' : 'text-red-300 bg-red-900/40 border border-red-500/30'
-          }`}>{msg}</p>
-        )}
-      </div>
+      </footer>
     </div>
   )
 }

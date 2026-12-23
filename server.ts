@@ -160,7 +160,7 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '10mb' }));
 
-import { getGlobalApiKey, getGlobalModel, setGlobalSettings } from './aiSettings.ts';
+import { getAiKeyStatus, getGlobalModel, setGlobalSettings } from './aiSettings.ts';
 
 const apiRouter = express.Router();
 
@@ -200,18 +200,29 @@ const requireSuperuser: express.RequestHandler = (req, res, next) => {
 };
 
 apiRouter.get('/api/ai/key', (req, res) => {
-  if ((req as any).pbRole !== 'superuser') return res.json({ ok: true, key: '', model: getGlobalModel() });
-  res.json({ ok: true, key: getGlobalApiKey(), model: getGlobalModel() });
+  const status = getAiKeyStatus();
+  if ((req as any).pbRole !== 'superuser') {
+    return res.json({ ok: true, hasKey: status.hasKey, maskedKey: '', source: status.source, model: status.model });
+  }
+  res.json({ ok: true, ...status });
 });
 
 apiRouter.post('/api/ai/key', requireSuperuser, (req, res) => {
-  setGlobalSettings(req.body.key || '', req.body.model || 'gemini-2.5-flash');
-  res.json({ ok: true });
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const clearKey = body.clearKey === true;
+  const key = typeof body.key === 'string' ? body.key.trim() : undefined;
+  const model = typeof body.model === 'string' ? body.model.trim() : undefined;
+  setGlobalSettings({ key, model, clearKey });
+  res.json({ ok: true, ...getAiKeyStatus() });
 });
 
 apiRouter.post('/api/ai/models', async (req, res) => {
   try {
-    const models = await listAvailableGeminiModels(req.body.key);
+    const customKey =
+      (req as any).pbRole === 'superuser' && typeof req.body?.key === 'string' && req.body.key.trim()
+        ? req.body.key.trim()
+        : undefined;
+    const models = await listAvailableGeminiModels(customKey);
     res.json({ ok: true, models });
   } catch (err: any) {
     console.error('Models AI Error:', err);
@@ -221,7 +232,9 @@ apiRouter.post('/api/ai/models', async (req, res) => {
 
 apiRouter.post('/api/ai/quiz', async (req, res) => {
   try {
-    const questions = await generateQuizWithGemini(req.body);
+    const payload = { ...(req.body && typeof req.body === 'object' ? req.body : {}) };
+    delete payload.apiKey;
+    const questions = await generateQuizWithGemini(payload);
     res.json({ ok: true, questions });
   } catch (err: any) {
     console.error('Quiz AI Error:', err);
@@ -231,7 +244,12 @@ apiRouter.post('/api/ai/quiz', async (req, res) => {
 
 apiRouter.post('/api/ai/generate', async (req, res) => {
   try {
-    const text = await generateContentWithGemini(req.body);
+    const payload = { ...(req.body && typeof req.body === 'object' ? req.body : {}) };
+    delete payload.apiKey;
+    const text = await generateContentWithGemini({
+      ...payload,
+      model: typeof payload.model === 'string' && payload.model.trim() ? payload.model : getGlobalModel(),
+    });
     res.json({ ok: true, text });
   } catch (err: any) {
     console.error('Generate AI Error:', err);
@@ -241,7 +259,9 @@ apiRouter.post('/api/ai/generate', async (req, res) => {
 
 apiRouter.post('/api/ai/translate', async (req, res) => {
   try {
-    const translatedData = await translatePackWithGemini(req.body);
+    const payload = { ...(req.body && typeof req.body === 'object' ? req.body : {}) };
+    delete payload.apiKey;
+    const translatedData = await translatePackWithGemini(payload);
     res.json({ ok: true, translatedData });
   } catch (err: any) {
     console.error('Translate AI Error:', err);
@@ -354,7 +374,11 @@ app.use((req, res) => {
     });
   }
 
-  html = html.replace('</head>', `    ${inlineConfigScript}\n  </head>`);
+  if (/<head[^>]*>/i.test(html)) {
+    html = html.replace(/<head[^>]*>/i, (m) => `${m}\n    ${inlineConfigScript}`);
+  } else {
+    html = html.replace('</head>', `    ${inlineConfigScript}\n  </head>`);
+  }
   res.send(html);
 });
 

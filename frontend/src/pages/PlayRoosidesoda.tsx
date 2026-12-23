@@ -1,5 +1,5 @@
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { useGameSession } from '@/hooks/useGameSession'
+import { useGameSession, clearRememberedHostSession } from '@/hooks/useGameSession'
 import RoosidesodaHost from '@/games/roosidesoda/RoosidesodaHost'
 import type { RoosidesodaState } from '@/games/roosidesoda/types'
 import { ArrowLeft, LogOut, HelpCircle, Sliders } from 'lucide-react'
@@ -10,7 +10,6 @@ import ThemeStudio, { SessionBgLayer } from '@/components/ThemeStudio'
 import { useI18n } from '@/i18n/I18nContext'
 import { endGameSession } from '@/lib/sessions'
 import { onGameEndedNavigate, playlistStatus } from '@/lib/playlist'
-import { clearRememberedHostSession } from '@/hooks/useGameSession'
 import type { TranslationKey } from '@/i18n/translations'
 import { getGameSettings } from '@/lib/gameSettings'
 
@@ -22,19 +21,22 @@ export default function PlayRoosidesoda() {
   const { t } = useI18n()
   const [helpOpen, setHelpOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [ending, setEnding] = useState(false)
   const pl = playlistStatus()
 
-  async function endSession() {
-    const nextPath = onGameEndedNavigate()
-    const msg =
-      nextPath && pl.next
-        ? `${t('endSessionConfirm')}\n\n${t('playlistNextWillBe')}: ${t(('game_' + pl.next) as TranslationKey)}`
-        : t('endSessionConfirm')
-    if (!confirm(msg)) return
-    await endGameSession(sessionId!)
-    clearRememberedHostSession()
-    if (nextPath) navigate(nextPath)
-    else navigate('/play/roosidesoda')
+  async function confirmEndSession() {
+    setEnding(true)
+    try {
+      const nextPath = onGameEndedNavigate()
+      await endGameSession(sessionId!)
+      clearRememberedHostSession()
+      if (nextPath) navigate(nextPath)
+      else navigate('/play/roosidesoda')
+    } finally {
+      setEnding(false)
+      setConfirmEnd(false)
+    }
   }
 
   if (loading) {
@@ -63,36 +65,70 @@ export default function PlayRoosidesoda() {
 
   return (
     <div className="pt-0 px-1 pb-2">
-      <div className="max-w-5xl mx-auto mb-2 flex items-center justify-between px-2 gap-2 flex-wrap">
+      <div className="max-w-6xl mx-auto mb-2 flex items-center justify-between px-2 gap-2 flex-wrap">
         <Link
           to="/play/roosidesoda"
-          className="inline-flex items-center gap-2 text-white/50 hover:text-gold text-sm"
+          className="inline-flex items-center gap-2 text-white/55 hover:text-gold text-sm whitespace-nowrap shrink-0 transition-colors"
         >
           <ArrowLeft size={16} /> {t('newGame')}
         </Link>
-        <h1 className="font-display text-xl text-gold hidden sm:block">
+        <h1 className="font-display text-xl text-gold hidden sm:block whitespace-nowrap shrink-0">
           {t('game_roosidesoda')} · {t('hostLabel')}
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 text-gold border-gold/30 hover:bg-gold/10"
+            className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 text-gold border-gold/30 hover:bg-gold/10 whitespace-nowrap shrink-0"
             title="Mänguseaded (ekraani font ja eelistused)"
           >
             <Sliders size={14} />
             <span>Mänguseaded</span>
           </button>
-          <button type="button" onClick={() => setHelpOpen(true)} className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap shrink-0"
+          >
             <HelpCircle size={14} /> {t('helpBtn')}
           </button>
-          <button type="button" onClick={endSession} className="btn-outline text-xs !py-1.5 !px-3 border-accent-red/50 text-accent-red flex items-center gap-1">
-            <LogOut size={14} /> {t('endSession')}
-          </button>
+          {!confirmEnd ? (
+            <button
+              type="button"
+              onClick={() => setConfirmEnd(true)}
+              className="btn-outline text-xs !py-1.5 !px-3 border-accent-red/50 text-accent-red hover:bg-accent-red/10 flex items-center gap-1 whitespace-nowrap shrink-0"
+            >
+              <LogOut size={14} /> {t('endSession')}
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5 bg-accent-red/15 border border-accent-red/40 rounded-lg px-2 py-1">
+              <span className="text-[11px] text-white/90 whitespace-nowrap">
+                {pl.next
+                  ? `${t('playlistNextWillBe')}: ${t(('game_' + pl.next) as TranslationKey)}`
+                  : t('endSessionConfirm')}
+              </span>
+              <button
+                type="button"
+                disabled={ending}
+                onClick={confirmEndSession}
+                className="text-[11px] font-bold bg-accent-red text-white px-2.5 py-1 rounded-md hover:opacity-90 whitespace-nowrap shrink-0 disabled:opacity-50"
+              >
+                {ending ? '…' : 'Jah, lõpeta'}
+              </button>
+              <button
+                type="button"
+                disabled={ending}
+                onClick={() => setConfirmEnd(false)}
+                className="text-[11px] text-white/70 hover:text-white px-2 py-1 rounded-md whitespace-nowrap shrink-0"
+              >
+                Tühista
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-2 mb-1 relative z-10">
+      <div className="max-w-5xl mx-auto px-2 mb-1 relative z-10">
         <ThemeStudio
           bgMedia={(state as any).bgMedia || null}
           onBgMedia={(m) => update({ bgMedia: m } as any)}
@@ -104,15 +140,15 @@ export default function PlayRoosidesoda() {
       </div>
       <SessionBgLayer media={(state as any).bgMedia} />
       <div className="relative z-10">
-      <RoosidesodaHost
-        state={state}
-        update={update}
-        isHost
-        sessionCode={session?.code || state.code}
-        connection={connection}
-        lastSync={lastSync}
-        onRetry={retry}
-      />
+        <RoosidesodaHost
+          state={state}
+          update={update}
+          isHost
+          sessionCode={session?.code || state.code}
+          connection={connection}
+          lastSync={lastSync}
+          onRetry={retry}
+        />
       </div>
       <GameHelpModal
         gameType="roosidesoda"

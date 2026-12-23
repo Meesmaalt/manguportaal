@@ -3,23 +3,12 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-      args:
-        VITE_BASE_PATH: "${BASE_PATH:-/}"
     container_name: ohtu-web
     restart: unless-stopped
     ports:
       - "3000:3000"
-    environment:
-      BASE_PATH: "${BASE_PATH:-/}"
-      PB_PUBLIC_URL: "${PB_PUBLIC_URL:-}"
-      DATA_DIR: /app/data
-      AI_SETTINGS_DIR: /app/data
-      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
-      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-2.5-flash}"
-      PB_ADMIN_EMAIL: "${PB_ADMIN_EMAIL:-}"
-      PB_ADMIN_PASSWORD: "${PB_ADMIN_PASSWORD:-}"
-      # Soovi korral välise PocketBase'i kasutamiseks:
-      # PB_INTERNAL_URL: http://pocketbase:8090
+    # Null-ENV seadistus: kõik andmed, võtmed, admin-konto ja alamkaust töötavad automaatselt
+    # ning seadistatakse otse veebis (/admin). Valikulised override'id vaata .env.example failist.
     volumes:
       - app_data:/app/data
 

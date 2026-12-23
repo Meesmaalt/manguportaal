@@ -4,7 +4,6 @@ import {
   saveGameSettings,
   DISPLAY_FONTS,
   DEFAULT_KULDVILLAK_SETTINGS,
-  type DisplayFontId,
   type KuldvillakSettings,
 } from '@/lib/gameSettings'
 import { playFx } from '@/lib/audio'
@@ -15,19 +14,29 @@ import {
   Check,
   Save,
   RotateCcw,
-  Sparkles,
   BookOpen,
   Brain,
-  Sliders,
-  Tv,
   Play,
   Pause,
+  CheckCircle2,
+  Bell,
+  Sparkles,
 } from 'lucide-react'
 
+const GAME_OPTIONS = [
+  { id: 'kuldvillak', name: 'Kuldvillak' },
+  { id: 'roosidesoda', name: 'Rooside Sõda' },
+  { id: 'blitz', name: 'Blitz' },
+  { id: 'miljonar', name: 'Miljonär' },
+] as const
+
+type SettingsGameId = (typeof GAME_OPTIONS)[number]['id']
+
 export default function AdminGameSettings() {
-  const [gameType, setGameType] = useState<'kuldvillak' | 'roosidesoda' | 'blitz' | 'miljonar'>('kuldvillak')
+  const [gameType, setGameType] = useState<SettingsGameId>('kuldvillak')
   const [settings, setSettings] = useState<KuldvillakSettings>(() => getGameSettings('kuldvillak'))
   const [savedMsg, setSavedMsg] = useState('')
+  const [confirmReset, setConfirmReset] = useState(false)
 
   // Simulator state for testing the dual bar in admin panel
   const [simActive, setSimActive] = useState(false)
@@ -37,6 +46,8 @@ export default function AdminGameSettings() {
 
   useEffect(() => {
     setSettings(getGameSettings(gameType))
+    setSimActive(false)
+    setConfirmReset(false)
   }, [gameType])
 
   // Simulator interval
@@ -68,17 +79,16 @@ export default function AdminGameSettings() {
 
   function handleSave() {
     saveGameSettings(gameType, settings)
-    setSavedMsg('✓ Seaded salvestatud edukalt!')
+    setSavedMsg('Seaded on salvestatud.')
     setTimeout(() => setSavedMsg(''), 3500)
   }
 
-  function handleReset() {
-    if (confirm('Kas taastada vaikesätted?')) {
-      setSettings(DEFAULT_KULDVILLAK_SETTINGS)
-      saveGameSettings(gameType, DEFAULT_KULDVILLAK_SETTINGS)
-      setSavedMsg('✓ Vaikesätted taastatud!')
-      setTimeout(() => setSavedMsg(''), 3000)
-    }
+  function executeReset() {
+    setSettings(DEFAULT_KULDVILLAK_SETTINGS)
+    saveGameSettings(gameType, DEFAULT_KULDVILLAK_SETTINGS)
+    setConfirmReset(false)
+    setSavedMsg('Vaikesätted on taastatud.')
+    setTimeout(() => setSavedMsg(''), 3000)
   }
 
   function startSim() {
@@ -94,39 +104,55 @@ export default function AdminGameSettings() {
     setSimActive(false)
   }
 
+  const readPct = simPhase === 'reading' ? (simRemaining / Math.max(1, simTotal)) * 100 : 100
+  const thinkPct = simPhase === 'thinking' ? (simRemaining / Math.max(1, simTotal)) * 100 : 0
+
   return (
     <div className="space-y-6">
-      {/* Game Selector Header */}
-      <div className="card-panel p-5 bg-gradient-to-r from-bg-card via-amber-950/20 to-bg-card border-gold/30">
+      {/* Toolbar & Game Switcher */}
+      <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center shrink-0 shadow-lg shadow-gold/10">
-              <Sliders className="text-gold" size={24} />
-            </div>
-            <div>
-              <h2 className="font-display text-xl text-gold font-bold flex items-center gap-2">
-                <span>Mängu seaded ja avaliku ekraani kohandamine</span>
-              </h2>
-              <p className="text-white/60 text-xs mt-0.5">
-                Määra küsimuse lugemis- ja mõtlemisajad, avaliku ekraani font ning heliefektid.
-              </p>
-            </div>
+          <div className="space-y-0.5">
+            <h2 className="font-display text-base font-semibold text-white">
+              Mängu ja ekraani seaded
+            </h2>
+            <p className="text-slate-400 text-xs">
+              Määra lugemis- ja mõtlemisajad, suure ekraani font ning heliefektid.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="btn-outline text-xs !py-2 !px-3 flex items-center gap-1.5 text-white/60 hover:text-white"
-              title="Taasta vaikimisi väärtused"
-            >
-              <RotateCcw size={13} />
-              <span>Taasta algseaded</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!confirmReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="btn-outline text-xs !py-2 !px-3.5 min-h-[38px] inline-flex items-center gap-1.5"
+              >
+                <RotateCcw size={13} />
+                <span>Taasta algseaded</span>
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 text-xs">
+                <button
+                  type="button"
+                  onClick={executeReset}
+                  className="px-3 py-2 min-h-[38px] rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium whitespace-nowrap"
+                >
+                  Jah, taasta
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="px-3 py-2 min-h-[38px] rounded-lg border border-white/15 text-slate-300 hover:text-white whitespace-nowrap"
+                >
+                  Tühista
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={handleSave}
-              className="btn-gold text-xs !py-2 !px-4 flex items-center gap-1.5 shadow-gold font-bold"
+              className="btn-gold text-xs !py-2 !px-4 min-h-[38px] inline-flex items-center gap-1.5"
             >
               <Save size={13} />
               <span>Salvesta seaded</span>
@@ -134,162 +160,115 @@ export default function AdminGameSettings() {
           </div>
         </div>
 
-        {savedMsg && (
-          <div className="mt-3 p-2.5 rounded-xl bg-accent-green/20 border border-accent-green/40 text-accent-green text-xs font-bold animate-in fade-in">
-            {savedMsg}
+        {/* Segmented Game Switcher */}
+        <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#070d18] border border-white/[0.08] rounded-lg">
+            {GAME_OPTIONS.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setGameType(g.id)}
+                className={`px-3.5 py-2 min-h-[36px] text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  gameType === g.id
+                    ? 'bg-[#121e33] text-gold font-semibold'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {g.name}
+              </button>
+            ))}
           </div>
-        )}
-
-        {/* Game selection chips */}
-        <div className="flex flex-wrap gap-2 mt-4 pt-3 border-t border-white/10">
-          {[
-            { id: 'kuldvillak', name: 'Kuldvillak', emoji: '🏆' },
-            { id: 'roosidesoda', name: 'Rooside Sõda', emoji: '🌹' },
-            { id: 'blitz', name: 'Blitz', emoji: '⚡' },
-            { id: 'miljonar', name: 'Miljonär', emoji: '💰' },
-          ].map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => setGameType(g.id as any)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
-                gameType === g.id
-                  ? 'bg-gold text-bg border-gold shadow-md'
-                  : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <span>{g.emoji}</span>
-              <span>{g.name}</span>
-            </button>
-          ))}
+          {savedMsg && (
+            <span className="ml-auto text-xs text-emerald-400 inline-flex items-center gap-1.5">
+              <CheckCircle2 size={14} />
+              {savedMsg}
+            </span>
+          )}
         </div>
       </div>
 
       {/* SECTION 1: PUBLIC DISPLAY FONT */}
-      <div className="card-panel p-5 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <div className="flex items-center gap-2 text-gold font-display text-base font-bold">
-            <Tv size={18} />
-            <Type size={18} />
-            <span>Avaliku ekraani (TV) font</span>
-          </div>
-          <span className="text-xs text-white/40">Määrab suure ekraani ja mängulaua pealkirjade stiili</span>
+      <section className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-white/[0.06]">
+          <h3 className="font-display text-sm font-semibold text-white flex items-center gap-2">
+            <Type size={16} className="text-gold shrink-0" />
+            <span>Avaliku ekraani font</span>
+          </h3>
+          <span className="text-xs text-slate-400">Suure ekraani ja mängulaua pealkirjad</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {DISPLAY_FONTS.map((font) => {
             const isSelected = settings.displayFont === font.id
             return (
-              <div
+              <button
                 key={font.id}
+                type="button"
                 onClick={() => setSettings((s) => ({ ...s, displayFont: font.id }))}
-                className={`p-4 rounded-2xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden flex flex-col justify-between ${
+                className={`text-left p-4 rounded-xl border transition-colors flex flex-col justify-between gap-3 ${
                   isSelected
-                    ? 'bg-gold/15 border-gold shadow-[0_0_20px_rgba(223,179,66,0.3)]'
-                    : 'bg-white/5 border-white/10 hover:border-white/25 hover:bg-white/10'
+                    ? 'bg-gold/10 border-gold/75'
+                    : 'bg-[#070d18]/60 border-white/[0.08] hover:border-white/20'
                 }`}
               >
-                {isSelected && (
-                  <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-gold text-black flex items-center justify-center font-bold">
-                    <Check size={13} />
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-sm text-white">{font.name}</span>
+                    {isSelected ? (
+                      <Check size={15} className="text-gold shrink-0" />
+                    ) : (
+                      <span className="text-[11px] text-slate-500">{font.category}</span>
+                    )}
                   </div>
-                )}
-
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="font-bold text-sm text-white">{font.name}</span>
-                    <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-white/10 text-white/60">
-                      {font.category}
-                    </span>
-                  </div>
-                  <p className="text-white/50 text-xs mb-3 leading-relaxed">{font.description}</p>
+                  <p className="text-slate-400 text-xs leading-relaxed">{font.description}</p>
                 </div>
 
-                {/* Live Font Sample */}
                 <div
-                  className="p-3 rounded-xl bg-black/40 border border-white/10 text-center"
+                  className="px-3 py-2.5 rounded-lg bg-[#0d1626] border border-white/[0.06] text-center"
                   style={{ fontFamily: font.cssFamily }}
                 >
-                  <div className="text-gold text-base sm:text-lg font-bold truncate">
+                  <div className={`text-base font-bold truncate ${isSelected ? 'text-gold' : 'text-slate-100'}`}>
                     {font.previewText}
                   </div>
-                  <div className="text-white/80 text-xs mt-1 truncate">
-                    Õige vastus toob 500p!
+                  <div className="text-slate-400 text-xs mt-0.5 truncate tabular-nums">
+                    Õige vastus toob 500p
                   </div>
                 </div>
-              </div>
+              </button>
             )
           })}
         </div>
-      </div>
+      </section>
 
       {/* SECTION 2: TWO-PHASE QUESTION TIMER */}
-      <div className="card-panel p-5 space-y-5">
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <div className="flex items-center gap-2 text-gold font-display text-base font-bold">
-            <Clock size={18} />
-            <span>Küsimuse aja ja taimeri joon (Kahefaasiline)</span>
-          </div>
-          <span className="text-xs text-white/40">1. Lugemine ➔ 2. Mõtlemine</span>
+      <section className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-white/[0.06]">
+          <h3 className="font-display text-sm font-semibold text-white flex items-center gap-2">
+            <Clock size={16} className="text-gold shrink-0" />
+            <span>Kahefaasiline taimer</span>
+          </h3>
+          <span className="text-xs text-slate-400 tabular-nums">
+            Lugemine {settings.readingTimeSec}s · Mõtlemine {settings.thinkingTimeSec}s
+          </span>
         </div>
 
-        {/* Visual sequence flow diagram */}
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-accent-cyan/10 to-emerald-500/10 border border-white/15">
-          <div className="text-xs uppercase tracking-wider text-white/60 font-bold mb-3 flex items-center gap-2">
-            <Sparkles size={14} className="text-gold" />
-            <span>Küsimuse ajaskaala skeem:</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-400 text-black flex items-center justify-center font-bold shrink-0">
-                <BookOpen size={20} />
-              </div>
-              <div>
-                <div className="text-amber-300 font-bold text-xs uppercase tracking-wider">
-                  Faas 1: Lugemisaeg ({settings.readingTimeSec}s)
-                </div>
-                <div className="text-white/70 text-xs">
-                  Eraldi riba küsimuse ettelugemiseks. Mängujuht tutvustab küsimust.
-                </div>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-400 text-black flex items-center justify-center font-bold shrink-0">
-                <Brain size={20} />
-              </div>
-              <div>
-                <div className="text-emerald-300 font-bold text-xs uppercase tracking-wider">
-                  Faas 2: Mõtlemisaeg ({settings.thinkingTimeSec}s)
-                </div>
-                <div className="text-white/70 text-xs">
-                  Automaatne üleminek helisignaaliga. Meeskonnad arutavad ja vajutavad nuppe.
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Timer Duration Controls */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Phase 1: Reading Time Slider */}
-          <div className="p-4 rounded-2xl bg-black/30 border border-white/10 space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-amber-300 flex items-center gap-1.5">
-                <BookOpen size={16} />
-                <span>1. Küsimuse lugemisaeg:</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Phase 1 */}
+          <div className="space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor="reading-slider" className="text-sm font-medium text-white flex items-center gap-2">
+                <BookOpen size={15} className="text-amber-400 shrink-0" />
+                <span>1. Lugemisaeg</span>
               </label>
-              <span className="font-mono text-xl font-bold text-amber-300 bg-amber-500/20 px-3 py-0.5 rounded-lg border border-amber-500/30">
+              <span className="font-mono text-lg font-semibold text-amber-300 tabular-nums">
                 {settings.readingTimeSec}s
               </span>
             </div>
-
-            <p className="text-white/50 text-xs">
-              Aeg, mille jooksul juht loeb küsimuse ette enne mõtlemise algust.
+            <p className="text-slate-400 text-xs leading-relaxed">
+              Aeg küsimuse ettelugemiseks enne mõtlemisaja käivitumist.
             </p>
-
             <input
+              id="reading-slider"
               type="range"
               min={0}
               max={20}
@@ -298,235 +277,175 @@ export default function AdminGameSettings() {
               onChange={(e) => setSettings((s) => ({ ...s, readingTimeSec: Number(e.target.value) }))}
               className="w-full accent-amber-400 cursor-pointer"
             />
-
-            {/* Quick presets */}
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="flex flex-wrap gap-1.5">
               {[0, 3, 5, 8, 10].map((sec) => (
                 <button
                   key={sec}
                   type="button"
                   onClick={() => setSettings((s) => ({ ...s, readingTimeSec: sec }))}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                  className={`px-3 py-1.5 min-h-[34px] rounded-md text-xs font-medium tabular-nums transition-colors ${
                     settings.readingTimeSec === sec
-                      ? 'bg-amber-400 text-black shadow'
-                      : 'bg-white/10 text-white/70 hover:bg-white/20'
+                      ? 'bg-amber-400 text-[#070d18] font-semibold'
+                      : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white'
                   }`}
                 >
-                  {sec === 0 ? 'Väljas (0s)' : `${sec}s${sec === 5 ? ' ★' : ''}`}
+                  {sec === 0 ? 'Väljas' : `${sec}s`}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Phase 2: Thinking Time Slider */}
-          <div className="p-4 rounded-2xl bg-black/30 border border-white/10 space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-accent-cyan flex items-center gap-1.5">
-                <Brain size={16} />
-                <span>2. Küsimuse mõtlemisaeg:</span>
+          {/* Phase 2 */}
+          <div className="space-y-3 md:pl-6 md:border-l md:border-white/[0.06]">
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor="thinking-slider" className="text-sm font-medium text-white flex items-center gap-2">
+                <Brain size={15} className="text-cyan-400 shrink-0" />
+                <span>2. Mõtlemisaeg</span>
               </label>
-              <span className="font-mono text-xl font-bold text-accent-cyan bg-accent-cyan/20 px-3 py-0.5 rounded-lg border border-accent-cyan/30">
+              <span className="font-mono text-lg font-semibold text-cyan-300 tabular-nums">
                 {settings.thinkingTimeSec}s
               </span>
             </div>
-
-            <p className="text-white/50 text-xs">
-              Mõtlemise ja vastamise aeg pärast ettelugemist.
+            <p className="text-slate-400 text-xs leading-relaxed">
+              Aeg arutamiseks ja vastuse lukustamiseks pärast ettelugemist.
             </p>
-
             <input
+              id="thinking-slider"
               type="range"
               min={5}
               max={60}
               step={5}
               value={settings.thinkingTimeSec}
               onChange={(e) => setSettings((s) => ({ ...s, thinkingTimeSec: Number(e.target.value) }))}
-              className="w-full accent-accent-cyan cursor-pointer"
+              className="w-full accent-cyan-400 cursor-pointer"
             />
-
-            {/* Quick presets */}
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="flex flex-wrap gap-1.5">
               {[15, 20, 25, 30, 45].map((sec) => (
                 <button
                   key={sec}
                   type="button"
                   onClick={() => setSettings((s) => ({ ...s, thinkingTimeSec: sec }))}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                  className={`px-3 py-1.5 min-h-[34px] rounded-md text-xs font-medium tabular-nums transition-colors ${
                     settings.thinkingTimeSec === sec
-                      ? 'bg-accent-cyan text-black shadow'
-                      : 'bg-white/10 text-white/70 hover:bg-white/20'
+                      ? 'bg-cyan-400 text-[#070d18] font-semibold'
+                      : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white'
                   }`}
                 >
-                  {sec}s{sec === 25 ? ' ★' : ''}
+                  {sec}s
                 </button>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Additional Toggles */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-          <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+        {/* Toggles */}
+        <div className="pt-4 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="flex items-start gap-3 cursor-pointer py-1">
             <input
               type="checkbox"
               checked={settings.autoTimer}
               onChange={(e) => setSettings((s) => ({ ...s, autoTimer: e.target.checked }))}
-              className="w-5 h-5 rounded accent-gold cursor-pointer"
+              className="w-4 h-4 mt-0.5 rounded accent-gold cursor-pointer shrink-0"
             />
             <div>
-              <div className="text-sm font-bold text-white">Automaatne taimer</div>
-              <div className="text-xs text-white/50">Käivita taimer kohe küsimuse kaardi avamisel</div>
+              <div className="text-sm font-medium text-white">Automaatne taimer</div>
+              <div className="text-xs text-slate-400">Käivita taimer kohe küsimuse avamisel</div>
             </div>
           </label>
 
-          <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+          <label className="flex items-start gap-3 cursor-pointer py-1">
             <input
               type="checkbox"
               checked={settings.soundEnabled}
               onChange={(e) => setSettings((s) => ({ ...s, soundEnabled: e.target.checked }))}
-              className="w-5 h-5 rounded accent-gold cursor-pointer"
+              className="w-4 h-4 mt-0.5 rounded accent-gold cursor-pointer shrink-0"
             />
             <div>
-              <div className="text-sm font-bold text-white">Taimeri heliefektid</div>
-              <div className="text-xs text-white/50">Märguanded faaside vahetusel, tiksumine ja buzzer</div>
+              <div className="text-sm font-medium text-white">Taimeri heliefektid</div>
+              <div className="text-xs text-slate-400">Faasivahetuse signaal, tiksumine ja buzzer</div>
             </div>
           </label>
         </div>
-      </div>
+      </section>
 
-      {/* SECTION 3: SOUND EFFECTS TEST & PREVIEW */}
-      <div className="card-panel p-5 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <div className="flex items-center gap-2 text-gold font-display text-base font-bold">
-            <Volume2 size={18} />
-            <span>Taimeri heliefektide eelkuulamine</span>
-          </div>
-          <span className="text-xs text-white/40">Klõpsa helide testimiseks</span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* SECTION 3: SOUND PREVIEW & SIMULATOR */}
+      <section className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
+          <h3 className="font-display text-sm font-semibold text-white flex items-center gap-2">
+            <Volume2 size={16} className="text-gold shrink-0" />
+            <span>Helide eelkuulamine ja taimeri test</span>
+          </h3>
           <button
             type="button"
-            onClick={() => playFx('reveal')}
-            className="p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition flex flex-col justify-between gap-2 group"
+            onClick={simActive ? stopSim : startSim}
+            className="btn-outline text-xs !py-1.5 !px-3.5 min-h-[36px] inline-flex items-center gap-1.5"
           >
-            <div className="text-xs text-white/50 group-hover:text-gold transition">1. Avamise heli</div>
-            <div className="text-sm font-bold text-white flex items-center gap-1.5">
-              <Sparkles size={14} className="text-gold" />
-              <span>Avang (reveal)</span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => playFx('ding')}
-            className="p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition flex flex-col justify-between gap-2 group"
-          >
-            <div className="text-xs text-white/50 group-hover:text-accent-cyan transition">2. Mõtlemise algus</div>
-            <div className="text-sm font-bold text-white flex items-center gap-1.5">
-              <Volume2 size={14} className="text-accent-cyan" />
-              <span>Kell (ding)</span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => playFx('tick')}
-            className="p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition flex flex-col justify-between gap-2 group"
-          >
-            <div className="text-xs text-white/50 group-hover:text-amber-400 transition">3. Viimased 5 sekundit</div>
-            <div className="text-sm font-bold text-white flex items-center gap-1.5">
-              <Clock size={14} className="text-amber-400" />
-              <span>Tiksumine (tick)</span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => playFx('buzz')}
-            className="p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition flex flex-col justify-between gap-2 group"
-          >
-            <div className="text-xs text-white/50 group-hover:text-red-400 transition">4. Aeg läbi</div>
-            <div className="text-sm font-bold text-white flex items-center gap-1.5">
-              <Volume2 size={14} className="text-red-400" />
-              <span>Buzzer (buzz)</span>
-            </div>
+            {simActive ? <Pause size={13} /> : <Play size={13} />}
+            <span>{simActive ? 'Peata test' : 'Testi täistsüklit'}</span>
           </button>
         </div>
 
-        {/* Live Interactive Simulator Bar */}
-        <div className="mt-4 pt-4 border-t border-white/10">
-          <div className="flex items-center justify-between mb-3">
-            <div className="text-xs uppercase tracking-wider text-gold font-bold">
-              Interaktiivne taimeririba simulaator:
-            </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[
+            { fx: 'reveal' as const, label: 'Avamine', sub: 'Küsimuse algus', Icon: Sparkles },
+            { fx: 'ding' as const, label: 'Kell', sub: 'Mõtlemise algus', Icon: Bell },
+            { fx: 'tick' as const, label: 'Tiksumine', sub: 'Viimased 5 s', Icon: Clock },
+            { fx: 'buzz' as const, label: 'Buzzer', sub: 'Aeg läbi', Icon: Volume2 },
+          ].map(({ fx, label, sub, Icon }) => (
             <button
+              key={fx}
               type="button"
-              onClick={simActive ? stopSim : startSim}
-              className={`btn-outline text-xs !py-1 !px-3 flex items-center gap-1.5 ${
-                simActive ? 'border-accent-red text-accent-red' : 'border-gold text-gold'
-              }`}
+              onClick={() => playFx(fx)}
+              className="p-3.5 rounded-lg bg-[#070d18]/60 hover:bg-white/[0.05] border border-white/[0.08] hover:border-gold/40 text-left transition-colors space-y-1 min-h-[44px]"
             >
-              {simActive ? <Pause size={12} /> : <Play size={12} />}
-              <span>{simActive ? 'Peata simulatsioon' : 'Testi täistsüklit'}</span>
+              <div className="flex items-center gap-1.5 text-sm font-medium text-white">
+                <Icon size={14} className="text-gold shrink-0" />
+                <span>{label}</span>
+              </div>
+              <div className="text-xs text-slate-400">{sub}</div>
             </button>
+          ))}
+        </div>
+
+        {/* Clean simulator bars */}
+        <div className="space-y-3 pt-2">
+          <div>
+            <div className="flex justify-between items-center text-xs mb-1.5">
+              <span className="text-slate-300 font-medium">
+                Lugemisaeg
+              </span>
+              <span className="text-amber-300 font-mono tabular-nums">
+                {simPhase === 'reading' ? `${simRemaining}s` : 'Läbitud'}
+              </span>
+            </div>
+            <div className="w-full h-2 bg-white/[0.08] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-amber-400 rounded-full transition-transform duration-300 origin-left"
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, readPct / 100))})` }}
+              />
+            </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-black/50 border border-white/15 space-y-3">
-            {/* Phase 1 Indicator */}
-            <div>
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="text-amber-300 font-bold flex items-center gap-1">
-                  <BookOpen size={13} />
-                  <span>1. Lugemisaeg: {simPhase === 'reading' ? `${simRemaining}s` : '✓ Läbitud'}</span>
-                </span>
-                <span className="text-white/40 text-[11px]">
-                  {simPhase === 'reading' ? 'Juht loeb küsimust' : 'Valmis'}
-                </span>
-              </div>
-              <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-300"
-                  style={{
-                    width:
-                      simPhase === 'reading'
-                        ? `${(simRemaining / simTotal) * 100}%`
-                        : '100%',
-                  }}
-                />
-              </div>
+          <div>
+            <div className="flex justify-between items-center text-xs mb-1.5">
+              <span className="text-slate-300 font-medium">
+                Mõtlemisaeg
+              </span>
+              <span className={`font-mono tabular-nums ${simPhase === 'thinking' && simRemaining <= 5 ? 'text-rose-400' : 'text-cyan-300'}`}>
+                {simPhase === 'thinking' ? `${simRemaining}s` : 'Ootel'}
+              </span>
             </div>
-
-            {/* Phase 2 Indicator */}
-            <div>
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="text-accent-cyan font-bold flex items-center gap-1">
-                  <Brain size={13} />
-                  <span>2. Mõtlemisaeg: {simPhase === 'thinking' ? `${simRemaining}s` : 'Ootel'}</span>
-                </span>
-                <span className="text-white/40 text-[11px]">
-                  {simPhase === 'thinking' ? 'Mõtlemine käib' : 'Ootab lugemist'}
-                </span>
-              </div>
-              <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    simPhase === 'thinking' && simRemaining <= 5
-                      ? 'bg-red-500 animate-pulse'
-                      : 'bg-gradient-to-r from-accent-cyan to-emerald-400'
-                  }`}
-                  style={{
-                    width:
-                      simPhase === 'thinking'
-                        ? `${(simRemaining / simTotal) * 100}%`
-                        : '0%',
-                  }}
-                />
-              </div>
+            <div className="w-full h-2 bg-white/[0.08] rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-transform duration-300 origin-left ${
+                  simPhase === 'thinking' && simRemaining <= 5 ? 'bg-rose-500' : 'bg-cyan-400'
+                }`}
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, thinkPct / 100))})` }}
+              />
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   )
 }

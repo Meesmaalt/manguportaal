@@ -107,11 +107,13 @@ JSON Data:
 ${JSON.stringify(sanitizedPackData, null, 2)}
 `
 
+  const chosenModel = (getGlobalModel() || 'gemini-helium').replace(/^models\//, '')
+  const supportsSampling = !/^gemini-(helium|4-)/i.test(chosenModel)
   const response = await ai.models.generateContent({
-    model: getGlobalModel() || 'gemini-2.5-flash',
+    model: chosenModel,
     contents: prompt,
     config: {
-      temperature: 0.2,
+      ...(supportsSampling ? { temperature: 0.2 } : {}),
       responseMimeType: 'application/json',
     },
   })

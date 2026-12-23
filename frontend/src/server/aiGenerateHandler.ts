@@ -13,14 +13,13 @@ export async function generateContentWithGemini(reqData: {
   }
 
   const ai = new GoogleGenAI({ apiKey })
-  const chosenModel = (reqData.model || getGlobalModel() || 'gemini-2.5-flash').replace(/^models\//, '')
+  const chosenModel = (reqData.model || getGlobalModel() || 'gemini-helium').replace(/^models\//, '')
+  const supportsSampling = !/^gemini-(helium|4-)/i.test(chosenModel)
 
   const response = await ai.models.generateContent({
     model: chosenModel,
     contents: reqData.prompt,
-    config: {
-      temperature: reqData.temperature ?? 0.85,
-    },
+    config: supportsSampling ? { temperature: reqData.temperature ?? 0.85 } : undefined,
   })
 
   return response.text || ''

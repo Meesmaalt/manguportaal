@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import type { MiljonarState, MiljonarQuestion } from './types'
 import { MILJONAR_LADDER, formatPrize } from './types'
 import { Users, Trophy, CheckCircle2, XCircle, Lock, Phone, Sparkles } from 'lucide-react'
@@ -44,6 +44,14 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
   const [hasVoted, setHasVoted] = useState<0 | 1 | 2 | 3 | null>(
     typeof existingVote === 'number' ? existingVote : null
   )
+  const [reactionSent, setReactionSent] = useState<string | null>(null)
+  const reactionTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     const v = state.audienceVotes?.[playerId]
@@ -82,6 +90,9 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
     try {
       navigator.vibrate?.(25)
     } catch {}
+    setReactionSent(emoji)
+    if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current)
+    reactionTimerRef.current = window.setTimeout(() => setReactionSent(null), 1200)
     update((prev) => {
       const reactions = prev.reactions || []
       return {
@@ -100,27 +111,28 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-[#060b16] text-white flex flex-col justify-between p-4 max-w-md mx-auto font-sans select-none tabular-nums">
+    <div className="min-h-screen bg-[#070d18] text-slate-100 flex flex-col justify-between px-4 py-5 max-w-md mx-auto font-sans select-none tabular-nums">
       {/* Header */}
-      <header className="px-4 py-3 bg-[#0b1526]/90 border border-white/12 rounded-2xl flex items-center justify-between mb-4">
+      <header className="pb-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[10px] uppercase tracking-[0.18em] text-[#dfba58]/80 font-semibold">
-            Miljonimäng · {sessionCode}
+          <div className="text-xs text-slate-400">
+            Miljonimäng <span aria-hidden="true">·</span>{' '}
+            <span className="font-mono text-gold tracking-wider">{sessionCode}</span>
           </div>
-          <div className="text-sm font-display font-bold text-white truncate max-w-[165px]">
+          <div className="text-base font-display font-bold text-white truncate mt-0.5">
             {contestant?.name || 'Mängija'}
           </div>
         </div>
         {phase !== 'lobby' && (
           <div className="text-right shrink-0">
-            <div className="text-[10px] uppercase text-white/45 tracking-wider">Aste {currentTierIndex + 1}/15</div>
-            <div className="font-display font-black text-[#dfba58] text-sm">{currentLadderStep.label}</div>
+            <div className="text-xs text-slate-400">Aste {currentTierIndex + 1}/15</div>
+            <div className="font-display font-bold text-gold text-base">{currentLadderStep.label}</div>
           </div>
         )}
       </header>
 
       {/* Main area */}
-      <div className="flex-1 flex flex-col justify-center">
+      <div className="flex-1 flex flex-col justify-center py-6">
         <AnimatePresence mode="wait">
           {phase === 'lobby' && (
             <motion.div
@@ -128,11 +140,11 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="rounded-2xl border border-[#dfba58]/35 bg-[#0b1526]/95 p-7 text-center space-y-2.5"
+              className="rounded-xl border border-white/[0.08] bg-[#0d1626] p-7 text-center space-y-2.5"
             >
-              <Sparkles className="mx-auto text-[#dfba58]" size={30} />
-              <h2 className="font-display text-2xl font-black text-white">Stuudio on valmis</h2>
-              <p className="text-sm text-white/60 leading-relaxed">
+              <Sparkles className="mx-auto text-gold" size={28} />
+              <h2 className="font-display text-2xl font-bold text-white">Stuudio on valmis</h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
                 Kui algab „Rahva hääl“, saad siin kohe hääletada ja mängijat aidata.
               </p>
             </motion.div>
@@ -141,14 +153,14 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
           {phase === 'won_million' && (
             <motion.div
               key="won-million"
-              initial={{ opacity: 0, scale: 0.96 }}
+              initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="rounded-2xl border-2 border-[#dfba58] bg-[#161309] p-7 text-center space-y-3"
+              className="rounded-xl border border-gold/60 bg-[#14120a] p-7 text-center space-y-3"
             >
-              <Trophy className="mx-auto text-[#dfba58]" size={44} />
-              <h2 className="font-display text-3xl font-black text-[#dfba58]">Miljonär!</h2>
-              <p className="text-white text-base">
+              <Trophy className="mx-auto text-gold" size={42} strokeWidth={1.75} />
+              <h2 className="font-display text-3xl font-bold text-gold">Miljonär!</h2>
+              <p className="text-slate-200 text-base">
                 <strong>{contestant?.name}</strong> võitis <strong>1 000 000 €</strong>!
               </p>
             </motion.div>
@@ -157,14 +169,14 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
           {phase === 'walk_away' && (
             <motion.div
               key="walk-away"
-              initial={{ opacity: 0, scale: 0.96 }}
+              initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="rounded-2xl border border-[#dfba58]/50 bg-[#0b1526] p-7 text-center space-y-2.5"
+              className="rounded-xl border border-white/[0.08] bg-[#0d1626] p-7 text-center space-y-2"
             >
-              <div className="text-xs uppercase tracking-[0.2em] text-[#dfba58] font-semibold">Lahkus rahaga</div>
+              <div className="text-xs text-slate-400">Lahkus rahaga</div>
               <h2 className="font-display text-2xl font-bold text-white">{contestant?.name}</h2>
-              <div className="font-display text-3xl font-black text-[#dfba58] pt-1">
+              <div className="font-display text-3xl font-bold text-gold pt-1">
                 {formatPrize(wonAmount || accumulatedBank || 0)}
               </div>
             </motion.div>
@@ -176,14 +188,14 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="rounded-2xl border border-[#dfba58]/40 bg-[#0b1526] p-7 text-center space-y-3"
+              className="rounded-xl border border-white/[0.08] bg-[#0d1626] p-7 text-center space-y-3"
             >
-              <Phone className="mx-auto text-[#dfba58]" size={30} />
+              <Phone className="mx-auto text-gold" size={28} />
               <h2 className="font-display text-xl font-bold text-white">Helista sõbrale</h2>
-              <div className="text-5xl font-display font-black text-[#dfba58]">
+              <div className="text-5xl font-display font-bold text-gold tabular-nums">
                 {phoneTimer?.secondsLeft ?? 30}
               </div>
-              <p className="text-xs text-white/55">Sõbraga konsulteerimine käib…</p>
+              <p className="text-xs text-slate-400">Sõbraga konsulteerimine käib…</p>
             </motion.div>
           )}
 
@@ -193,28 +205,29 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="rounded-2xl border border-[#dfba58]/50 bg-[#0b1526] p-5 text-center"
+              className="rounded-xl border border-gold/45 bg-[#0d1626] p-5 space-y-4"
             >
-              <div className="flex items-center justify-center gap-2 text-[#dfba58] font-display font-black text-xl mb-1">
-                <Users size={22} /> Rahva hääl
+              <div className="text-center space-y-1">
+                <div className="inline-flex items-center gap-2 text-gold font-display font-bold text-xl">
+                  <Users size={20} />
+                  <span>Rahva hääl</span>
+                </div>
+                <p className="text-sm text-slate-300 leading-relaxed">{currentQ?.q}</p>
               </div>
-              <p className="text-xs text-white/60 mb-3 leading-relaxed">
-                {currentQ?.q}
-              </p>
 
               {hasVoted !== null ? (
-                <div className="py-6 px-4 rounded-xl bg-emerald-500/12 border border-emerald-400/40 text-emerald-200">
-                  <CheckCircle2 className="mx-auto mb-2 text-emerald-300" size={32} />
+                <div className="py-6 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-1.5">
+                  <CheckCircle2 className="mx-auto text-emerald-400" size={32} />
                   <div className="font-display font-bold text-lg text-white">Hääl on antud</div>
-                  <div className="text-xs mt-1">
-                    Valisid: <strong className="text-[#dfba58]">{LETTERS[hasVoted]}</strong>
+                  <div className="text-sm text-slate-300">
+                    Valisid: <strong className="text-gold">{LETTERS[hasVoted]}</strong>
                   </div>
-                  <div className="mt-2.5 text-[11px] text-white/50">
+                  <div className="text-xs text-slate-400 pt-1">
                     Tulemus uueneb otse teleril
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-2.5 text-left">
+                <div className="grid grid-cols-1 gap-2.5">
                   {LETTERS.map((letter, idx) => {
                     const text = currentQ?.choices[idx] || ''
                     if (eliminatedChoices.includes(idx as 0 | 1 | 2 | 3)) return null
@@ -223,9 +236,9 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
                         key={letter}
                         type="button"
                         onClick={() => handleVote(idx as 0 | 1 | 2 | 3)}
-                        className="px-4 py-3.5 rounded-xl border border-[#dfba58]/45 bg-[#08101e] hover:bg-[#dfba58]/15 active:scale-[0.98] text-white flex items-center gap-3 transition"
+                        className="min-h-[52px] px-4 py-3 rounded-xl border border-white/15 bg-[#070d18] hover:border-gold/70 hover:bg-gold/10 active:scale-[0.98] text-white flex items-center gap-3 transition-colors text-left"
                       >
-                        <span className="font-display font-black text-xl text-[#dfba58] w-6 shrink-0">{letter}</span>
+                        <span className="font-display font-bold text-lg text-gold w-5 shrink-0">{letter}</span>
                         <span className="text-sm font-medium leading-snug">{text}</span>
                       </button>
                     )
@@ -241,40 +254,39 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="rounded-2xl border border-white/12 bg-[#0b1526]/95 p-5 space-y-4"
+              className="rounded-xl border border-white/[0.08] bg-[#0d1626] p-5 space-y-4"
             >
-              <div className="flex items-center justify-center gap-2 text-xs">
-                <span className="uppercase tracking-[0.16em] text-white/55 font-semibold">
-                  Küsimus {currentTierIndex + 1}
-                </span>
+              <div className="text-center text-xs text-slate-400">
+                Küsimus {currentTierIndex + 1}
                 {currentLadderStep.isMilestone && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#dfba58] px-2 py-0.5 rounded bg-[#dfba58]/15 border border-[#dfba58]/35">
-                    Turvasumma
-                  </span>
+                  <>
+                    {' '}<span aria-hidden="true">·</span>{' '}
+                    <span className="text-gold font-medium">Turvasumma</span>
+                  </>
                 )}
               </div>
 
-              <h3 className="text-lg font-bold font-display text-white leading-snug text-center">
+              <h3 className="text-lg font-bold font-display text-white leading-snug text-center text-balance">
                 {currentQ?.q || 'Valmistu järgmiseks küsimuseks…'}
               </h3>
 
               {phase === 'locked' && (
-                <div className="flex items-center justify-center gap-2 text-[#fae7ab] bg-[#dfba58]/15 border border-[#dfba58]/45 px-3 py-2 rounded-xl text-xs font-semibold">
-                  <Lock size={14} className="text-[#dfba58]" />
-                  <span>Vastus on lukustatud — ootame avalikustamist</span>
+                <div className="flex items-center justify-center gap-2 text-amber-200 bg-gold/10 border border-gold/35 px-3 py-2.5 rounded-lg text-xs font-medium">
+                  <Lock size={14} className="text-gold shrink-0" />
+                  <span>Vastus on lukustatud</span>
                 </div>
               )}
 
               {phase === 'revealed_correct' && (
-                <div className="flex items-center justify-center gap-2 text-emerald-200 bg-emerald-500/15 border border-emerald-400/45 px-3 py-2 rounded-xl text-sm font-bold">
-                  <CheckCircle2 size={16} className="text-emerald-300" />
-                  <span>Õige vastus!</span>
+                <div className="flex items-center justify-center gap-2 text-emerald-200 bg-emerald-500/10 border border-emerald-500/35 px-3 py-2.5 rounded-lg text-sm font-semibold">
+                  <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+                  <span>Õige vastus</span>
                 </div>
               )}
 
               {phase === 'revealed_wrong' && (
-                <div className="flex items-center justify-center gap-2 text-rose-200 bg-rose-500/15 border border-rose-400/45 px-3 py-2 rounded-xl text-sm font-bold">
-                  <XCircle size={16} className="text-rose-300" />
+                <div className="flex items-center justify-center gap-2 text-rose-200 bg-rose-500/10 border border-rose-500/35 px-3 py-2.5 rounded-lg text-sm font-semibold">
+                  <XCircle size={16} className="text-rose-400 shrink-0" />
                   <span>Vale vastus</span>
                 </div>
               )}
@@ -288,25 +300,28 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
                   const isRevealedCorrect = phase === 'revealed_correct'
                   const isRevealedWrong = phase === 'revealed_wrong'
 
-                  let cls = 'bg-[#08101e] border-white/12 text-white/90'
-                  let badge = 'text-[#dfba58]'
+                  let cls = 'bg-[#070d18] border-white/[0.08] text-slate-200'
+                  let badge = 'text-gold'
 
                   if ((isRevealedCorrect || isRevealedWrong) && isCorrect) {
-                    cls = 'bg-emerald-600/30 border-emerald-400 text-white font-bold'
-                    badge = 'text-emerald-200'
+                    cls = 'bg-emerald-600/20 border-emerald-400/70 text-white font-semibold'
+                    badge = 'text-emerald-300'
                   } else if (isRevealedWrong && isSelected) {
-                    cls = 'bg-rose-700/30 border-rose-400 text-white font-bold'
-                    badge = 'text-rose-200'
+                    cls = 'bg-rose-600/20 border-rose-400/70 text-white font-semibold'
+                    badge = 'text-rose-300'
                   } else if (isSelected && isLocked) {
-                    cls = 'bg-[#dfba58] border-[#fae7ab] text-[#1a1302] font-bold'
-                    badge = 'text-[#1a1302]'
+                    cls = 'bg-gold border-gold text-[#070d18] font-semibold'
+                    badge = 'text-[#070d18]'
                   } else if (isSelected) {
-                    cls = 'bg-[#dfba58]/20 border-[#dfba58] text-white font-semibold'
+                    cls = 'bg-gold/15 border-gold/70 text-white font-medium'
                   }
 
                   return (
-                    <div key={letter} className={`px-3.5 py-3 rounded-xl border text-sm flex items-start gap-2.5 ${cls}`}>
-                      <span className={`font-display font-black shrink-0 ${badge}`}>{letter}:</span>
+                    <div
+                      key={letter}
+                      className={`px-4 py-3 rounded-xl border text-sm flex items-start gap-2.5 ${cls}`}
+                    >
+                      <span className={`font-display font-bold shrink-0 ${badge}`}>{letter}</span>
                       <span className="leading-snug flex-1">{text}</span>
                     </div>
                   )
@@ -318,17 +333,20 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
       </div>
 
       {/* Reactions bar */}
-      <footer className="mt-4 pt-3 border-t border-white/10">
-        <div className="text-[10px] text-center uppercase tracking-[0.16em] text-white/45 mb-2">
-          Saada reaktsioon telerile
-        </div>
-        <div className="flex items-center justify-center gap-2.5">
+      <footer className="pt-4 border-t border-white/[0.08] space-y-2">
+        {reactionSent ? (
+          <div className="text-xs text-center text-gold">Reaktsioon saadetud: {reactionSent}</div>
+        ) : (
+          <div className="text-xs text-center text-slate-500">Saada reaktsioon telerile</div>
+        )}
+        <div className="flex items-center justify-between gap-2">
           {['👏', '🔥', '😱', '💰', '🏆', '🎉'].map((emoji) => (
             <button
               key={emoji}
               type="button"
               onClick={() => handleSendReaction(emoji)}
-              className="w-11 h-11 rounded-full bg-[#0b1526] border border-white/12 text-xl flex items-center justify-center hover:border-[#dfba58]/60 active:scale-90 transition"
+              className="flex-1 min-h-[44px] rounded-xl bg-[#0d1626] border border-white/[0.08] hover:border-gold/40 text-lg flex items-center justify-center active:scale-95 transition-transform"
+              aria-label={`Saada reaktsioon ${emoji}`}
             >
               {emoji}
             </button>

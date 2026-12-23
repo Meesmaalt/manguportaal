@@ -87,7 +87,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
           placeholder="NT. AB12CD"
           maxLength={10}
           autoFocus={defaultTab === 'tv'}
-          className="input-field flex-1 text-center sm:text-left font-mono font-semibold text-base tracking-[0.2em] uppercase tabular-nums placeholder:font-sans placeholder:tracking-normal placeholder:font-normal"
+          className="input-field flex-1 min-h-[44px] text-center sm:text-left font-mono font-semibold text-base tracking-[0.2em] uppercase tabular-nums placeholder:font-sans placeholder:tracking-normal placeholder:font-normal"
           aria-label="Mängu kood"
         />
 
@@ -97,7 +97,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
               <button
                 type="button"
                 onClick={() => handleJoin('tv')}
-                className="btn-gold flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-4"
+                className="btn-gold flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-4"
               >
                 <Tv size={15} />
                 <span>Ava TV</span>
@@ -105,7 +105,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
               <button
                 type="button"
                 onClick={() => handleJoin('buzzer')}
-                className="btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-3.5"
+                className="btn-outline flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-3.5"
               >
                 <Zap size={15} />
                 <span>Pult</span>
@@ -116,7 +116,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
               <button
                 type="button"
                 onClick={() => handleJoin('buzzer')}
-                className="btn-gold flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-4"
+                className="btn-gold flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-4"
               >
                 <Zap size={15} />
                 <span>Liitu</span>
@@ -124,7 +124,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
               <button
                 type="button"
                 onClick={() => handleJoin('tv')}
-                className="btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-3.5"
+                className="btn-outline flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-3.5"
               >
                 <Tv size={15} />
                 <span>TV-ekraan</span>

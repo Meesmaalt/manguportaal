@@ -10,7 +10,7 @@ import { ChangePasswordCard, FirstSetupForm, LEGACY_DEFAULT_PASSWORD, fetchNeeds
 import { hideTemplate, isTemplateHidden, clearHiddenTemplates, unhideTemplate } from '@/lib/hiddenTemplates'
 import { useI18n } from '@/i18n/I18nContext'
 import type { TranslationKey } from '@/i18n/translations'
-import { GAME_META, type GameType } from '@/lib/types'
+import { type GameType } from '@/lib/types'
 import {
   Shield,
   LogOut,
@@ -24,7 +24,6 @@ import {
   Search,
   ChevronDown,
   ChevronUp,
-  Info,
   Layers,
   Sparkles,
   Volume2,
@@ -33,7 +32,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   FolderPlus,
-  Tv,
+  Server,
+  ArrowLeft,
+  X,
 } from 'lucide-react'
 
 const GAME_TYPES: GameType[] = [
@@ -70,6 +71,7 @@ export default function Admin() {
   const [msg, setMsg] = useState('')
   const [showTemplates, setShowTemplates] = useState(false)
   const [searchQ, setSearchQ] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   function isSuperuserAuth() {
     if (!pb.authStore.isValid || !pb.authStore.token) return false
@@ -186,12 +188,9 @@ export default function Admin() {
     }
   }
 
-  async function removePack(id: string, name: string, wasOfficial: boolean) {
+  async function executeRemovePack(id: string, name: string, wasOfficial: boolean) {
     if (!ensureStillAdmin()) return
-    const hint = wasOfficial
-      ? `\n\n${t('adminDeleteOfficialHint')}`
-      : ''
-    if (!confirm(`${t('deletePackConfirm')}\n${name}${hint}`)) return
+    setConfirmDeleteId(null)
     setBusy(id)
     setError('')
     setMsg('')
@@ -204,7 +203,7 @@ export default function Admin() {
       await pb.collection('packs').delete(id)
       const pack = packs.find((x) => x.id === id)
       if (pack) hideTemplate(pack.game_type, pack.name)
-      setMsg(`✓ ${t('deletePack')}: ${name}`)
+      setMsg(`${t('deletePack')}: ${name}`)
       setPacks((prev) => prev.filter((p) => p.id !== id))
       await loadPacks()
     } catch (err: any) {
@@ -251,7 +250,7 @@ export default function Admin() {
     try {
       unhideTemplate(tpl.game_type, tpl.name)
       const action = await upsertTemplate(tpl)
-      setMsg(action === 'updated' ? `✓ ${tpl.name} uuendatud` : `✓ ${tpl.name} lisatud andmebaasi`)
+      setMsg(action === 'updated' ? `${tpl.name} uuendatud.` : `${tpl.name} lisatud andmebaasi.`)
       await loadPacks()
     } catch (err: any) {
       const status = (err as any)?.status
@@ -275,7 +274,6 @@ export default function Admin() {
     setError('')
     setMsg('')
     let created = 0
-    let updated = 0
     try {
       for (const tpl of OFFICIAL_PACKS) {
         if (gameFilter !== 'all' && tpl.game_type !== gameFilter) continue
@@ -286,7 +284,7 @@ export default function Admin() {
         await upsertTemplate(tpl)
         created++
       }
-      setMsg(`✓ ${created} komplekti viidud baasi` + (updated ? `, ${updated} uuendatud` : ''))
+      setMsg(`${created} komplekti lisatud andmebaasi.`)
       await loadPacks()
     } catch (err: any) {
       const status = (err as any)?.status
@@ -315,7 +313,7 @@ export default function Admin() {
         'viimane_pusti',
         'tode_voi_tegu',
         'kinnistu_deal',
-  'uno_flex',
+        'uno_flex',
         'blitz',
         'miljonar',
       ]
@@ -327,7 +325,6 @@ export default function Admin() {
           const col: any = await pb.collections.getOne(colName)
           let modified = false
 
-          // PocketBase >= 0.23: fields
           if (Array.isArray(col.fields)) {
             const field = col.fields.find((f: any) => f.name === 'game_type')
             if (field) {
@@ -340,7 +337,6 @@ export default function Admin() {
             }
           }
 
-          // PocketBase < 0.23: schema
           if (Array.isArray(col.schema)) {
             const field = col.schema.find((f: any) => f.name === 'game_type')
             if (field) {
@@ -366,9 +362,8 @@ export default function Admin() {
 
       const schemaMsg =
         updatedCols.length > 0
-          ? `✓ Andmebaasi skeem uuendatud (${updatedCols.join(', ')}).`
-          : '✓ Andmebaasi skeem on ajakohane.'
-      // Hooks (mängude serveriosa) ei uuene brauserist: kontrolli, kas marsruudid on PocketBase'is olemas.
+          ? `Andmebaasi skeem uuendatud (${updatedCols.join(', ')}).`
+          : 'Andmebaasi skeem on ajakohane.'
       const hookRoutes: Array<[string, string]> = [
         ['Kinnistu Deal', 'kinnistu-deal'],
         ['UNO Flex', 'uno-flex'],
@@ -389,7 +384,7 @@ export default function Admin() {
         )
         setMsg('')
       } else {
-        setMsg(`${schemaMsg} Mängude serveriosa (hooks) töötab.`)
+        setMsg(`${schemaMsg} Mängude serveriosa töötab.`)
       }
     } catch (err: any) {
       setError('Skeemi uuendamine ebaõnnestus: ' + (err.message || String(err)))
@@ -437,650 +432,683 @@ export default function Admin() {
     })
   }, [packs, gameFilter])
 
+  const navItems: Array<{ id: AdminTab; label: string; Icon: typeof Layers; meta?: string }> = [
+    { id: 'packs', label: 'Mängupakid', Icon: Layers, meta: String(packs.length) },
+    { id: 'settings', label: 'Mängu seaded', Icon: Sliders },
+    { id: 'ai', label: 'Gemini AI', Icon: Sparkles },
+    { id: 'sounds', label: 'Helid', Icon: Volume2 },
+    { id: 'system', label: 'Süsteem', Icon: Server },
+  ]
+
+  const currentTabTitle: Record<AdminTab, { title: string; desc: string }> = {
+    packs: { title: 'Mängupakid', desc: 'Halda andmebaasis olevaid küsimuste ja kaartide komplekte.' },
+    settings: { title: 'Mängu seaded', desc: 'Avaliku ekraani tüpograafia, taimerid ja heliefektid.' },
+    ai: { title: 'Gemini AI', desc: 'API võti ja vaikimisi mudel küsimuste loomiseks.' },
+    sounds: { title: 'Helid', desc: 'Kohanda mängudes kasutatavaid helifaile.' },
+    system: { title: 'Süsteem', desc: 'Turvalisus, andmebaasi skeem ja null-ENV ülevaade.' },
+  }
+
   if (loading) {
     return (
-      <div className="min-h-[50vh] flex items-center justify-center text-gold animate-pulse">…</div>
+      <div className="min-h-[50vh] flex items-center justify-center text-slate-400 text-sm">
+        Laadin…
+      </div>
     )
   }
 
   if (!asAdmin) {
     return (
-      <div className="max-w-md mx-auto px-4 py-16">
-        <div className="flex items-center gap-3 mb-6">
-          <Shield className="text-gold" size={32} />
-          <div>
-            <h1 className="font-display text-2xl text-gold">{t('adminTitle')}</h1>
-            <p className="text-white/50 text-sm">{t('adminSub')}</p>
+      <div className="max-w-md mx-auto px-5 py-16 space-y-6">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2.5">
+            <Shield className="text-gold shrink-0" size={24} />
+            <h1 className="font-display text-2xl font-bold text-white tracking-tight">{t('adminTitle')}</h1>
           </div>
+          <p className="text-slate-400 text-sm">{t('adminSub')}</p>
         </div>
+
         {needsSetup ? (
           <FirstSetupForm onDone={(em, pw) => login(undefined, { email: em, password: pw })} />
         ) : (
-        <form onSubmit={login} className="card-panel p-6 space-y-4">
-          <div>
-            <label className="text-white/50 text-xs block mb-1">Email</label>
-            <input
-              className="input-field"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="username"
-              required
-            />
-          </div>
-          <div>
-            <label className="text-white/50 text-xs block mb-1">Password</label>
-            <input
-              className="input-field"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </div>
-          {error && <p className="text-accent-red text-sm">{error}</p>}
-          <button type="submit" className="btn-gold w-full" disabled={!!busy}>
-            {busy === 'login' ? '…' : t('adminLogin')}
-          </button>
-          <p className="text-white/35 text-xs leading-relaxed">{t('adminHint')}</p>
-        </form>
+          <form onSubmit={login} className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-6 sm:p-7 space-y-4">
+            <div>
+              <label htmlFor="admin-email" className="text-slate-300 text-xs font-medium block mb-1.5">
+                E-post
+              </label>
+              <input
+                id="admin-email"
+                className="input-field min-h-[44px] text-sm"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="username"
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-password" className="text-slate-300 text-xs font-medium block mb-1.5">
+                Parool
+              </label>
+              <input
+                id="admin-password"
+                className="input-field min-h-[44px] text-sm"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+            </div>
+            {error && (
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs leading-relaxed">
+                {error}
+              </div>
+            )}
+            <button type="submit" className="btn-gold w-full min-h-[44px] text-sm" disabled={!!busy}>
+              {busy === 'login' ? 'Logib sisse…' : t('adminLogin')}
+            </button>
+            <p className="text-slate-500 text-xs leading-relaxed pt-1">{t('adminHint')}</p>
+          </form>
         )}
-        <p className="text-center mt-6">
-          <Link to="/" className="text-gold/70 text-sm hover:text-gold">
-            ← {t('packBack')}
+
+        <div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-gold transition-colors"
+          >
+            <ArrowLeft size={14} />
+            <span>{t('packBack')}</span>
           </Link>
-        </p>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-      {/* Admin Top Header */}
-      <div className="card-panel p-5 bg-gradient-to-r from-bg-card via-blue-950/20 to-bg-card border-gold/30">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center shrink-0 shadow-lg shadow-gold/10">
-              <Shield className="text-gold" size={26} />
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-24 space-y-6">
+          <div className="space-y-1 px-2">
+            <div className="flex items-center gap-2 text-white font-display font-bold text-lg">
+              <Shield className="text-gold shrink-0" size={19} />
+              <span>{t('adminTitle')}</span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-2xl text-gold font-bold">{t('adminTitle')}</h1>
-                <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                  Superuser
-                </span>
-              </div>
-              <p className="text-white/50 text-xs mt-0.5">
-                {t('adminLoggedIn')} · PB andmebaas aktiivne
-              </p>
-            </div>
+            <p className="text-xs text-slate-400 truncate">
+              {(pb.authStore.record as any)?.email || t('adminLoggedIn')}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <nav className="space-y-1" aria-label="Admin navigation">
+            {navItems.map(({ id, label, Icon, meta }) => {
+              const active = activeTab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[40px] rounded-lg text-sm transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[#0d1626] text-gold font-semibold border border-white/[0.08]'
+                      : 'text-slate-400 hover:text-white hover:bg-white/[0.03] border border-transparent'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon size={16} className={active ? 'text-gold' : 'text-slate-500'} />
+                    <span>{label}</span>
+                  </span>
+                  {meta != null && (
+                    <span className="text-xs tabular-nums text-slate-500 font-mono">{meta}</span>
+                  )}
+                </button>
+              )
+            })}
+          </nav>
+
+          <div className="pt-4 border-t border-white/[0.06] space-y-1 px-1">
             <button
               type="button"
-              className="btn-outline text-xs !py-2 !px-3 flex items-center gap-1.5"
               onClick={loadPacks}
               disabled={busy === 'list'}
-              title="Värskenda andmed andmebaasist"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[38px] rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.03] transition-colors whitespace-nowrap"
             >
-              <RefreshCw size={13} className={busy === 'list' ? 'animate-spin text-gold' : ''} />
+              <RefreshCw size={14} className={busy === 'list' ? 'animate-spin text-gold' : ''} />
               <span>{t('adminRefresh')}</span>
             </button>
             <button
               type="button"
-              className="btn-outline text-xs !py-2 !px-3 flex items-center gap-1.5 border-accent-red/40 text-accent-red hover:bg-accent-red/10"
               onClick={logout}
-              title="Logi administraatorist välja"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[38px] rounded-lg text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors whitespace-nowrap"
             >
-              <LogOut size={13} />
+              <LogOut size={14} />
               <span>{t('navLogout')}</span>
             </button>
           </div>
-        </div>
+        </aside>
 
-        {/* Navigation Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-5 pt-4 border-t border-white/10">
-          <button
-            type="button"
-            onClick={() => setActiveTab('packs')}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-medium text-xs transition border ${
-              activeTab === 'packs'
-                ? 'bg-gold text-bg font-bold border-gold shadow-md'
-                : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <Layers size={15} />
-            <span>Mängupakid</span>
-            <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                activeTab === 'packs' ? 'bg-black/20 text-bg' : 'bg-white/10 text-white/70'
-              }`}
-            >
-              {packs.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-medium text-xs transition border ${
-              activeTab === 'settings'
-                ? 'bg-gold text-bg font-bold border-gold shadow-md'
-                : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <Sliders size={15} />
-            <span>Mängu seaded</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('ai')}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-medium text-xs transition border ${
-              activeTab === 'ai'
-                ? 'bg-gold text-bg font-bold border-gold shadow-md'
-                : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <Sparkles size={15} />
-            <span>Gemini AI</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('sounds')}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-medium text-xs transition border ${
-              activeTab === 'sounds'
-                ? 'bg-gold text-bg font-bold border-gold shadow-md'
-                : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <Volume2 size={15} />
-            <span>Helid & Efektid</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('system')}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-medium text-xs transition border ${
-              activeTab === 'system'
-                ? 'bg-gold text-bg font-bold border-gold shadow-md'
-                : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <Tv size={15} />
-            <span>Süsteem</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Global alerts */}
-      {error && (
-        <div className="p-4 rounded-xl border border-accent-red/40 bg-accent-red/10 text-accent-red text-sm flex items-start gap-2.5 animate-in fade-in">
-          <AlertTriangle size={18} className="shrink-0 mt-0.5" />
-          <div className="whitespace-pre-wrap">{error}</div>
-        </div>
-      )}
-      {msg && (
-        <div className="p-3.5 rounded-xl border border-accent-green/40 bg-accent-green/10 text-accent-green text-sm flex items-center justify-between gap-2 animate-in fade-in">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} />
-            <span>{msg}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setMsg('')}
-            className="text-xs text-white/50 hover:text-white px-1"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* TAB 1: PACKS MANAGEMENT */}
-      {activeTab === 'packs' && (
-        <div className="space-y-5 animate-in fade-in duration-150">
-          {/* Stats Bar */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="card-panel p-3.5 bg-black/20 flex flex-col items-center text-center">
-              <span className="text-[11px] text-white/50 uppercase tracking-wider font-semibold">
-                Pakke andmebaasis
-              </span>
-              <span className="text-xl font-display font-bold text-gold mt-0.5">{stats.total}</span>
-            </div>
-            <div className="card-panel p-3.5 bg-black/20 flex flex-col items-center text-center">
-              <span className="text-[11px] text-white/50 uppercase tracking-wider font-semibold">
-                Ametlikud komplektid
-              </span>
-              <span className="text-xl font-display font-bold text-amber-300 mt-0.5">
-                {stats.official}
-              </span>
-            </div>
-            <div className="card-panel p-3.5 bg-black/20 flex flex-col items-center text-center">
-              <span className="text-[11px] text-white/50 uppercase tracking-wider font-semibold">
-                Avalikud komplektid
-              </span>
-              <span className="text-xl font-display font-bold text-accent-cyan mt-0.5">
-                {stats.pub}
-              </span>
-            </div>
-          </div>
-
-          {/* Filtering & Search Toolbar */}
-          <div className="card-panel p-4 space-y-3">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="relative flex-1">
-                <Search
-                  size={15}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40"
-                />
-                <input
-                  className="input-field text-sm !pl-10 !py-2"
-                  placeholder={t('adminSearch')}
-                  value={searchQ}
-                  onChange={(e) => setSearchQ(e.target.value)}
-                />
-              </div>
+        {/* Mobile Header & Tab Strip */}
+        <div className="w-full lg:hidden space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
+                <Shield className="text-gold shrink-0" size={19} />
+                <h1 className="font-display text-xl font-bold text-white truncate">{t('adminTitle')}</h1>
+              </div>
+              <p className="text-xs text-slate-400 truncate mt-0.5">
+                {(pb.authStore.record as any)?.email || t('adminLoggedIn')}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                className="btn-outline text-xs !py-2 !px-3 min-h-[38px]"
+                onClick={loadPacks}
+                disabled={busy === 'list'}
+                aria-label={t('adminRefresh')}
+              >
+                <RefreshCw size={14} className={busy === 'list' ? 'animate-spin text-gold' : ''} />
+              </button>
+              <button
+                type="button"
+                className="btn-outline text-xs !py-2 !px-3 min-h-[38px] border-rose-500/35 text-rose-400 hover:bg-rose-500/10"
+                onClick={logout}
+                aria-label={t('navLogout')}
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 bg-[#0d1626] border border-white/[0.08] rounded-lg">
+            {navItems.map(({ id, label, Icon }) => {
+              const active = activeTab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={`flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    active ? 'bg-[#121e33] text-gold font-semibold' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon size={14} />
+                  <span>{label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Main Content Viewport */}
+        <div className="flex-1 min-w-0 w-full space-y-6">
+          {/* Top contextual bar */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-white/[0.06]">
+            <div className="space-y-1">
+              <div className="text-xs text-slate-500">
+                Admin <span aria-hidden="true">/</span> <span className="text-slate-300">{currentTabTitle[activeTab].title}</span>
+              </div>
+              <h2 className="font-display text-2xl font-bold text-white tracking-tight">
+                {currentTabTitle[activeTab].title}
+              </h2>
+              <p className="text-sm text-slate-400">{currentTabTitle[activeTab].desc}</p>
+            </div>
+
+            {activeTab === 'packs' && (
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={syncDatabaseSchema}
                   disabled={!!busy}
-                  className="btn-outline text-xs !py-2 !px-3 flex items-center gap-1.5 shrink-0 border-accent-cyan/40 text-accent-cyan hover:bg-accent-cyan/10"
-                  title="Lisa puuduvad mängutüübid andmebaasi ning kontrolli, kas PocketBase'is on Deali/UNO serveriosa (hooks) olemas"
+                  className="btn-outline text-xs !py-2 !px-3.5 min-h-[38px] inline-flex items-center gap-1.5"
+                  title="Lisa puuduvad mängutüübid andmebaasi ning kontrolli PocketBase'i serveriosa"
                 >
                   <Database size={14} />
-                  <span>{busy === 'sync-schema' ? 'Sünkroniseerin…' : 'Kontrolli serveriosa ja skeemi'}</span>
+                  <span>{busy === 'sync-schema' ? 'Kontrollin…' : 'Kontrolli skeemi'}</span>
                 </button>
                 <Link
                   to="/packs/create"
-                  className="btn-gold text-xs !py-2 !px-3.5 flex items-center gap-1.5 shrink-0 font-semibold"
+                  className="btn-gold text-xs !py-2 !px-4 min-h-[38px] inline-flex items-center gap-1.5"
                 >
                   <FolderPlus size={14} />
                   <span>Uus pakk</span>
                 </Link>
               </div>
-            </div>
+            )}
+          </div>
 
-            {/* Game Type Filter Pills */}
-            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">
+          {/* Alerts */}
+          {error && (
+            <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-sm flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle size={17} className="shrink-0 mt-0.5" />
+                <div className="whitespace-pre-wrap leading-relaxed">{error}</div>
+              </div>
               <button
                 type="button"
-                onClick={() => setGameFilter('all')}
-                className={`text-xs px-3 py-1.5 rounded-lg border transition ${
-                  gameFilter === 'all'
-                    ? 'bg-gold/20 border-gold text-gold font-bold shadow-sm'
-                    : 'border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
-                }`}
+                onClick={() => setError('')}
+                className="text-rose-300/70 hover:text-rose-200 p-1 shrink-0"
+                aria-label="Sulge veateade"
               >
-                {t('adminAllGames')} ({packs.length})
+                <X size={15} />
               </button>
-              {GAME_TYPES.map((g) => {
-                const isSelected = gameFilter === g
-                const count = counts[g] || 0
-                return (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setGameFilter(g)}
-                    className={`text-xs px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5 transition ${
-                      isSelected
-                        ? 'bg-gold/20 border-gold text-gold font-bold shadow-sm'
-                        : 'border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <span>{GAME_META[g]?.emoji}</span>
-                    <span>{t(('game_' + g) as TranslationKey)}</span>
-                    <span className="text-[10px] opacity-60">({count})</span>
-                  </button>
-                )
-              })}
             </div>
-          </div>
-
-          {/* DB Packs List */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs text-white/60 px-1">
-              <span>
-                Kuvatakse {filtered.length} / {packs.length} pakki
+          )}
+          {msg && (
+            <div className="px-4 py-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-300 text-sm flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="shrink-0" />
+                <span>{msg}</span>
               </span>
-              {searchQ && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQ('')}
-                  className="text-gold/80 hover:text-gold underline"
-                >
-                  Tühjenda otsing
-                </button>
-              )}
-            </div>
-
-            {busy === 'list' && (
-              <div className="text-gold animate-pulse text-sm text-center py-6">
-                Laadin pakke...
-              </div>
-            )}
-
-            {filtered.length === 0 && busy !== 'list' && (
-              <div className="card-panel p-8 text-center space-y-2 border-dashed border-white/20">
-                <Database size={32} className="mx-auto text-white/30" />
-                <p className="text-white/60 text-sm font-medium">{t('adminNoPacks')}</p>
-                <p className="text-white/35 text-xs">
-                  Proovi filtrit muuta või impordi koodi baastempliidid allolevast sektsioonist.
-                </p>
-              </div>
-            )}
-
-            {filtered.map((pack) => (
-              <div
-                key={pack.id}
-                className="card-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-gold/30 transition group"
+              <button
+                type="button"
+                onClick={() => setMsg('')}
+                className="text-emerald-300/70 hover:text-emerald-200 p-1 shrink-0"
+                aria-label="Sulge teade"
               >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-display text-gold text-base font-bold truncate">
-                      {pack.name}
-                    </span>
-                    <span className="text-[11px] px-2 py-0.5 rounded-md bg-white/5 text-white/70 border border-white/10 flex items-center gap-1">
-                      <span>{GAME_META[pack.game_type as GameType]?.emoji}</span>
-                      <span>{t(('game_' + pack.game_type) as TranslationKey)}</span>
-                    </span>
-                    {pack.is_official && (
-                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1 font-semibold">
-                        <Star size={11} className="fill-amber-300" /> {t('packOfficial')}
-                      </span>
-                    )}
-                    {pack.is_public ? (
-                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                        {t('adminPublic')}
-                      </span>
-                    ) : (
-                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-white/10 text-white/40">
-                        Privaatne
-                      </span>
-                    )}
-                  </div>
+                <X size={15} />
+              </button>
+            </div>
+          )}
 
-                  {pack.description && (
-                    <p className="text-white/50 text-xs line-clamp-1">{pack.description}</p>
-                  )}
-                  <div className="text-[10px] text-white/30 font-mono">
-                    ID: {pack.id} · uuendatud {new Date(pack.updated).toLocaleDateString()}
-                  </div>
+          {/* TAB 1: PACKS */}
+          {activeTab === 'packs' && (
+            <div className="space-y-6">
+              {/* Quiet inline KPI row */}
+              <div className="grid grid-cols-3 divide-x divide-white/[0.08] rounded-xl bg-[#0d1626] border border-white/[0.08]">
+                <div className="px-4 py-3.5 sm:px-5 sm:py-4">
+                  <div className="text-xs text-slate-400">Kokku pakke</div>
+                  <div className="text-2xl font-display font-bold text-white tabular-nums mt-0.5">{stats.total}</div>
                 </div>
+                <div className="px-4 py-3.5 sm:px-5 sm:py-4">
+                  <div className="text-xs text-slate-400">Ametlikud</div>
+                  <div className="text-2xl font-display font-bold text-gold tabular-nums mt-0.5">{stats.official}</div>
+                </div>
+                <div className="px-4 py-3.5 sm:px-5 sm:py-4">
+                  <div className="text-xs text-slate-400">Avalikud</div>
+                  <div className="text-2xl font-display font-bold text-slate-100 tabular-nums mt-0.5">{stats.pub}</div>
+                </div>
+              </div>
 
-                {/* Structured Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-white/10">
-                  <button
-                    type="button"
-                    disabled={!!busy}
-                    className={`btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 ${
-                      pack.is_official
-                        ? 'bg-amber-500/10 border-amber-500/40 text-amber-300'
-                        : 'text-white/60'
-                    }`}
-                    onClick={() => patchPack(pack.id, { is_official: !pack.is_official })}
-                    title={pack.is_official ? t('adminUnsetOfficial') : t('adminSetOfficial')}
-                  >
-                    <Star
-                      size={12}
-                      className={pack.is_official ? 'fill-amber-300 text-amber-300' : ''}
+              {/* Search & Filter Toolbar */}
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="relative flex-1">
+                    <Search
+                      size={15}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
                     />
-                    <span>{pack.is_official ? 'Ametlik ✓' : 'Tee ametlikuks'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!!busy}
-                    className={`btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 ${
-                      pack.is_public ? 'text-cyan-300 border-cyan-500/40' : 'text-white/60'
-                    }`}
-                    onClick={() => patchPack(pack.id, { is_public: !pack.is_public })}
-                  >
-                    {pack.is_public ? (
-                      <>
-                        <EyeOff size={12} />
-                        <span>Avalik</span>
-                      </>
-                    ) : (
-                      <>
-                        <Eye size={12} />
-                        <span>Privaatne</span>
-                      </>
-                    )}
-                  </button>
-
-                  <Link
-                    to={`/packs/${pack.id}/edit`}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 inline-flex items-center gap-1 text-gold border-gold/30 hover:border-gold"
-                  >
-                    <ExternalLink size={12} />
-                    <span>{t('editPack')}</span>
-                  </Link>
-
-                  <button
-                    type="button"
-                    disabled={!!busy}
-                    className="btn-outline text-xs !py-1.5 !px-2 border-accent-red/40 text-accent-red hover:bg-accent-red/10"
-                    onClick={() => removePack(pack.id, pack.name, !!pack.is_official)}
-                    title={t('deletePack')}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Seed / Missing Code Templates Dropdown Section */}
-          <div className="pt-4 border-t border-white/10">
-            <button
-              type="button"
-              onClick={() => setShowTemplates((v) => !v)}
-              className="w-full flex items-center justify-between gap-3 text-left card-panel p-4 bg-black/30 border-dashed border-gold/30 hover:border-gold/50 transition rounded-2xl"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center text-gold">
-                  <Upload size={16} />
-                </div>
-                <div>
-                  <div className="font-display text-gold text-sm font-semibold flex items-center gap-2">
-                    <span>{t('adminMissing')}</span>
-                    {missingTemplates.length > 0 && (
-                      <span className="text-xs font-mono font-bold px-2 py-0.2 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        {missingTemplates.length}
-                      </span>
+                    <input
+                      className="input-field text-sm !pl-10 min-h-[42px]"
+                      placeholder={t('adminSearch')}
+                      value={searchQ}
+                      onChange={(e) => setSearchQ(e.target.value)}
+                    />
+                  </div>
+                  <div className="text-xs text-slate-400 tabular-nums whitespace-nowrap shrink-0 flex items-center gap-2">
+                    <span>
+                      {filtered.length} / {packs.length} pakki
+                    </span>
+                    {searchQ && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQ('')}
+                        className="text-gold hover:underline"
+                      >
+                        Tühjenda
+                      </button>
                     )}
                   </div>
-                  <p className="text-white/40 text-xs mt-0.5">{t('adminMissingHint')}</p>
+                </div>
+
+                {/* Game filter buttons */}
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGameFilter('all')}
+                    className={`text-xs px-3 py-1.5 min-h-[34px] rounded-md border transition-colors whitespace-nowrap tabular-nums ${
+                      gameFilter === 'all'
+                        ? 'bg-gold text-[#070d18] border-gold font-semibold'
+                        : 'border-white/[0.08] bg-[#0d1626] text-slate-300 hover:border-white/20 hover:text-white'
+                    }`}
+                  >
+                    {t('adminAllGames')} ({packs.length})
+                  </button>
+                  {GAME_TYPES.map((g) => {
+                    const isSelected = gameFilter === g
+                    const count = counts[g] || 0
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setGameFilter(g)}
+                        className={`text-xs px-3 py-1.5 min-h-[34px] rounded-md border transition-colors whitespace-nowrap tabular-nums ${
+                          isSelected
+                            ? 'bg-gold text-[#070d18] border-gold font-semibold'
+                            : 'border-white/[0.08] bg-[#0d1626] text-slate-300 hover:border-white/20 hover:text-white'
+                        }`}
+                      >
+                        {t(('game_' + g) as TranslationKey)} ({count})
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
-              {showTemplates ? (
-                <ChevronUp size={18} className="text-gold/70 shrink-0" />
-              ) : (
-                <ChevronDown size={18} className="text-gold/70 shrink-0" />
-              )}
-            </button>
 
-            {showTemplates && (
-              <div className="mt-3 p-4 card-panel bg-black/20 border-white/10 space-y-4">
-                {missingTemplates.length === 0 ? (
-                  <div className="p-3 text-center text-emerald-400 text-xs flex items-center justify-center gap-2">
-                    <CheckCircle2 size={16} />
-                    <span>{t('adminNoMissing')}</span>
+              {/* Clean Hairline Pack Table / Rows */}
+              <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+                {busy === 'list' && packs.length === 0 ? (
+                  <div className="p-5 space-y-3">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <div key={i} className="h-12 rounded-lg bg-white/[0.03] animate-pulse" />
+                    ))}
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <div className="px-6 py-14 text-center space-y-3">
+                    <Database size={28} className="mx-auto text-slate-600" />
+                    <div className="space-y-1">
+                      <p className="text-slate-200 text-sm font-medium">{t('adminNoPacks')}</p>
+                      <p className="text-slate-500 text-xs">
+                        Muuda otsingut või impordi ametlikud algpakid allpool.
+                      </p>
+                    </div>
+                    <Link to="/packs/create" className="btn-gold inline-flex items-center gap-1.5 text-xs !py-2 !px-4">
+                      <FolderPlus size={14} />
+                      <span>Loo esimene pakk</span>
+                    </Link>
                   </div>
                 ) : (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-                      <span className="text-xs text-white/60">
-                        Leitud {missingTemplates.length} ametlikku kooditempliiti, mida pole veel andmebaasi salvestatud.
-                      </span>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          className="btn-gold text-xs !py-1.5 !px-3 flex items-center gap-1.5"
-                          disabled={!!busy || missingTemplates.length === 0}
-                          onClick={seedAllMissing}
-                        >
-                          <Upload size={13} />
-                          <span>{t('adminSeedAll')} ({missingTemplates.length})</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-outline text-xs !py-1.5 !px-3"
-                          disabled={!!busy}
-                          onClick={() => {
-                            clearHiddenTemplates()
-                            setMsg(`✓ ${t('adminRestoreHidden')}`)
-                            setShowTemplates(true)
-                          }}
-                        >
-                          {t('adminRestoreHidden')}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-                      {missingTemplates.map((tpl) => (
+                  <div className="divide-y divide-white/[0.06]">
+                    {filtered.map((pack) => {
+                      const isConfirming = confirmDeleteId === pack.id
+                      return (
                         <div
-                          key={tpl.game_type + tpl.name}
-                          className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2"
+                          key={pack.id}
+                          className="px-5 py-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors"
                         >
-                          <div className="min-w-0">
-                            <div className="text-gold/90 font-medium text-xs truncate">{tpl.name}</div>
-                            <div className="text-white/40 text-[11px] flex items-center gap-1 mt-0.5">
-                              <span>{GAME_META[tpl.game_type as GameType]?.emoji}</span>
-                              <span>{t(('game_' + tpl.game_type) as TranslationKey)}</span>
+                          <div className="min-w-0 space-y-1">
+                            <div className="text-white font-semibold text-sm truncate">
+                              {pack.name}
                             </div>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
+                              <span>{t(('game_' + pack.game_type) as TranslationKey)}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className={pack.is_official ? 'text-gold' : 'text-slate-400'}>
+                                {pack.is_official ? t('packOfficial') : 'Kasutaja pakk'}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className={pack.is_public ? 'text-emerald-400' : 'text-slate-500'}>
+                                {pack.is_public ? t('adminPublic') : 'Privaatne'}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="tabular-nums text-slate-500">
+                                {new Date(pack.updated).toLocaleDateString()}
+                              </span>
+                            </div>
+                            {pack.description && (
+                              <p className="text-slate-500 text-xs truncate max-w-2xl">{pack.description}</p>
+                            )}
                           </div>
-                          <button
-                            type="button"
-                            className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1 shrink-0 hover:border-gold hover:text-gold"
-                            disabled={!!busy}
-                            onClick={() => seedTemplate(tpl)}
-                          >
-                            <Upload size={11} />
-                            <span>Lisa</span>
-                          </button>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={!!busy}
+                              className={`text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                                pack.is_official
+                                  ? 'bg-gold/10 border-gold/40 text-gold'
+                                  : 'border-white/10 text-slate-300 hover:border-white/25 hover:text-white'
+                              }`}
+                              onClick={() => patchPack(pack.id, { is_official: !pack.is_official })}
+                              title={pack.is_official ? t('adminUnsetOfficial') : t('adminSetOfficial')}
+                            >
+                              <Star size={12} className={pack.is_official ? 'fill-gold text-gold' : ''} />
+                              <span>{pack.is_official ? 'Ametlik' : 'Tee ametlikuks'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={!!busy}
+                              className="text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border border-white/10 text-slate-300 hover:border-white/25 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                              onClick={() => patchPack(pack.id, { is_public: !pack.is_public })}
+                            >
+                              {pack.is_public ? <EyeOff size={12} /> : <Eye size={12} />}
+                              <span>{pack.is_public ? 'Peida' : 'Avalikusta'}</span>
+                            </button>
+
+                            <Link
+                              to={`/packs/${pack.id}/edit`}
+                              className="text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border border-white/10 text-slate-200 hover:border-gold/50 hover:text-gold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                            >
+                              <ExternalLink size={12} />
+                              <span>{t('editPack')}</span>
+                            </Link>
+
+                            {!isConfirming ? (
+                              <button
+                                type="button"
+                                disabled={!!busy}
+                                className="text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors"
+                                onClick={() => setConfirmDeleteId(pack.id)}
+                                title={t('deletePack')}
+                                aria-label={`Kustuta ${pack.name}`}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            ) : (
+                              <div className="inline-flex items-center gap-1.5 text-xs">
+                                <button
+                                  type="button"
+                                  onClick={() => executeRemovePack(pack.id, pack.name, !!pack.is_official)}
+                                  className="px-2.5 py-1.5 min-h-[34px] rounded-md bg-rose-600 hover:bg-rose-500 text-white font-medium whitespace-nowrap"
+                                >
+                                  Jah, kustuta
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="px-2.5 py-1.5 min-h-[34px] rounded-md border border-white/15 text-slate-300 hover:text-white whitespace-nowrap"
+                                >
+                                  Tühista
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      ))}
-                    </div>
-                  </>
+                      )
+                    })}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* TAB 2: GAME SETTINGS */}
-      {activeTab === 'settings' && (
-        <div className="space-y-4 animate-in fade-in duration-150">
-          <AdminGameSettings />
-        </div>
-      )}
-
-      {/* TAB 3: AI & GEMINI SETTINGS */}
-      {activeTab === 'ai' && (
-        <div className="space-y-4 animate-in fade-in duration-150">
-          <AdminAiSettingsCard />
-        </div>
-      )}
-
-      {/* TAB 3: SOUND EFFECTS */}
-      {activeTab === 'sounds' && (
-        <div className="space-y-4 animate-in fade-in duration-150">
-          <AdminSounds />
-        </div>
-      )}
-
-      {/* TAB 4: SYSTEM & DIAGNOSTICS */}
-      {activeTab === 'system' && (
-        <div className="space-y-4 animate-in fade-in duration-150">
-          <ChangePasswordCard warn={weakPassword} />
-          <div className="card-panel p-5 space-y-4">
-            <h2 className="font-display text-gold text-lg font-bold flex items-center gap-2">
-              <Sliders size={20} />
-              <span>Süsteemi andmed ja diagnostika</span>
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-black/30 border border-white/10 space-y-1">
-                <span className="text-white/50 block font-semibold">PocketBase Endpoint</span>
-                <code className="text-gold font-mono break-all">{pb.baseUrl}</code>
-              </div>
-              <div className="p-3 rounded-xl bg-black/30 border border-white/10 space-y-1">
-                <span className="text-white/50 block font-semibold">Autenditud Superuser</span>
-                <span className="text-emerald-400 font-mono">
-                  {(pb.authStore.record as any)?.email || 'Aktiivne sessioon'}
-                </span>
-              </div>
-            </div>
-
-            {/* Database Schema Sync Card */}
-            <div className="p-4 rounded-xl bg-accent-cyan/10 border border-accent-cyan/30 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="text-sm font-semibold text-accent-cyan flex items-center gap-1.5">
-                    <Database size={16} />
-                    <span>Andmebaasi skeemi sünkroniseerimine (Automaatne parandus)</span>
-                  </div>
-                  <p className="text-white/60 text-xs leading-relaxed max-w-xl">
-                    Kontrollib PocketBase kollektsioone (<code>packs</code> ja <code>game_sessions</code>) ning lisab automaatselt puuduvad mängutüübid (nt <strong>blitz</strong>, <strong>miljonar</strong>, <strong>kinnistu_deal</strong>) select-välja lubatud väärtuste loetellu. Väldib <em>Invalid value blitz</em> vigu ilma olemasolevaid andmeid puudutamata.
-                  </p>
-                </div>
+              {/* Missing built-in templates */}
+              <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
                 <button
                   type="button"
-                  onClick={syncDatabaseSchema}
-                  disabled={!!busy}
-                  className="btn-gold text-xs !py-2.5 !px-4 shrink-0 font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-md"
+                  onClick={() => setShowTemplates((v) => !v)}
+                  className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-white/[0.02] transition-colors"
                 >
-                  <Database size={14} />
-                  <span>{busy === 'sync-schema' ? 'Sünkroniseerin…' : 'Paranda andmebaasi skeem'}</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Upload size={17} className="text-gold shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-white">
+                        {t('adminMissing')}
+                        {missingTemplates.length > 0 && (
+                          <span className="ml-2 text-xs font-normal text-gold tabular-nums">
+                            ({missingTemplates.length})
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-400 truncate mt-0.5">{t('adminMissingHint')}</p>
+                    </div>
+                  </div>
+                  {showTemplates ? (
+                    <ChevronUp size={17} className="text-slate-400 shrink-0" />
+                  ) : (
+                    <ChevronDown size={17} className="text-slate-400 shrink-0" />
+                  )}
                 </button>
+
+                {showTemplates && (
+                  <div className="border-t border-white/[0.06]">
+                    {missingTemplates.length === 0 ? (
+                      <div className="px-5 py-6 text-center text-emerald-400 text-xs flex items-center justify-center gap-2">
+                        <CheckCircle2 size={15} />
+                        <span>{t('adminNoMissing')}</span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="px-5 py-3 bg-[#070d18]/40 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-slate-400 tabular-nums">
+                            {missingTemplates.length} lisamata algkomplekti
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className="btn-gold text-xs !py-1.5 !px-3.5 min-h-[34px] inline-flex items-center gap-1.5"
+                              disabled={!!busy}
+                              onClick={seedAllMissing}
+                            >
+                              <Upload size={13} />
+                              <span>{t('adminSeedAll')} ({missingTemplates.length})</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-outline text-xs !py-1.5 !px-3 min-h-[34px]"
+                              disabled={!!busy}
+                              onClick={() => {
+                                clearHiddenTemplates()
+                                setMsg(t('adminRestoreHidden'))
+                                setShowTemplates(true)
+                              }}
+                            >
+                              {t('adminRestoreHidden')}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="divide-y divide-white/[0.06] max-h-72 overflow-y-auto">
+                          {missingTemplates.map((tpl) => (
+                            <div
+                              key={tpl.game_type + tpl.name}
+                              className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-sm font-medium text-white truncate">{tpl.name}</div>
+                                <div className="text-xs text-slate-400">
+                                  {t(('game_' + tpl.game_type) as TranslationKey)}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="btn-outline text-xs !py-1.5 !px-3 min-h-[34px] inline-flex items-center gap-1.5 shrink-0"
+                                disabled={!!busy}
+                                onClick={() => seedTemplate(tpl)}
+                              >
+                                <Upload size={12} />
+                                <span>Lisa</span>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
+          )}
 
-            <div className="pt-3 border-t border-white/10 space-y-2">
-              <h3 className="text-xs font-semibold text-white/75 uppercase tracking-wider">
-                Andmete jaotus mängude kaupa:
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {GAME_TYPES.map((g) => (
-                  <div
-                    key={g}
-                    className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs"
-                  >
-                    <span className="flex items-center gap-1 text-white/80 truncate">
-                      <span>{GAME_META[g]?.emoji}</span>
-                      <span className="truncate">{t(('game_' + g) as TranslationKey)}</span>
-                    </span>
-                    <span className="font-mono font-bold text-gold shrink-0 ml-2">
-                      {counts[g] || 0}
+          {/* TAB 2: GAME SETTINGS */}
+          {activeTab === 'settings' && <AdminGameSettings />}
+
+          {/* TAB 3: AI SETTINGS */}
+          {activeTab === 'ai' && <AdminAiSettingsCard />}
+
+          {/* TAB 4: SOUNDS */}
+          {activeTab === 'sounds' && <AdminSounds />}
+
+          {/* TAB 5: SYSTEM */}
+          {activeTab === 'system' && (
+            <div className="space-y-6">
+              <ChangePasswordCard warn={weakPassword} />
+
+              <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+                <div className="px-5 py-4 sm:px-6 border-b border-white/[0.06]">
+                  <h3 className="font-display text-base font-semibold text-white">Süsteemi ülevaade</h3>
+                </div>
+
+                <div className="divide-y divide-white/[0.06]">
+                  <div className="px-5 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm">
+                    <span className="text-slate-400">Andmebaasi aadress</span>
+                    <code className="text-slate-200 font-mono text-xs break-all">{pb.baseUrl}</code>
+                  </div>
+                  <div className="px-5 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm">
+                    <span className="text-slate-400">Administraator</span>
+                    <span className="text-emerald-400 font-mono text-xs">
+                      {(pb.authStore.record as any)?.email || 'Aktiivne sessioon'}
                     </span>
                   </div>
-                ))}
+                  <div className="px-5 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-sm">
+                    <span className="text-slate-400 shrink-0">Null-ENV režiim</span>
+                    <span className="text-slate-300 text-xs leading-relaxed sm:text-right max-w-md">
+                      Andmed salvestuvad kausta <code className="text-slate-200">/app/data</code>, alamkaust tuvastatakse automaatselt ning turva- ja AI-seaded hallatakse siin paneelis.
+                    </span>
+                  </div>
+                  <div className="px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-medium text-white">Andmebaasi skeemi kontroll</div>
+                      <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
+                        Lisab puuduvad mängutüübid (<code className="text-slate-300">blitz</code>, <code className="text-slate-300">miljonar</code>, <code className="text-slate-300">kinnistu_deal</code>) ja kontrollib PocketBase’i serveriosa.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={syncDatabaseSchema}
+                      disabled={!!busy}
+                      className="btn-gold text-xs !py-2.5 !px-4 min-h-[40px] inline-flex items-center gap-1.5 shrink-0"
+                    >
+                      <Database size={14} />
+                      <span>{busy === 'sync-schema' ? 'Kontrollin…' : 'Paranda skeem'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+                <div className="px-5 py-4 sm:px-6 border-b border-white/[0.06]">
+                  <h3 className="font-display text-sm font-semibold text-white">Pakkide jaotus mängude kaupa</h3>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 border-b border-white/[0.06]">
+                  {GAME_TYPES.map((g) => (
+                    <div
+                      key={g}
+                      className="px-5 py-3 flex items-center justify-between gap-2 text-sm border-b border-white/[0.06] sm:odd:border-r-0"
+                    >
+                      <span className="text-slate-300 truncate">{t(('game_' + g) as TranslationKey)}</span>
+                      <span className="font-mono font-semibold text-gold tabular-nums shrink-0">
+                        {counts[g] || 0}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="px-5 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+                  <span>Peidetud algkomplektide mälu tühjendamine</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearHiddenTemplates()
+                      setMsg('Peidetud algkomplektide mälu on tühjendatud.')
+                    }}
+                    className="btn-outline text-xs !py-1.5 !px-3 min-h-[34px]"
+                  >
+                    Tühjenda mälu
+                  </button>
+                </div>
               </div>
             </div>
-
-            <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-white/50">
-              <span>Peidetud templiitide mälu tühjendamine:</span>
-              <button
-                type="button"
-                onClick={() => {
-                  clearHiddenTemplates()
-                  setMsg('✓ Peidetud kooditempliitide vahemälu tühjendatud!')
-                }}
-                className="btn-outline text-xs !py-1.5 !px-3"
-              >
-                Tühjenda vahemälu
-              </button>
-            </div>
-          </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

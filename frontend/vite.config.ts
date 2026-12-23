@@ -29,7 +29,7 @@ export default defineConfig(({ command, mode }) => {
         { translatePackWithGemini },
         { listAvailableGeminiModels },
         { generateContentWithGemini },
-        { getGlobalApiKey, getGlobalModel, setGlobalSettings },
+        { getAiKeyStatus, setGlobalSettings },
         { handleLocalPbRequest },
       ] = await Promise.all([
         import('./src/server/aiQuizHandler.ts'),
@@ -76,16 +76,20 @@ export default defineConfig(({ command, mode }) => {
         if (req.method === 'GET') {
           res.setHeader('Content-Type', 'application/json')
           res.statusCode = 200
-          res.end(JSON.stringify({ ok: true, key: getGlobalApiKey(), model: getGlobalModel() }))
+          res.end(JSON.stringify({ ok: true, ...getAiKeyStatus() }))
           return
         }
         if (req.method === 'POST') {
           const body = await readBody(req)
           const data = body ? JSON.parse(body) : {}
-          setGlobalSettings(data.key || '', data.model || 'gemini-2.5-flash')
+          setGlobalSettings({
+            key: typeof data.key === 'string' ? data.key.trim() : undefined,
+            model: typeof data.model === 'string' ? data.model.trim() : undefined,
+            clearKey: data.clearKey === true,
+          })
           res.setHeader('Content-Type', 'application/json')
           res.statusCode = 200
-          res.end(JSON.stringify({ ok: true }))
+          res.end(JSON.stringify({ ok: true, ...getAiKeyStatus() }))
         }
       })
 
@@ -153,6 +157,14 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     base,
+    experimental: {
+      renderBuiltUrl(filename: string, { hostType }: { hostType: 'js' | 'css' | 'html' }) {
+        if (hostType === 'js' || hostType === 'css') {
+          return { relative: true }
+        }
+        return '/' + filename.replace(/^\/+/, '')
+      },
+    },
     plugins: [react(), ...(command === 'serve' ? [devApiPlugin] : [])],
     resolve: {
       alias: {

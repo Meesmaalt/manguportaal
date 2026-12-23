@@ -14,6 +14,19 @@ import {
   X,
   RotateCcw,
   Trophy,
+  Bell,
+  Volume2,
+  Megaphone,
+  Drum,
+  AlertTriangle,
+  Eye,
+  EyeOff,
+  Skull,
+  ChevronLeft,
+  ChevronRight,
+  Keyboard,
+  ArrowLeftRight,
+  Award,
 } from 'lucide-react'
 import { playSound, sounds, createBgm, playFx } from '@/lib/audio'
 import GameToolbar from '@/components/GameToolbar'
@@ -59,11 +72,15 @@ export default function RoosidesodaHost({
 
   const { t } = useI18n()
   const rounds = packData?.rounds || []
-  const round = rounds[currentRoundIdx]
-  const finished = currentRoundIdx >= rounds.length && rounds.length > 0
+  const round = !state.showResults ? rounds[currentRoundIdx] : undefined
+  const activeMult = (state.roundMultipliers && state.roundMultipliers[currentRoundIdx]) || round?.multiplier || 1
 
   const roundPhase = state.roundPhase || 'main'
-  const stealTeam = state.stealTeam ?? (activeTeam === 0 ? 1 : 0)
+  const fallbackOtherTeam = teams.length > 1 ? (activeTeam + 1) % teams.length : 0
+  const stealTeam =
+    typeof state.stealTeam === 'number' && state.stealTeam < teams.length
+      ? state.stealTeam
+      : fallbackOtherTeam
   const turnTimer = state.turnTimer || null
 
   const [musicOn, setMusicOn] = useState(false)
@@ -72,9 +89,11 @@ export default function RoosidesodaHost({
   const [pulseTeam, setPulseTeam] = useState<number | null>(null)
   const [timerRemaining, setTimerRemaining] = useState<number | null>(null)
   const [showBuzzQr, setShowBuzzQr] = useState(false)
+  const [showShortcuts, setShowShortcuts] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
   const [animatingBank, setAnimatingBank] = useState<{ amount: number; toTeam: number } | null>(null)
 
-  const lastConfetti = useRef(0)
+  const lastConfetti = useRef(confettiAt || 0)
   const bgmRef = useRef<ReturnType<typeof createBgm> | null>(null)
   const lastTimerTickRef = useRef<number | null>(null)
   const lastBuzzRef = useRef<number>(state.buzz?.at || 0)
@@ -84,7 +103,6 @@ export default function RoosidesodaHost({
   const awardingRef = useRef(false)
   const keyActionsRef = useRef<{
     toggleMusic: () => void
-    resetGame: () => void
     awardBank: () => void
     revealRemaining: () => void
     triggerSoundFx: (fx: 'applause' | 'drumroll' | 'ding' | 'buzz' | 'victory' | 'duplicate') => void
@@ -96,9 +114,10 @@ export default function RoosidesodaHost({
     addStrike: () => void
     removeStrike: () => void
     reveal: (idx: number) => void
+    nextRound: () => void
+    prevRound: () => void
   }>({
     toggleMusic: () => {},
-    resetGame: () => {},
     awardBank: () => {},
     revealRemaining: () => {},
     triggerSoundFx: () => {},
@@ -110,11 +129,22 @@ export default function RoosidesodaHost({
     addStrike: () => {},
     removeStrike: () => {},
     reveal: () => {},
+    nextRound: () => {},
+    prevRound: () => {},
   })
 
   const currentSettings = (state as any).gameSettings || getGameSettings('roosidesoda')
   const activeFont = (state as any).displayFont || currentSettings.displayFont || 'cinzel'
   const activeFontFamily = getFontCssFamily(activeFont)
+
+  function cancelPendingBankAward() {
+    if (bankTimeoutRef.current) {
+      window.clearTimeout(bankTimeoutRef.current)
+      bankTimeoutRef.current = null
+    }
+    awardingRef.current = false
+    setAnimatingBank(null)
+  }
 
   useEffect(() => {
     if (isHost) return
@@ -128,7 +158,7 @@ export default function RoosidesodaHost({
   }, [confettiAt, isHost, sfxOn])
 
   useEffect(() => {
-    bgmRef.current = createBgm(sounds.roosBgm, 0.28)
+    bgmRef.current = createBgm(() => sounds.roosBgm, 0.28)
     return () => {
       bgmRef.current?.pause()
       if (dupTimeoutRef.current) window.clearTimeout(dupTimeoutRef.current)
@@ -136,20 +166,23 @@ export default function RoosidesodaHost({
     }
   }, [])
 
-  // Close QR modal on Escape
+  // Close modals / inline confirm on Escape
   useEffect(() => {
-    if (!showBuzzQr) return
+    if (!showBuzzQr && !confirmReset) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowBuzzQr(false)
+      if (e.key === 'Escape') {
+        setShowBuzzQr(false)
+        setConfirmReset(false)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [showBuzzQr])
+  }, [showBuzzQr, confirmReset])
 
   // Auto-hide strike overlay (reset timer on consecutive strikes)
   useEffect(() => {
     if (!showStrikeOverlay) return
-    const timer = window.setTimeout(() => update({ showStrikeOverlay: false }), 1400)
+    const timer = window.setTimeout(() => update({ showStrikeOverlay: false }), 1300)
     return () => window.clearTimeout(timer)
   }, [showStrikeOverlay, strikes])
 
@@ -159,7 +192,7 @@ export default function RoosidesodaHost({
     const at = state.lastBankAdded.at
     const timer = window.setTimeout(() => {
       update((prev) => (prev.lastBankAdded?.at === at ? { ...prev, lastBankAdded: null } : prev))
-    }, 2000)
+    }, 1800)
     return () => window.clearTimeout(timer)
   }, [state.lastBankAdded?.at])
 
@@ -223,20 +256,16 @@ export default function RoosidesodaHost({
     const buzzedName: string = b.name || ''
     const lowerBuzz = buzzedName.toLowerCase()
     let detectedTeam = 0
-    if (
-      teams[1] &&
-      (lowerBuzz.includes(`[${teams[1].name.toLowerCase()}]`) ||
-        lowerBuzz.includes(teams[1].name.toLowerCase()) ||
-        buzzedName.includes('[Meeskond 2]'))
-    ) {
-      detectedTeam = 1
-    } else if (
-      teams[0] &&
-      (lowerBuzz.includes(`[${teams[0].name.toLowerCase()}]`) ||
-        lowerBuzz.includes(teams[0].name.toLowerCase()) ||
-        buzzedName.includes('[Meeskond 1]'))
-    ) {
-      detectedTeam = 0
+    for (let i = 0; i < teams.length; i++) {
+      const tName = teams[i].name.toLowerCase()
+      if (
+        lowerBuzz.includes(`[${tName}]`) ||
+        (tName && lowerBuzz.includes(tName)) ||
+        buzzedName.includes(`[Meeskond ${i + 1}]`)
+      ) {
+        detectedTeam = i
+        break
+      }
     }
 
     if (sfxOn) try { playFx('ding') } catch {}
@@ -306,7 +335,7 @@ export default function RoosidesodaHost({
   }
 
   function handleFaceoffBuzzer(teamIdx: number) {
-    if (!isHost || roundPhase !== 'faceoff') return
+    if (!isHost || roundPhase !== 'faceoff' || teamIdx >= teams.length) return
     if (sfxOn) try { playFx('ding') } catch {}
     update({
       faceoffWinner: teamIdx,
@@ -315,57 +344,6 @@ export default function RoosidesodaHost({
       soundEffectTrigger: { type: 'ding', at: Date.now() },
     })
   }
-
-  // Host keyboard shortcuts (via ref to prevent stale closures)
-  useEffect(() => {
-    if (!isHost) return
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null
-      if (
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT' ||
-        target?.isContentEditable
-      ) {
-        return
-      }
-      if (aiModalOpen || showBuzzQr) return
-      if (state.finalPhase && state.finalPhase !== 'none') return
-
-      const k = e.key.toLowerCase()
-      const mod = e.ctrlKey || e.metaKey || e.altKey
-      if (k === 'm' && !mod) keyActionsRef.current.toggleMusic()
-      else if (k === 'r' && e.shiftKey && !mod) {
-        e.preventDefault()
-        keyActionsRef.current.resetGame()
-      } else if (k === 'b' && !mod) keyActionsRef.current.awardBank()
-      else if (k === 'o' && !mod) keyActionsRef.current.revealRemaining()
-      else if (k === 'a' && !mod) keyActionsRef.current.triggerSoundFx('applause')
-      else if (k === 'j' && !mod) keyActionsRef.current.triggerDuplicateAlert()
-      else if (k === 'd' && !mod) keyActionsRef.current.triggerSoundFx('drumroll')
-      else if (k === 'z' && !mod && roundPhase === 'faceoff') keyActionsRef.current.handleFaceoffBuzzer(0)
-      else if (k === 'x' && !mod && roundPhase === 'faceoff') keyActionsRef.current.handleFaceoffBuzzer(1)
-      else if (k === 's' && !mod) {
-        if (roundPhase === 'steal') keyActionsRef.current.resolveSteal(true)
-        else keyActionsRef.current.switchTeam()
-      } else if (k === 't' && !mod) {
-        if (e.shiftKey) keyActionsRef.current.startTurnTimer(10)
-        else keyActionsRef.current.startTurnTimer(5)
-      } else if (e.code === 'Space' && !e.repeat && !mod) {
-        e.preventDefault()
-        if (e.shiftKey) keyActionsRef.current.removeStrike()
-        else if (roundPhase === 'main') keyActionsRef.current.addStrike()
-      } else if (!mod) {
-        const num = parseInt(e.key, 10)
-        if (!isNaN(num) && num >= 1 && num <= (round?.answers.length || 0)) {
-          e.preventDefault()
-          keyActionsRef.current.reveal(num - 1)
-        }
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isHost, roundPhase, round?.answers.length, aiModalOpen, showBuzzQr, state.finalPhase])
 
   function sfx(src: string) {
     if (sfxOn) playSound(src, 0.85)
@@ -383,9 +361,8 @@ export default function RoosidesodaHost({
   }
 
   function reveal(idx: number) {
-    if (!isHost || !round) return
-    const mult = round.multiplier || 1
-    const pts = round.answers[idx].points * mult
+    if (!isHost || !round || !round.answers[idx]) return
+    const pts = round.answers[idx].points * activeMult
 
     if (revealed.includes(idx)) {
       update((prev) => ({
@@ -407,13 +384,34 @@ export default function RoosidesodaHost({
     }
   }
 
+  function setRoundMultiplier(mult: number) {
+    if (!isHost || !round) return
+    const oldMult = activeMult
+    if (oldMult === mult) return
+    const revealedBaseSum = revealed.reduce((sum, i) => sum + (round.answers[i]?.points || 0), 0)
+    update((prev) => ({
+      ...prev,
+      roundMultipliers: { ...(prev.roundMultipliers || {}), [currentRoundIdx]: mult },
+      bank: revealedBaseSum * mult,
+    }))
+  }
+
   function addStrike() {
     if (!isHost) return
-    const next = Math.min(3, strikes + 1)
     sfx(sounds.roosError)
 
+    if (roundPhase === 'steal') {
+      update({
+        showStrikeOverlay: true,
+        turnTimer: null,
+        soundEffectTrigger: { type: 'buzz', at: Date.now() },
+      })
+      return
+    }
+
+    const next = Math.min(3, strikes + 1)
     if (next >= 3 && roundPhase === 'main') {
-      const otherTeam = activeTeam === 0 ? 1 : 0
+      const otherTeam = teams.length > 1 ? (activeTeam + 1) % teams.length : 0
       update({
         strikes: 3,
         showStrikeOverlay: true,
@@ -438,6 +436,7 @@ export default function RoosidesodaHost({
 
   function resolveSteal(success: boolean) {
     if (!isHost) return
+    cancelPendingBankAward()
     const winningTeamIdx = success ? stealTeam : activeTeam
     setPulseTeam(winningTeamIdx)
     window.setTimeout(() => setPulseTeam(null), 900)
@@ -450,9 +449,12 @@ export default function RoosidesodaHost({
     }
 
     update((prev) => {
-      const awardTo = success
-        ? (prev.stealTeam ?? (prev.activeTeam === 0 ? 1 : 0))
-        : prev.activeTeam
+      const fallback = prev.teams.length > 1 ? (prev.activeTeam + 1) % prev.teams.length : 0
+      const targetSteal =
+        typeof prev.stealTeam === 'number' && prev.stealTeam < prev.teams.length
+          ? prev.stealTeam
+          : fallback
+      const awardTo = success ? targetSteal : prev.activeTeam
       return {
         ...prev,
         teams: prev.teams.map((tm, i) =>
@@ -471,11 +473,12 @@ export default function RoosidesodaHost({
 
   function cancelSteal() {
     if (!isHost) return
-    update({ roundPhase: 'main', strikes: 2 })
+    update({ roundPhase: 'main', strikes: Math.min(strikes, 2) })
   }
 
   function startFaceoff() {
     if (!isHost) return
+    cancelPendingBankAward()
     update({
       roundPhase: 'faceoff',
       faceoffWinner: null,
@@ -488,16 +491,16 @@ export default function RoosidesodaHost({
   }
 
   function setFaceoffWinner(teamIdx: number) {
-    if (!isHost) return
-    try { playFx('ding') } catch {}
+    if (!isHost || teamIdx >= teams.length) return
+    if (sfxOn) try { playFx('ding') } catch {}
     update({ faceoffWinner: teamIdx })
   }
 
   function chooseFaceoffAction(play: boolean) {
     if (!isHost) return
     const winner = state.faceoffWinner ?? activeTeam
-    const chosenActive = play ? winner : (winner === 0 ? 1 : 0)
-    try { playFx('reveal') } catch {}
+    const chosenActive = play ? winner : (teams.length > 1 ? (winner + 1) % teams.length : winner)
+    if (sfxOn) try { playFx('reveal') } catch {}
     update({
       roundPhase: 'main',
       activeTeam: chosenActive,
@@ -509,8 +512,10 @@ export default function RoosidesodaHost({
     if (!isHost || bank === 0 || awardingRef.current) return
     awardingRef.current = true
     const targetTeam = activeTeam
+    const capturedRoundIdx = currentRoundIdx
+    const capturedAmount = bank
     setPulseTeam(targetTeam)
-    setAnimatingBank({ amount: bank, toTeam: targetTeam })
+    setAnimatingBank({ amount: capturedAmount, toTeam: targetTeam })
     if (sfxOn) try { playFx('deal_coins') } catch {}
 
     bankTimeoutRef.current = window.setTimeout(() => {
@@ -520,20 +525,24 @@ export default function RoosidesodaHost({
       confettiBurst({ particleCount: 140, spread: 75, y: 0.58 })
       setPulseTeam(null)
       setAnimatingBank(null)
-      update((prev) => ({
-        ...prev,
-        teams: prev.teams.map((tm, i) =>
-          i === targetTeam ? { ...tm, score: tm.score + prev.bank } : tm
-        ),
-        bank: 0,
-        strikes: 0,
-        roundPhase: 'main',
-        turnTimer: null,
-        buzz: null,
-        lastBankAdded: null,
-        confettiAt: Date.now(),
-      }))
-    }, 600)
+      update((prev) => {
+        if (prev.currentRoundIdx !== capturedRoundIdx || prev.bank === 0) return prev
+        const pts = Math.min(capturedAmount, prev.bank)
+        return {
+          ...prev,
+          teams: prev.teams.map((tm, i) =>
+            i === targetTeam ? { ...tm, score: tm.score + pts } : tm
+          ),
+          bank: Math.max(0, prev.bank - pts),
+          strikes: 0,
+          roundPhase: 'main',
+          turnTimer: null,
+          buzz: null,
+          lastBankAdded: null,
+          confettiAt: Date.now(),
+        }
+      })
+    }, 520)
   }
 
   function resetRoundFields() {
@@ -552,28 +561,41 @@ export default function RoosidesodaHost({
       turnTimer: null,
       showStrikeOverlay: false,
       duplicateAlert: false,
+      showResults: false,
     }
+  }
+
+  function jumpToRound(idx: number) {
+    if (!isHost || idx < 0 || idx >= rounds.length) return
+    cancelPendingBankAward()
+    update({
+      currentRoundIdx: idx,
+      ...resetRoundFields(),
+    })
   }
 
   function nextRound() {
     if (!isHost || currentRoundIdx >= rounds.length - 1) return
-    update({
-      currentRoundIdx: currentRoundIdx + 1,
-      ...resetRoundFields(),
-    })
+    jumpToRound(currentRoundIdx + 1)
   }
 
   function prevRound() {
     if (!isHost || currentRoundIdx <= 0) return
-    update({
-      currentRoundIdx: currentRoundIdx - 1,
-      ...resetRoundFields(),
-    })
+    jumpToRound(currentRoundIdx - 1)
   }
 
   function switchTeam() {
-    if (!isHost) return
-    update({ activeTeam: activeTeam === 0 ? 1 : 0, strikes: 0, roundPhase: 'main' })
+    if (!isHost || teams.length <= 1) return
+    update({
+      activeTeam: (activeTeam + 1) % teams.length,
+      strikes: 0,
+      roundPhase: 'main',
+    })
+  }
+
+  function selectActiveTeam(idx: number) {
+    if (!isHost || idx < 0 || idx >= teams.length || idx === activeTeam) return
+    update({ activeTeam: idx })
   }
 
   function adjustScore(teamIdx: number, delta: number) {
@@ -594,15 +616,10 @@ export default function RoosidesodaHost({
     }))
   }
 
-  function resetGame() {
+  function executeResetGame() {
     if (!isHost) return
-    if (!confirm(t('toolbarReset') + '?')) return
-    if (bankTimeoutRef.current) {
-      window.clearTimeout(bankTimeoutRef.current)
-      bankTimeoutRef.current = null
-      awardingRef.current = false
-    }
-    setAnimatingBank(null)
+    setConfirmReset(false)
+    cancelPendingBankAward()
     update((prev) => ({
       ...prev,
       teams: prev.teams.map((tm) => ({ ...tm, score: 0 })),
@@ -610,6 +627,7 @@ export default function RoosidesodaHost({
       activeTeam: 0,
       suddenDeath: false,
       hideQuestionFromTv: false,
+      roundMultipliers: {},
       finalPhase: 'none',
       finalTimerEndsAt: undefined,
       p1: undefined,
@@ -620,10 +638,77 @@ export default function RoosidesodaHost({
     }))
   }
 
+  function showPodium() {
+    if (!isHost) return
+    cancelPendingBankAward()
+    confettiBurst({ particleCount: 180, spread: 85, y: 0.5 })
+    if (sfxOn) try { playFx('victory') } catch {}
+    update({
+      showResults: true,
+      confettiAt: Date.now(),
+      soundEffectTrigger: { type: 'victory', at: Date.now() },
+    })
+  }
+
+  // Host keyboard shortcuts (via ref to prevent stale closures)
+  useEffect(() => {
+    if (!isHost) return
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return
+      }
+      if (aiModalOpen || showBuzzQr || confirmReset) return
+      if (state.finalPhase && state.finalPhase !== 'none') return
+      if (state.showResults) return
+
+      const k = e.key.toLowerCase()
+      const mod = e.ctrlKey || e.metaKey || e.altKey
+      if (mod) return
+
+      if (k === 'm') keyActionsRef.current.toggleMusic()
+      else if (k === 'b') keyActionsRef.current.awardBank()
+      else if (k === 'o') keyActionsRef.current.revealRemaining()
+      else if (k === 'a') keyActionsRef.current.triggerSoundFx('applause')
+      else if (k === 'j') keyActionsRef.current.triggerDuplicateAlert()
+      else if (k === 'd') keyActionsRef.current.triggerSoundFx('drumroll')
+      else if (k === 'z' && roundPhase === 'faceoff') keyActionsRef.current.handleFaceoffBuzzer(0)
+      else if (k === 'x' && roundPhase === 'faceoff') keyActionsRef.current.handleFaceoffBuzzer(1)
+      else if (k === 's') {
+        if (roundPhase === 'steal') keyActionsRef.current.resolveSteal(true)
+        else keyActionsRef.current.switchTeam()
+      } else if (k === 't') {
+        keyActionsRef.current.startTurnTimer(e.shiftKey ? 10 : 5)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        keyActionsRef.current.nextRound()
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        keyActionsRef.current.prevRound()
+      } else if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault()
+        if (e.shiftKey) keyActionsRef.current.removeStrike()
+        else keyActionsRef.current.addStrike()
+      } else {
+        const num = parseInt(e.key, 10)
+        if (!isNaN(num) && num >= 1 && num <= (round?.answers.length || 0)) {
+          e.preventDefault()
+          keyActionsRef.current.reveal(num - 1)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isHost, roundPhase, round?.answers.length, aiModalOpen, showBuzzQr, confirmReset, state.finalPhase, state.showResults])
+
   // Keep latest handlers wired for keyboard listener
   keyActionsRef.current = {
     toggleMusic,
-    resetGame,
     awardBank,
     revealRemaining,
     triggerSoundFx,
@@ -635,11 +720,20 @@ export default function RoosidesodaHost({
     addStrike,
     removeStrike,
     reveal,
+    nextRound,
+    prevRound,
   }
 
-  const topScore = teams.length > 0 ? Math.max(...teams.map((tm) => tm.score)) : 0
-  const winners = teams.filter((tm) => tm.score === topScore)
+  const rankedTeams = [...teams]
+    .map((tm, idx) => ({ ...tm, idx }))
+    .sort((a, b) => b.score - a.score)
+  const topScore = rankedTeams[0]?.score ?? 0
+  const winners = rankedTeams.filter((tm) => tm.score === topScore)
   const isTie = winners.length > 1
+  const maxAnswerPoints = round?.answers?.length
+    ? Math.max(...round.answers.map((a) => a.points || 0), 1)
+    : 1
+  const hasFinalQuestions = Boolean(packData?.finalRound && packData.finalRound.length > 0)
 
   if (state.finalPhase && state.finalPhase !== 'none') {
     return (
@@ -659,17 +753,28 @@ export default function RoosidesodaHost({
     <GameShowFrame display={!isHost} title={t('game_roosidesoda').toUpperCase()} hasSessionBg={!!(state as any).bgMedia?.dataUrl}>
       {isHost && (
         <GameToolbar
-          onReset={resetGame}
+          onReset={() => setConfirmReset(true)}
           gameActions={
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={() => setAiModalOpen(true)}
-                className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 border-gold text-gold bg-gold/10 hover:bg-gold hover:text-black font-semibold transition"
-                title="Loo või täienda küsimusi tehisintellektiga"
+                className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 border-gold/60 text-gold bg-gold/10 hover:bg-gold hover:text-black font-semibold transition whitespace-nowrap"
+                title="Loo või täienda küsimusi AI-ga"
               >
                 <Sparkles size={13} />
                 <span>Loo AI-ga</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowShortcuts((v) => !v)}
+                className={`btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 whitespace-nowrap ${
+                  showShortcuts ? 'border-gold/60 text-gold bg-gold/10' : 'text-white/60'
+                }`}
+                title="Kuva või peida kiirklahvid"
+              >
+                <Keyboard size={13} />
+                <span>Klahvid</span>
               </button>
             </div>
           }
@@ -681,10 +786,15 @@ export default function RoosidesodaHost({
                 teams: [...prev.teams, { name: `Meeskond ${prev.teams.length + 1}`, score: 0 }],
               })),
             onRemoveTeam: () =>
-              update((prev) => ({
-                ...prev,
-                teams: prev.teams.length > 1 ? prev.teams.slice(0, -1) : prev.teams,
-              })),
+              update((prev) => {
+                if (prev.teams.length <= 1) return prev
+                const nextTeams = prev.teams.slice(0, -1)
+                return {
+                  ...prev,
+                  teams: nextTeams,
+                  activeTeam: Math.min(prev.activeTeam, nextTeams.length - 1),
+                }
+              }),
             onAdjustScore: (idx, delta) => adjustScore(idx, delta),
             onRenameTeam: (idx, name) => renameTeam(idx, name),
           }}
@@ -717,142 +827,211 @@ export default function RoosidesodaHost({
         />
       )}
 
+      {/* INLINE RESET CONFIRM */}
+      {isHost && confirmReset && (
+        <div className="max-w-xl mx-auto mb-4 p-3.5 rounded-xl bg-accent-red/15 border border-accent-red/45 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-white font-medium">
+            Kas alustada kogu mäng nullist? Punktid ja avatud vastused lähtestatakse.
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={executeResetGame}
+              className="text-xs font-bold bg-accent-red text-white px-3.5 py-2 rounded-lg hover:opacity-90 whitespace-nowrap"
+            >
+              Jah, lähtesta
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(false)}
+              className="btn-outline text-xs !py-2 !px-3 whitespace-nowrap"
+            >
+              Tühista
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         id="game-scale-root"
         data-display-font={activeFont}
         style={{ '--font-display': activeFontFamily } as React.CSSProperties}
-        className={`relative transition-all duration-200 ${
-          showStrikeOverlay ? 'animate-[shake_0.4s_ease-in-out]' : ''
-        }`}
+        className={`relative max-w-5xl mx-auto px-2 pb-6 ${showStrikeOverlay ? 'roos-shake' : ''}`}
       >
-        <h1 className="font-display text-center text-3xl md:text-5xl font-black text-gold mb-3 tracking-[0.1em]">
+        <h1 className="font-display text-center text-3xl md:text-5xl font-black text-gold mb-3 tracking-[0.08em]">
           {t('game_roosidesoda').toUpperCase()}
         </h1>
 
-        {!round ? (
-          <div className="text-center py-16 space-y-5">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-gold/10 border border-gold/30 flex items-center justify-center text-gold">
-              <Trophy size={28} />
-            </div>
-            <p className="font-display text-3xl text-gold">{t('gameComplete')}</p>
-            {winners.length > 0 && (
-              <p className="text-xl text-white">
-                {isTie ? 'Viik' : t('winner')}:{' '}
-                <span className="text-gold font-black">{winners.map((w) => w.name).join(' · ')}</span>{' '}
-                <span className="tabular-nums text-white/70">({topScore} p)</span>
-              </p>
-            )}
+        {rounds.length === 0 ? (
+          <div className="text-center py-16 space-y-4">
+            <p className="text-white/70 text-lg">Selles pakis pole veel ühtegi vooru.</p>
             {isHost && (
-              <button type="button" onClick={resetGame} className="btn-gold">
-                {t('playAgain')}
+              <button type="button" onClick={() => setAiModalOpen(true)} className="btn-gold inline-flex items-center gap-2">
+                <Sparkles size={16} />
+                <span>Loo voorud AI-ga</span>
               </button>
+            )}
+          </div>
+        ) : !round ? (
+          /* PODIUM / FINAL RESULTS */
+          <div className="max-w-2xl mx-auto py-8 md:py-14 space-y-6 text-center">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-gold/10 border border-gold/35 flex items-center justify-center text-gold">
+              <Trophy size={32} />
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-[0.28em] text-gold/70 mb-1.5">
+                {t('gameComplete')}
+              </p>
+              {winners.length > 0 && (
+                <h2 className="font-display text-3xl md:text-5xl font-black text-white">
+                  {isTie ? 'Viik' : t('winner')}:{' '}
+                  <span className="text-gold">{winners.map((w) => w.name).join(' · ')}</span>
+                </h2>
+              )}
+              <p className="text-white/55 text-sm mt-2 tabular-nums">Parim tulemus: {topScore} punkti</p>
+            </div>
+
+            <div className="space-y-2.5 text-left max-w-md mx-auto">
+              {rankedTeams.map((tm, rIdx) => {
+                const isWinner = tm.score === topScore
+                return (
+                  <div
+                    key={tm.idx}
+                    className={`flex items-center justify-between px-5 py-3.5 rounded-xl border ${
+                      isWinner
+                        ? 'bg-gold/10 border-gold/55 text-white'
+                        : 'bg-[#0d1626] border-white/10 text-white/80'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-mono text-sm text-gold/75 w-6 tabular-nums">#{rIdx + 1}</span>
+                      <span className="font-display font-bold text-lg truncate">{tm.name}</span>
+                    </div>
+                    <span className="font-display font-black text-2xl text-gold tabular-nums shrink-0">
+                      {tm.score}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+
+            {isHost && (
+              <div className="flex flex-wrap justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => update({ showResults: false, currentRoundIdx: Math.min(currentRoundIdx, rounds.length - 1) })}
+                  className="btn-outline px-5 py-2.5 whitespace-nowrap"
+                >
+                  Tagasi mängulauale
+                </button>
+                {hasFinalQuestions && (
+                  <button
+                    type="button"
+                    onClick={() => update({ showResults: false, finalPhase: 'intro' })}
+                    className="btn-gold px-6 py-2.5 inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Sparkles size={15} />
+                    <span>Suur Finaal</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="btn-outline px-5 py-2.5 whitespace-nowrap"
+                >
+                  {t('playAgain')}
+                </button>
+              </div>
             )}
           </div>
         ) : (
           <>
-            {/* Round Title & Multiplier */}
-            <div className="text-center mb-5">
-              <div className="font-display text-xl md:text-2xl text-gold/90 font-bold flex items-center justify-center gap-3 flex-wrap">
-                <span>{round.title}</span>
-                <span className="text-xs font-mono font-bold uppercase tracking-[0.18em] text-gold/80">
-                  {round.multiplier || 1}× punktid
-                </span>
-                {(round.multiplier || 1) >= 3 && (
-                  <span className="text-[11px] uppercase font-bold tracking-[0.18em] text-accent-red">
-                    Kolmekordne
-                  </span>
-                )}
-                {state.suddenDeath && (
-                  <span className="text-[11px] uppercase font-bold tracking-[0.18em] text-rose-400">
-                    Äkksurm
-                  </span>
-                )}
-              </div>
-
-              {/* Question Text or Host Oral Prompt */}
-              {!isHost && state.hideQuestionFromTv ? (
-                <div className="py-4 px-6 rounded-xl bg-black/35 border border-white/10 max-w-xl mx-auto mt-3">
-                  <p className="text-gold/85 font-display text-lg sm:text-xl font-bold">
-                    Saatejuht esitab küsimuse suuliselt...
-                  </p>
-                </div>
-              ) : (
-                <p className="text-white text-lg md:text-2xl mt-2.5 max-w-2xl mx-auto font-semibold leading-snug">
-                  {round.question}
-                </p>
-              )}
-
-              <p className="text-white/40 text-xs mt-2 font-mono tabular-nums">
-                Voor {currentRoundIdx + 1} / {rounds.length}
-              </p>
-            </div>
-
-            {/* HOST SOUNDBOARD BAR */}
+            {/* HOST ROUND STEPPER & LIVE MULTIPLIER */}
             {isHost && (
-              <div className="flex flex-wrap items-center justify-center gap-1.5 p-2 rounded-2xl bg-black/40 border border-white/10 mb-5 max-w-2xl mx-auto shadow-inner">
-                <span className="text-[10px] uppercase font-bold text-gold/60 px-2 tracking-wider">
-                  Helipult:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => triggerSoundFx('applause')}
-                  className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold"
-                  title="Publiku ovatsioon (Kiirklahv: A)"
-                >
-                  <span>👏</span>
-                  <span>Aplaus</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerSoundFx('drumroll')}
-                  className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold"
-                  title="Pinge enne avamist (Kiirklahv: D)"
-                >
-                  <span>🥁</span>
-                  <span>Põrin</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerSoundFx('ding')}
-                  className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1 hover:border-accent-cyan hover:text-accent-cyan"
-                  title="Kell"
-                >
-                  <span>🔔</span>
-                  <span>Kell</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerSoundFx('buzz')}
-                  className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1 border-accent-red/40 text-accent-red hover:bg-accent-red/10"
-                  title="Vale vastuse signaal"
-                >
-                  <span>✕</span>
-                  <span>Buzzer</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerSoundFx('victory')}
-                  className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1 border-gold/40 text-gold hover:bg-gold/10"
-                  title="Võidufanfaar"
-                >
-                  <span>🎺</span>
-                  <span>Fanfaar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={triggerDuplicateAlert}
-                  className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1 border-amber-500/50 text-amber-300 hover:bg-amber-500/10 font-bold"
-                  title="Korduv / Juba öeldud vastus (Kiirklahv: J)"
-                >
-                  <span>⚠️</span>
-                  <span>Juba laual!</span>
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 max-w-4xl mx-auto mb-4 px-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {rounds.map((r, rIdx) => {
+                    const active = rIdx === currentRoundIdx
+                    const mult = (state.roundMultipliers && state.roundMultipliers[rIdx]) || r.multiplier || 1
+                    return (
+                      <button
+                        key={rIdx}
+                        type="button"
+                        onClick={() => jumpToRound(rIdx)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition whitespace-nowrap border ${
+                          active
+                            ? 'bg-gold text-black border-gold'
+                            : 'bg-white/5 text-white/70 border-white/10 hover:border-gold/40 hover:text-white'
+                        }`}
+                        title={r.title || `Voor ${rIdx + 1}`}
+                      >
+                        {rIdx + 1}{mult > 1 ? ` (${mult}×)` : ''}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg border border-white/10">
+                  {[1, 2, 3].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setRoundMultiplier(m)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold transition whitespace-nowrap ${
+                        activeMult === m
+                          ? 'bg-gold text-black'
+                          : 'text-white/60 hover:text-white'
+                      }`}
+                      title={`Sea vooru kordaja ${m}×`}
+                    >
+                      {m}×
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
+            {/* ROUND HEADER & QUESTION */}
+            <div className="text-center mb-5 max-w-3xl mx-auto">
+              <div className="flex items-center justify-center gap-2 text-xs md:text-sm text-gold/80 font-medium mb-2 flex-wrap">
+                <span className="font-display font-bold text-gold/95 text-base md:text-lg">{round.title}</span>
+                <span aria-hidden="true" className="text-white/30">·</span>
+                <span className="font-mono tabular-nums">Voor {currentRoundIdx + 1} / {rounds.length}</span>
+                {activeMult > 1 && (
+                  <>
+                    <span aria-hidden="true" className="text-white/30">·</span>
+                    <span className={`font-bold ${activeMult >= 3 ? 'text-accent-red' : 'text-amber-300'}`}>
+                      {activeMult}× punktid
+                    </span>
+                  </>
+                )}
+                {state.suddenDeath && (
+                  <>
+                    <span aria-hidden="true" className="text-white/30">·</span>
+                    <span className="font-bold text-rose-400">Äkksurm</span>
+                  </>
+                )}
+              </div>
+
+              {!isHost && state.hideQuestionFromTv ? (
+                <div className="py-5 px-6 rounded-xl bg-black/35 border border-white/10 max-w-xl mx-auto mt-2">
+                  <p className="text-gold/85 font-display text-lg sm:text-xl font-bold">
+                    Saatejuht esitab küsimuse suuliselt…
+                  </p>
+                </div>
+              ) : (
+                <p
+                  className={`text-white font-semibold leading-snug max-w-3xl mx-auto ${
+                    isHost ? 'text-lg md:text-2xl' : 'text-2xl md:text-4xl'
+                  }`}
+                >
+                  {round.question}
+                </p>
+              )}
+            </div>
+
             {/* FACE-OFF BANNER */}
             {roundPhase === 'faceoff' && (
-              <div className="mb-6 p-4 md:p-5 rounded-2xl bg-[#0d1626] border border-gold/40 text-center max-w-3xl mx-auto">
+              <div className="mb-5 p-4 md:p-5 rounded-2xl bg-[#0d1626] border border-gold/40 text-center max-w-3xl mx-auto">
                 <div className="inline-flex items-center gap-1.5 text-gold font-display font-bold text-xs uppercase tracking-[0.2em] mb-1">
                   <Flame size={13} className="text-amber-400" />
                   <span>Vooru algusduell</span>
@@ -861,15 +1040,15 @@ export default function RoosidesodaHost({
                   Mõlema meeskonna esindajad laua juurde
                 </h3>
                 <p className="text-white/60 text-xs sm:text-sm mt-1 max-w-xl mx-auto">
-                  Kiirem nupuvajutaja vastab esimesena. Kõrgema vastuse pakkuja otsustab: mängime ise või anname vastastele.
+                  Kiirem vastab esimesena. Kõrgema vastuse pakkuja otsustab: mängime ise või anname vastastele.
                 </p>
 
                 {typeof state.faceoffBuzzerTeam === 'number' && (
                   <div className="my-3 py-3 px-6 rounded-xl bg-amber-500/15 border border-gold/60 text-gold font-display font-black text-lg md:text-2xl max-w-xl mx-auto">
-                    {teams[state.faceoffBuzzerTeam]?.name} vajutas esimesena!
+                    {teams[state.faceoffBuzzerTeam]?.name} vajutas esimesena
                     {state.faceoffBuzzerName && (
                       <div className="text-xs font-sans font-medium text-white/80 mt-1">
-                        Mängija: <span className="text-amber-200 font-bold">{state.faceoffBuzzerName}</span>
+                        {state.faceoffBuzzerName}
                       </div>
                     )}
                   </div>
@@ -877,9 +1056,9 @@ export default function RoosidesodaHost({
 
                 {isHost && (
                   <div className="mt-4 pt-3 border-t border-white/10 space-y-3">
-                    <div className="text-xs font-bold text-gold uppercase tracking-wider">
+                    <div className="text-xs font-semibold text-gold">
                       {state.faceoffWinner !== null && state.faceoffWinner !== undefined
-                        ? `Valitud duelli võitja: ${teams[state.faceoffWinner]?.name}`
+                        ? `Duelli võitja: ${teams[state.faceoffWinner]?.name}`
                         : 'Vali duelli võitnud meeskond (või klahvid Z / X):'}
                     </div>
                     <div className="flex flex-wrap justify-center gap-2">
@@ -888,13 +1067,13 @@ export default function RoosidesodaHost({
                           key={idx}
                           type="button"
                           onClick={() => setFaceoffWinner(idx)}
-                          className={`px-4 py-2 rounded-xl text-xs font-bold transition border ${
+                          className={`px-4 py-2 rounded-xl text-xs font-bold transition border whitespace-nowrap ${
                             state.faceoffWinner === idx
-                              ? 'bg-gold text-black border-gold shadow-md'
-                              : 'bg-white/10 border-white/20 text-white hover:bg-white/20'
+                              ? 'bg-gold text-black border-gold'
+                              : 'bg-white/10 border-white/15 text-white hover:bg-white/20'
                           }`}
                         >
-                          {tm.name} võitis duelli ({idx === 0 ? 'Klahv Z' : 'Klahv X'})
+                          {tm.name}{idx < 2 ? ` [${idx === 0 ? 'Z' : 'X'}]` : ''}
                         </button>
                       ))}
                       <button
@@ -908,20 +1087,19 @@ export default function RoosidesodaHost({
                             buzzEnabled: true,
                           })
                         }
-                        className="btn-outline text-xs !py-1.5 !px-3 text-white/60 border-white/20 hover:text-white"
-                        title="Lähtesta nupuvajutus ja luba mängijatel uuesti vajutada"
+                        className="btn-outline text-xs !py-2 !px-3 text-white/65 border-white/20 hover:text-white flex items-center gap-1 whitespace-nowrap"
                       >
-                        <RotateCcw size={12} className="inline mr-1" />
-                        Lähtesta nupp
+                        <RotateCcw size={12} />
+                        <span>Lähtesta nupp</span>
                       </button>
                     </div>
 
                     {state.faceoffWinner !== null && state.faceoffWinner !== undefined && (
-                      <div className="flex flex-wrap justify-center gap-3 pt-2">
+                      <div className="flex flex-wrap justify-center gap-2.5 pt-1">
                         <button
                           type="button"
                           onClick={() => chooseFaceoffAction(true)}
-                          className="btn-gold text-xs !py-2 !px-4 flex items-center gap-1.5 font-bold shadow-lg"
+                          className="btn-gold text-xs !py-2 !px-4 flex items-center gap-1.5 font-bold whitespace-nowrap"
                         >
                           <Check size={14} />
                           <span>Mängime ise ({teams[state.faceoffWinner]?.name})</span>
@@ -929,23 +1107,23 @@ export default function RoosidesodaHost({
                         <button
                           type="button"
                           onClick={() => chooseFaceoffAction(false)}
-                          className="btn-outline text-xs !py-2 !px-4 flex items-center gap-1.5 border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/10 font-bold"
+                          className="btn-outline text-xs !py-2 !px-4 flex items-center gap-1.5 border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/10 font-bold whitespace-nowrap"
                         >
                           <SkipForward size={14} />
-                          <span>Anname vastastele ({teams[state.faceoffWinner === 0 ? 1 : 0]?.name})</span>
+                          <span>
+                            Anname vastastele ({teams[teams.length > 1 ? (state.faceoffWinner + 1) % teams.length : 0]?.name})
+                          </span>
                         </button>
                       </div>
                     )}
 
-                    <div className="pt-1">
-                      <button
-                        type="button"
-                        onClick={() => update({ roundPhase: 'main' })}
-                        className="text-[11px] text-white/40 hover:text-white underline"
-                      >
-                        Jäta duell vahele ja alusta vooru otse
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => update({ roundPhase: 'main' })}
+                      className="text-xs text-white/45 hover:text-white underline"
+                    >
+                      Jäta duell vahele
+                    </button>
                   </div>
                 )}
               </div>
@@ -953,43 +1131,65 @@ export default function RoosidesodaHost({
 
             {/* STEAL PHASE BANNER */}
             {roundPhase === 'steal' && (
-              <div className="mb-6 p-4 md:p-5 rounded-2xl bg-[#1a1109] border border-amber-500/50 text-center max-w-3xl mx-auto">
+              <div className="mb-5 p-4 md:p-5 rounded-2xl bg-[#1a1109] border border-amber-500/50 text-center max-w-3xl mx-auto">
                 <div className="inline-flex items-center gap-1.5 text-amber-300 font-display font-bold text-xs uppercase tracking-[0.2em] mb-1">
                   <Zap size={13} />
                   <span>Varastamise võimalus</span>
                 </div>
                 <h3 className="text-2xl md:text-3xl font-display font-black text-white mt-1">
-                  Meeskond <span className="text-amber-300">{teams[stealTeam]?.name}</span> võib panga ({bank} p) varastada
+                  <span className="text-amber-300">{teams[stealTeam]?.name}</span> võib panga ({bank} p) varastada
                 </h3>
                 <p className="text-white/65 text-xs sm:text-sm mt-1 max-w-xl mx-auto">
-                  Esialgne tiim sai 3 viga. Vastased saavad ühe võimaluse pakkuda avamata vastust ja võita kogu panga.
+                  Esialgne tiim sai 3 viga. Vastastel on üks võimalus pakkuda avamata vastus ja võtta kogu pank.
                 </p>
 
                 {isHost && (
-                  <div className="flex flex-wrap justify-center gap-2.5 mt-4 pt-3 border-t border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => resolveSteal(true)}
-                      className="btn-gold !bg-emerald-500 hover:!bg-emerald-400 !text-black font-bold text-xs sm:text-sm !py-2 !px-4 flex items-center gap-1.5"
-                    >
-                      <Check size={15} />
-                      <span>Vargus õnnestus (+{bank} p)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resolveSteal(false)}
-                      className="btn-outline border-accent-red/60 text-accent-red hover:bg-accent-red/15 font-bold text-xs sm:text-sm !py-2 !px-4 flex items-center gap-1.5"
-                    >
-                      <X size={15} />
-                      <span>Vargus ebaõnnestus ({teams[activeTeam]?.name})</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={cancelSteal}
-                      className="btn-outline text-xs !py-2 !px-3 text-white/55 border-white/15"
-                    >
-                      Tühista
-                    </button>
+                  <div className="space-y-3 mt-4 pt-3 border-t border-white/10">
+                    {teams.length > 2 && (
+                      <div className="flex flex-wrap justify-center gap-1.5">
+                        {teams.map((tm, idx) =>
+                          idx === activeTeam ? null : (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => update({ stealTeam: idx })}
+                              className={`px-3 py-1.5 rounded-lg text-xs border transition whitespace-nowrap ${
+                                stealTeam === idx
+                                  ? 'bg-amber-400 text-black border-amber-400 font-bold'
+                                  : 'bg-white/5 border-white/15 text-white/75 hover:bg-white/10'
+                              }`}
+                            >
+                              {tm.name}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => resolveSteal(true)}
+                        className="btn-gold !bg-emerald-500 hover:!bg-emerald-400 !text-black font-bold text-xs sm:text-sm !py-2.5 !px-4 flex items-center gap-1.5 whitespace-nowrap"
+                      >
+                        <Check size={15} />
+                        <span>Vargus õnnestus (+{bank} p)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => resolveSteal(false)}
+                        className="btn-outline border-accent-red/60 text-accent-red hover:bg-accent-red/15 font-bold text-xs sm:text-sm !py-2.5 !px-4 flex items-center gap-1.5 whitespace-nowrap"
+                      >
+                        <X size={15} />
+                        <span>Ebaõnnestus ({teams[activeTeam]?.name})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelSteal}
+                        className="btn-outline text-xs !py-2.5 !px-3 text-white/60 border-white/15 whitespace-nowrap"
+                      >
+                        Tühista
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -997,44 +1197,49 @@ export default function RoosidesodaHost({
 
             {/* TURN TIMER BAR */}
             {turnTimer?.running && (
-              <div className="max-w-md mx-auto mb-6 p-3 rounded-xl bg-black/45 border border-white/15 space-y-2 text-center">
+              <div className="max-w-md mx-auto mb-5 p-3 rounded-xl bg-black/45 border border-white/15 space-y-2">
                 <div className="flex items-center justify-between text-xs px-1">
-                  <span className="text-gold font-bold flex items-center gap-1.5">
+                  <span className="text-gold font-semibold flex items-center gap-1.5">
                     <Clock size={14} />
                     <span>Vastamisaeg</span>
                   </span>
-                  <span className={`font-mono font-black text-lg tabular-nums ${timerRemaining !== null && timerRemaining <= 3 ? 'text-accent-red' : 'text-gold'}`}>
+                  <span
+                    className={`font-mono font-black text-lg tabular-nums ${
+                      timerRemaining !== null && timerRemaining <= 3 ? 'text-accent-red' : 'text-gold'
+                    }`}
+                  >
                     {timerRemaining !== null ? `${timerRemaining}s` : `${turnTimer.seconds}s`}
                   </span>
-                  {isHost && (
+                  {isHost ? (
                     <button
                       type="button"
                       onClick={stopTurnTimer}
-                      className="text-white/50 hover:text-white text-xs underline"
+                      className="text-white/55 hover:text-white text-xs underline"
                     >
                       Peata
                     </button>
+                  ) : (
+                    <span className="w-8" />
                   )}
                 </div>
                 <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className={`h-full transition-all duration-200 rounded-full ${
-                      timerRemaining !== null && timerRemaining <= 3
-                        ? 'bg-accent-red'
-                        : 'bg-gold'
+                    className={`h-full rounded-full transition-all duration-200 ${
+                      timerRemaining !== null && timerRemaining <= 3 ? 'bg-accent-red' : 'bg-gold'
                     }`}
                     style={{
-                      width: timerRemaining !== null
-                        ? `${(timerRemaining / turnTimer.seconds) * 100}%`
-                        : '100%',
+                      width:
+                        timerRemaining !== null
+                          ? `${(timerRemaining / turnTimer.seconds) * 100}%`
+                          : '100%',
                     }}
                   />
                 </div>
               </div>
             )}
 
-            {/* BANK DISPLAY WITH FLOATING POINTS */}
-            <div className="flex justify-center mb-6 relative">
+            {/* BANK DISPLAY */}
+            <div className="flex justify-center mb-5 relative">
               {state.lastBankAdded && (
                 <div
                   key={state.lastBankAdded.at}
@@ -1043,110 +1248,112 @@ export default function RoosidesodaHost({
                   +{state.lastBankAdded.amount}
                 </div>
               )}
-              <div className={`px-10 py-3.5 text-center rounded-2xl border border-gold/40 bg-[#0d1626] transition-opacity ${
-                animatingBank ? 'opacity-50' : ''
-              }`}>
-                <div className="text-gold/65 text-[11px] uppercase tracking-[0.22em] mb-0.5">{t('bank')}</div>
+              <div
+                className={`px-12 py-3 text-center rounded-2xl border border-gold/45 bg-[#0d1626] transition-opacity ${
+                  animatingBank ? 'opacity-50' : ''
+                }`}
+              >
+                <div className="text-gold/65 text-[11px] uppercase tracking-[0.24em] mb-0.5">{t('bank')}</div>
                 <div className="font-display text-5xl md:text-6xl font-black text-gold tabular-nums">
                   {animatingBank ? 0 : bank}
                 </div>
               </div>
             </div>
 
-            {/* 3D FLIP ANSWERS BOARD */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-7 max-w-3xl mx-auto">
+            {/* ANSWER BOARD */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 max-w-4xl mx-auto">
               {round.answers.map((ans, idx) => {
                 const isRevealed = revealed.includes(idx)
                 const isCuriosity = !isRevealed && (state.revealedCuriosity || []).includes(idx)
-                const isTopAnswer = idx === 0
+                const displayPts = ans.points * activeMult
+                const sharePct = Math.round(((ans.points || 0) / maxAnswerPoints) * 100)
 
                 return (
-                  <div
-                    key={idx}
-                    className="relative group min-h-[72px] [perspective:1000px]"
+                  <button
+                    key={`${currentRoundIdx}-${idx}`}
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() => reveal(idx)}
+                    className={`relative overflow-hidden w-full min-h-[76px] flex items-center justify-between px-5 py-3.5 rounded-xl border text-left transition-colors ${
+                      isRevealed
+                        ? 'roos-flip-in bg-[#0f2933] border-emerald-400/70'
+                        : isCuriosity
+                        ? 'roos-flip-in bg-[#161a2e] border-white/25 opacity-90'
+                        : 'bg-[#0b1526] border-gold/35 hover:border-gold hover:bg-[#10203a] disabled:hover:bg-[#0b1526] disabled:hover:border-gold/35'
+                    }`}
                   >
-                    <button
-                      type="button"
-                      disabled={!isHost}
-                      onClick={() => reveal(idx)}
-                      className={`w-full h-full flex items-center justify-between px-5 py-3.5 rounded-2xl border-2 text-left transition-all duration-300 shadow-lg ${
-                        isRevealed
-                          ? 'bg-gradient-to-r from-emerald-900/90 via-emerald-800/80 to-blue-900/90 border-emerald-400/80 shadow-emerald-950/50 scale-[1.01]'
-                          : isCuriosity
-                          ? 'bg-gradient-to-r from-purple-950/80 to-slate-900/80 border-purple-400/50 opacity-90'
-                          : 'bg-gradient-to-br from-[#0a1426] via-[#10203e] to-[#0a1426] border-gold/40 hover:border-gold hover:shadow-[0_0_20px_rgba(223,179,66,0.3)] cursor-pointer'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0 pr-2">
-                        {isRevealed ? (
-                          <div className="flex items-center gap-2 truncate">
-                            <span className="font-display font-black text-lg md:text-2xl uppercase tracking-wider text-white drop-shadow-md truncate">
-                              {ans.text}
-                            </span>
-                            {isTopAnswer && (
-                              <span className="text-[10px] font-mono font-black px-1.5 py-0.5 rounded bg-amber-400 text-black uppercase tracking-wider shadow shrink-0">
-                                ★ TOP 1
-                              </span>
-                            )}
-                          </div>
-                        ) : isCuriosity ? (
-                          <div className="flex items-center gap-2 truncate">
-                            <span className="font-display font-bold text-base md:text-xl uppercase text-amber-200/90 italic truncate">
-                              {ans.text}
-                            </span>
-                            <span className="text-[9px] uppercase font-mono px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/30 shrink-0">
-                              laualt avatud
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-3">
-                            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-b from-amber-300 via-gold to-amber-600 text-bg font-display font-black text-xl shadow-md border border-white/20">
-                              {idx + 1}
-                            </span>
-                            {isHost && (
-                              <span className="text-xs text-white/35 font-medium truncate max-w-[180px] sm:max-w-xs group-hover:text-gold/70 transition">
-                                {ans.text} ({ans.points}p)
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                    {(isRevealed || isCuriosity) && (
+                      <div
+                        className={`absolute inset-y-0 left-0 pointer-events-none transition-opacity ${
+                          isRevealed ? 'bg-emerald-500/12' : 'bg-white/[0.04]'
+                        }`}
+                        style={{ width: `${sharePct}%` }}
+                      />
+                    )}
 
-                      <div className="shrink-0 flex items-center gap-2">
-                        {isRevealed ? (
-                          <div className="flex items-center gap-2">
-                            {isHost && (
-                              <span className="text-[10px] text-white/40 uppercase tracking-widest font-sans opacity-0 group-hover:opacity-100 transition-opacity">
-                                (peida)
-                              </span>
-                            )}
-                            <span className="inline-flex items-center justify-center px-3.5 py-1 rounded-xl bg-black/60 border border-gold/50 font-display font-black text-gold text-2xl md:text-3xl tabular-nums shadow-inner">
-                              {ans.points * (round.multiplier || 1)}
-                            </span>
+                    <div className="relative z-10 flex items-center gap-3 min-w-0 pr-3">
+                      {isRevealed ? (
+                        <div className="min-w-0">
+                          <div className="font-display font-black text-lg md:text-2xl uppercase tracking-wide text-white truncate">
+                            {ans.text}
                           </div>
-                        ) : isCuriosity ? (
-                          <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-lg bg-black/40 border border-white/10 font-mono text-white/60 text-lg tabular-nums">
-                            {ans.points * (round.multiplier || 1)}
+                          {idx === 0 && (
+                            <div className="text-[10px] font-mono text-gold/90 tracking-wider mt-0.5">
+                              Kõige populaarsem vastus
+                            </div>
+                          )}
+                        </div>
+                      ) : isCuriosity ? (
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-base md:text-xl uppercase text-white/80 truncate">
+                            {ans.text}
+                          </div>
+                          <div className="text-[10px] text-white/45 mt-0.5">Jäi arvamata</div>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-gold text-[#08101e] font-display font-black text-xl shrink-0 tabular-nums">
+                            {idx + 1}
                           </span>
-                        ) : (
-                          <span className="text-white/10 font-display font-bold text-xl">--</span>
-                        )}
-                      </div>
-                    </button>
-                  </div>
+                          {isHost && (
+                            <span className="text-sm text-white/50 truncate">
+                              {ans.text}{' '}
+                              <span className="font-mono text-xs text-white/40 tabular-nums">
+                                ({ans.points} p)
+                              </span>
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    <div className="relative z-10 shrink-0">
+                      {isRevealed ? (
+                        <span className="font-display font-black text-gold text-2xl md:text-3xl tabular-nums">
+                          {displayPts}
+                        </span>
+                      ) : isCuriosity ? (
+                        <span className="font-mono font-bold text-white/55 text-lg tabular-nums">
+                          {displayPts}
+                        </span>
+                      ) : (
+                        <span className="text-white/15 font-mono text-lg">—</span>
+                      )}
+                    </div>
+                  </button>
                 )
               })}
             </div>
 
-            {/* STRIKES DISPLAY */}
+            {/* STRIKES */}
             <div className="flex justify-center gap-4 mb-6">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className={`w-14 h-14 md:w-16 md:h-16 rounded-full border-2 flex items-center justify-center text-3xl font-black transition-all ${
+                  className={`w-14 h-14 md:w-16 md:h-16 rounded-full border-2 flex items-center justify-center text-3xl font-black transition-colors ${
                     i < strikes
-                      ? 'border-accent-red bg-accent-red/25 text-accent-red shadow-[0_0_24px_rgba(230,46,77,0.55)] scale-110'
-                      : 'border-white/20 text-white/15'
+                      ? 'roos-strike-pop border-accent-red bg-accent-red/20 text-accent-red'
+                      : 'border-white/15 text-white/10'
                   }`}
                 >
                   {i < strikes ? '✕' : ''}
@@ -1154,17 +1361,17 @@ export default function RoosidesodaHost({
               ))}
             </div>
 
-            {/* HOST CONTROLS BAR */}
+            {/* HOST CONTROLS — 3 CALM GROUPS */}
             {isHost && (
-              <div className="space-y-4 mb-8">
+              <div className="max-w-4xl mx-auto space-y-3 mb-7 p-4 rounded-2xl bg-[#0a1220] border border-white/[0.08]">
+                {/* Group 1: Core gameplay */}
                 <div className="flex flex-wrap justify-center items-center gap-2">
-                  {/* Strike controls */}
-                  <div className="flex rounded-xl overflow-hidden shadow-sm">
+                  <div className="inline-flex rounded-lg overflow-hidden border border-accent-red/50">
                     <button
                       type="button"
                       onClick={addStrike}
-                      className="bg-accent-red/10 border-2 border-accent-red/50 text-accent-red hover:bg-accent-red hover:text-white px-4 py-2 font-bold uppercase tracking-wider transition-colors"
-                      title="Lisa viga (Kiirklahv: TÜHIK)"
+                      className="bg-accent-red/12 text-accent-red hover:bg-accent-red hover:text-white px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                      title="Lisa viga (Tühik)"
                     >
                       {t('strike')} ✕
                     </button>
@@ -1172,55 +1379,59 @@ export default function RoosidesodaHost({
                       <button
                         type="button"
                         onClick={removeStrike}
-                        title="Eemalda strike (Shift+Tühik)"
-                        className="bg-accent-red/10 border-2 border-l-0 border-accent-red/50 text-accent-red hover:bg-accent-red hover:text-white px-3 py-2 transition-colors font-bold"
+                        title="Eemalda viga (Shift+Tühik)"
+                        className="bg-accent-red/10 border-l border-accent-red/40 text-accent-red hover:bg-accent-red hover:text-white px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap"
                       >
                         -1
                       </button>
                     )}
                   </div>
 
-                  {/* Turn timer quick buttons */}
-                  <div className="flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10">
+                  <div className="inline-flex items-center gap-1 bg-white/[0.04] p-1 rounded-lg border border-white/10">
                     <button
                       type="button"
                       onClick={() => startTurnTimer(5)}
-                      className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold"
-                      title="Käivita 5-sekundiline vastamisaeg (Kiirklahv: T)"
+                      className="text-xs px-2.5 py-1.5 rounded-md text-white/80 hover:text-gold hover:bg-white/10 flex items-center gap-1 transition whitespace-nowrap"
+                      title="5s vastamisaeg (T)"
                     >
                       <Clock size={12} />
-                      <span>5s kell</span>
+                      <span>5s</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => startTurnTimer(10)}
-                      className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold"
-                      title="Käivita 10-sekundiline vastamisaeg (Shift+T)"
+                      className="text-xs px-2.5 py-1.5 rounded-md text-white/80 hover:text-gold hover:bg-white/10 flex items-center gap-1 transition whitespace-nowrap"
+                      title="10s vastamisaeg (Shift+T)"
                     >
                       <Clock size={12} />
-                      <span>10s kell</span>
+                      <span>10s</span>
                     </button>
                   </div>
 
-                  {/* Bank & Steal controls */}
                   <button
                     type="button"
                     disabled={bank === 0 || Boolean(animatingBank)}
                     onClick={awardBank}
-                    className="btn-gold flex items-center gap-2 disabled:opacity-40"
-                    title="Anna pank aktiivsele tiimile (Kiirklahv: B)"
+                    className="btn-gold text-xs !py-2 !px-4 flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
+                    title="Anna pank aktiivsele tiimile (B)"
                   >
-                    <Banknote size={16} /> {t('awardBank')} ({teams[activeTeam]?.name})
+                    <Banknote size={15} />
+                    <span>Anna pank ({teams[activeTeam]?.name})</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => update({
-                      roundPhase: roundPhase === 'steal' ? 'main' : 'steal',
-                      stealTeam: activeTeam === 0 ? 1 : 0,
-                    })}
-                    className="btn-outline flex items-center gap-1.5 border-amber-500/50 text-amber-300 hover:bg-amber-500/10"
-                    title="Käivita varastamise võimalus vastastele"
+                    onClick={() =>
+                      update({
+                        roundPhase: roundPhase === 'steal' ? 'main' : 'steal',
+                        stealTeam: fallbackOtherTeam,
+                      })
+                    }
+                    className={`btn-outline text-xs !py-2 !px-3.5 flex items-center gap-1.5 whitespace-nowrap ${
+                      roundPhase === 'steal'
+                        ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                        : 'border-amber-500/40 text-amber-300 hover:bg-amber-500/10'
+                    }`}
                   >
                     <Zap size={14} />
                     <span>{roundPhase === 'steal' ? 'Lõpeta vargus' : 'Varastamine'}</span>
@@ -1228,140 +1439,245 @@ export default function RoosidesodaHost({
 
                   <button
                     type="button"
-                    onClick={startFaceoff}
-                    className="btn-outline flex items-center gap-1 text-gold/80 hover:text-gold"
-                    title="Alusta vooru algusduelli"
+                    onClick={switchTeam}
+                    className="btn-outline text-xs !py-2 !px-3 flex items-center gap-1.5 whitespace-nowrap"
+                    title="Vaheta aktiivne tiim (S)"
                   >
-                    <Flame size={14} />
+                    <ArrowLeftRight size={13} />
+                    <span>{t('switchTeam')}</span>
+                  </button>
+                </div>
+
+                {/* Group 2: Round flow & TV visibility */}
+                <div className="flex flex-wrap justify-center items-center gap-1.5 pt-2.5 border-t border-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={startFaceoff}
+                    className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 text-gold/90 hover:text-gold whitespace-nowrap"
+                  >
+                    <Flame size={13} />
                     <span>Algusduell</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={revealRemaining}
-                    className="btn-outline flex items-center gap-1.5 border-purple-400/50 text-purple-200 hover:bg-purple-500/10 font-medium text-xs"
-                    title="Ava kõik vastused mida tiimid ei arvanud ära (Kiirklahv: O)"
+                    className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap"
+                    title="Ava ülejäänud vastused ilma panka lisamata (O)"
                   >
-                    <span>👁️</span>
+                    <Eye size={13} />
                     <span>Mis veel oli?</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => update({ hideQuestionFromTv: !state.hideQuestionFromTv })}
-                    className={`btn-outline flex items-center gap-1 text-xs ${
-                      state.hideQuestionFromTv ? 'border-amber-400 text-amber-300 bg-amber-500/10' : 'text-white/60'
+                    className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap ${
+                      state.hideQuestionFromTv ? 'border-amber-400/70 text-amber-300 bg-amber-500/10' : 'text-white/65'
                     }`}
-                    title="Peida küsimus telerist kuni oled selle suuliselt ette lugenud"
                   >
-                    <span>{state.hideQuestionFromTv ? '❓ Küsimus peidus' : '👁️ Küsimus näha'}</span>
+                    {state.hideQuestionFromTv ? <EyeOff size={13} /> : <Eye size={13} />}
+                    <span>{state.hideQuestionFromTv ? 'Küsimus peidus' : 'Küsimus TV-s'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => update({ suddenDeath: !state.suddenDeath })}
-                    className={`btn-outline flex items-center gap-1 text-xs ${
-                      state.suddenDeath ? 'border-accent-red text-accent-red bg-accent-red/15 font-bold' : 'text-white/60'
+                    className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap ${
+                      state.suddenDeath ? 'border-accent-red text-accent-red bg-accent-red/15 font-semibold' : 'text-white/65'
                     }`}
-                    title="Lülita sisse äkksurm (viigi lahendamiseks)"
                   >
-                    <span>☠️ Äkksurm</span>
-                  </button>
-
-                  <button type="button" onClick={switchTeam} className="btn-outline" title="Kiirklahv: S">
-                    {t('switchTeam')}
+                    <Skull size={13} />
+                    <span>Äkksurm</span>
                   </button>
 
                   <button
                     type="button"
                     disabled={currentRoundIdx <= 0}
                     onClick={prevRound}
-                    className="btn-outline text-sm disabled:opacity-35"
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-0.5 disabled:opacity-35 whitespace-nowrap"
+                    title="Eelmine voor (←)"
                   >
-                    ◄ {t('round')}
+                    <ChevronLeft size={14} />
+                    <span>Eelmine</span>
                   </button>
+
                   <button
                     type="button"
                     disabled={currentRoundIdx >= rounds.length - 1}
                     onClick={nextRound}
-                    className="btn-outline flex items-center gap-1 disabled:opacity-35"
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-0.5 disabled:opacity-35 whitespace-nowrap"
+                    title="Järgmine voor (→)"
                   >
-                    {t('round')} ► <SkipForward size={14} />
+                    <span>Järgmine</span>
+                    <ChevronRight size={14} />
                   </button>
 
-                  {currentRoundIdx === rounds.length - 1 && packData.finalRound && (
-                    <button 
-                      type="button" 
-                      onClick={() => update({ finalPhase: 'intro' })} 
-                      className="btn-gold flex items-center gap-1.5 ml-2 shadow-gold font-bold"
+                  <button
+                    type="button"
+                    onClick={showPodium}
+                    className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 border-gold/40 text-gold hover:bg-gold/10 whitespace-nowrap"
+                  >
+                    <Award size={13} />
+                    <span>Tulemused</span>
+                  </button>
+
+                  {hasFinalQuestions && (
+                    <button
+                      type="button"
+                      onClick={() => update({ finalPhase: 'intro' })}
+                      className="btn-gold text-xs !py-1.5 !px-3.5 flex items-center gap-1 font-bold whitespace-nowrap"
                     >
-                      <Sparkles size={14} />
-                      <span>SUUR FINAAL</span>
-                      <SkipForward size={14} />
+                      <Sparkles size={13} />
+                      <span>Suur Finaal</span>
                     </button>
                   )}
                 </div>
 
-                {/* Host Quick Shortcuts Legend */}
-                <div className="text-[11px] text-white/40 flex items-center justify-center gap-3 flex-wrap">
-                  <span>Kiirklahvid:</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">Tühik</kbd> = Strike</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">1..{round.answers.length}</kbd> = Ava</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">O</kbd> = Mis veel oli</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">B</kbd> = Pank</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">T</kbd> = 5s Kell</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">Z / X</kbd> = Duell</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">J</kbd> = Juba öeldud</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">A</kbd> = Aplaus</span>
-                  <span className="font-mono text-white/60"><kbd className="bg-white/10 px-1 rounded">M</kbd> = Muusika</span>
+                {/* Group 3: Soundboard */}
+                <div className="flex flex-wrap justify-center items-center gap-1.5 pt-2.5 border-t border-white/[0.06]">
+                  <span className="text-[11px] text-white/40 mr-1">Helid:</span>
+                  <button
+                    type="button"
+                    onClick={() => triggerSoundFx('applause')}
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
+                    title="Aplaus (A)"
+                  >
+                    <Megaphone size={12} />
+                    <span>Aplaus</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerSoundFx('drumroll')}
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
+                    title="Trummipõrin (D)"
+                  >
+                    <Drum size={12} />
+                    <span>Põrin</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerSoundFx('ding')}
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-accent-cyan hover:text-accent-cyan whitespace-nowrap"
+                  >
+                    <Bell size={12} />
+                    <span>Kell</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerSoundFx('buzz')}
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-accent-red/40 text-accent-red hover:bg-accent-red/10 whitespace-nowrap"
+                  >
+                    <Volume2 size={12} />
+                    <span>Buzzer</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerSoundFx('victory')}
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-gold/40 text-gold hover:bg-gold/10 whitespace-nowrap"
+                  >
+                    <Trophy size={12} />
+                    <span>Fanfaar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={triggerDuplicateAlert}
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-amber-500/50 text-amber-300 hover:bg-amber-500/10 font-semibold whitespace-nowrap"
+                    title="Juba öeldud vastus (J)"
+                  >
+                    <AlertTriangle size={12} />
+                    <span>Juba laual</span>
+                  </button>
                 </div>
+
+                {showShortcuts && (
+                  <div className="pt-2.5 border-t border-white/[0.06] text-[11px] text-white/50 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">1–{round.answers.length}</kbd> ava</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">Tühik</kbd> viga</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">Shift+Tühik</kbd> -1 viga</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">B</kbd> pank</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">S</kbd> vaheta tiim</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">O</kbd> mis veel oli</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">T</kbd> 5s kell</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">←/→</kbd> voorud</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">J</kbd> juba laual</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">A/D</kbd> aplaus / põrin</span>
+                    <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">M</kbd> muusika</span>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* TEAMS SCOREBOARD */}
-            <div className="grid grid-cols-2 gap-4 max-w-xl mx-auto">
-              {teams.map((team, i) => (
-                <div
-                  key={i}
-                  className={`card-panel p-4 text-center border transition-colors bg-[#0d1626] ${
-                    i === activeTeam ? 'border-gold/70' : 'border-white/[0.08] opacity-85'
-                  } ${pulseTeam === i ? 'score-pulse' : ''}`}
-                >
-                  {isHost ? (
-                    <input
-                      className="bg-transparent text-center font-display text-gold text-lg font-bold border-b border-gold/30 focus:outline-none w-full max-w-[150px] mx-auto"
-                      value={team.name}
-                      onChange={(e) => renameTeam(i, e.target.value)}
-                    />
-                  ) : (
-                    <div className="font-display text-gold text-lg font-bold">{team.name}</div>
-                  )}
-                  <div className="text-4xl md:text-5xl font-display font-black mt-1 tabular-nums">
-                    {team.score}
-                  </div>
-                  {isHost && (
-                    <div className="flex justify-center gap-2 mt-2">
-                      <button
-                        type="button"
-                        onClick={() => adjustScore(i, -10)}
-                        className="p-1 rounded-full border border-white/20 hover:border-accent-red"
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => adjustScore(i, 10)}
-                        className="p-1 rounded-full border border-white/20 hover:border-accent-green"
-                      >
-                        <Plus size={14} />
-                      </button>
+            {/* TEAM SCOREBOARD */}
+            <div
+              className={`grid gap-3 max-w-3xl mx-auto ${
+                teams.length <= 2 ? 'grid-cols-2 max-w-xl' : teams.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
+              }`}
+            >
+              {teams.map((team, i) => {
+                const isActive = i === activeTeam
+                return (
+                  <div
+                    key={i}
+                    onClick={() => isHost && selectActiveTeam(i)}
+                    className={`rounded-xl p-4 text-center border transition-colors bg-[#0d1626] ${
+                      isHost ? 'cursor-pointer' : ''
+                    } ${
+                      isActive ? 'border-gold/75' : 'border-white/[0.08] opacity-85 hover:opacity-100'
+                    } ${pulseTeam === i ? 'score-pulse' : ''}`}
+                  >
+                    {isHost ? (
+                      <input
+                        className="bg-transparent text-center font-display text-gold text-base md:text-lg font-bold border-b border-transparent focus:border-gold/50 focus:outline-none w-full"
+                        value={team.name}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => renameTeam(i, e.target.value)}
+                      />
+                    ) : (
+                      <div className="font-display text-gold text-lg md:text-xl font-bold truncate">
+                        {team.name}
+                      </div>
+                    )}
+                    <div className="text-4xl md:text-5xl font-display font-black mt-1 tabular-nums text-white">
+                      {team.score}
                     </div>
-                  )}
-                  {i === activeTeam && (
-                    <div className="text-xs text-gold/70 mt-1 uppercase tracking-wider">{t('activeTeam')}</div>
-                  )}
-                </div>
-              ))}
+                    {isHost && (
+                      <div
+                        className="flex justify-center items-center gap-1.5 mt-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => adjustScore(i, -10)}
+                          className="w-9 h-9 rounded-lg border border-white/15 hover:border-accent-red hover:text-accent-red flex items-center justify-center transition-colors"
+                          aria-label={`Eemalda 10 punkti tiimilt ${team.name}`}
+                        >
+                          <Minus size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => adjustScore(i, 10)}
+                          className="w-9 h-9 rounded-lg border border-white/15 hover:border-emerald-400 hover:text-emerald-300 flex items-center justify-center transition-colors"
+                          aria-label={`Lisa 10 punkti tiimile ${team.name}`}
+                        >
+                          <Plus size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => adjustScore(i, 50)}
+                          className="h-9 px-2.5 rounded-lg border border-white/15 hover:border-gold hover:text-gold text-xs font-mono font-bold transition-colors"
+                          aria-label={`Lisa 50 punkti tiimile ${team.name}`}
+                        >
+                          +50
+                        </button>
+                      </div>
+                    )}
+                    <div className="text-[11px] mt-1.5 h-4 text-gold/75 font-medium">
+                      {isActive ? t('activeTeam') : ''}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </>
         )}
@@ -1370,7 +1686,7 @@ export default function RoosidesodaHost({
       {/* STRIKE OVERLAY */}
       {showStrikeOverlay && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs pointer-events-none">
-          <div className="flex items-center gap-5 text-accent-red text-8xl md:text-[10rem] font-black">
+          <div className="roos-strike-pop flex items-center gap-5 text-accent-red text-8xl md:text-[10rem] font-black">
             {Array.from({ length: Math.min(Math.max(strikes, 1), 3) }).map((_, i) => (
               <span key={i}>✕</span>
             ))}
@@ -1381,7 +1697,8 @@ export default function RoosidesodaHost({
       {/* DUPLICATE ANSWER OVERLAY */}
       {state.duplicateAlert && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm pointer-events-none">
-          <div className="card-panel p-8 max-w-xl mx-4 text-center border border-accent-red/70 bg-[#1a0b10] shadow-2xl">
+          <div className="roos-strike-pop card-panel p-8 max-w-xl mx-4 text-center border border-accent-red/70 bg-[#1a0b10] shadow-2xl">
+            <AlertTriangle size={44} className="text-accent-red mx-auto mb-2" />
             <h2 className="text-4xl md:text-6xl font-display font-black text-white tracking-wider">
               Juba öeldud!
             </h2>
@@ -1403,10 +1720,12 @@ export default function RoosidesodaHost({
         promptTemplate='Loo telesaate "Rooside Sõda" (Family Feud) stiilis 4-vooruline mäng teemal: "{TOPIC}". Vasta puhta JSON objektina.'
         generateFn={generateRoosidesodaAi}
         onApply={(data) => {
+          cancelPendingBankAward()
           update({
             packData: { rounds: data.rounds, finalRound: data.finalRound },
             currentRoundIdx: 0,
             activeTeam: 0,
+            roundMultipliers: {},
             finalPhase: 'none',
             finalTimerEndsAt: undefined,
             p1: undefined,
@@ -1434,7 +1753,7 @@ export default function RoosidesodaHost({
                       <span className="text-white/90">
                         {aIdx + 1}. {ans.text}
                       </span>
-                      <span className="font-mono font-bold text-amber-400">{ans.points}p</span>
+                      <span className="font-mono font-bold text-amber-400 tabular-nums">{ans.points}p</span>
                     </div>
                   ))}
                 </div>

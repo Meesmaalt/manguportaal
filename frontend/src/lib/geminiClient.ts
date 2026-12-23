@@ -1,12 +1,8 @@
 import { aiHeaders } from '@/lib/aiAuth'
-/**
- * Client-side Gemini AI generation helper.
- * Allows direct Gemini API calls from the browser when self-hosting with static nginx,
- * using an API key stored in localStorage (or environment if defined).
- */
 
 const GEMINI_KEY_STORAGE = 'ohtu_gemini_api_key'
 const GEMINI_MODEL_STORAGE = 'ohtu_gemini_model'
+const DEFAULT_MODEL = 'gemini-helium'
 
 export function getClientGeminiKey(): string {
   const custom = localStorage.getItem(GEMINI_KEY_STORAGE) || ''
@@ -25,7 +21,7 @@ export function setClientGeminiKey(key: string): void {
 export function getClientGeminiModel(): string {
   const custom = localStorage.getItem(GEMINI_MODEL_STORAGE) || ''
   if (custom.trim()) return custom.trim()
-  return (import.meta as any).env?.VITE_GEMINI_MODEL || 'gemini-2.5-flash'
+  return (import.meta as any).env?.VITE_GEMINI_MODEL || DEFAULT_MODEL
 }
 
 export function setClientGeminiModel(model: string): void {
@@ -41,82 +37,59 @@ export function hasClientGeminiKey(): boolean {
 }
 
 /**
- * Call Gemini API directly from the client browser or proxy through server.
+ * Generate text through the server /api/ai/generate proxy (never pulling raw server keys into the browser).
  */
 export async function callGeminiDirectly(
   prompt: string,
   options?: { apiKeyOverride?: string; modelOverride?: string; temperature?: number }
 ): Promise<string> {
-  let apiKey = options?.apiKeyOverride || getClientGeminiKey()
-  const chosenModel = options?.modelOverride || getClientGeminiModel() || 'gemini-2.5-flash'
+  const chosenModel = options?.modelOverride || undefined
 
-  // If client has no key, check server key
-  if (!apiKey) {
-    try {
-      const { appUrl } = await import('@/lib/config')
-      const res = await fetch(appUrl('/api/ai/key'), { headers: aiHeaders() })
-      if (res.ok) {
-        const data = await res.json()
-        if (data.ok && data.key) {
-          apiKey = data.key
-        }
-      }
-    } catch {}
+  const { appUrl } = await import('@/lib/config')
+  const srvRes = await fetch(appUrl('/api/ai/generate'), {
+    method: 'POST',
+    headers: aiHeaders(),
+    body: JSON.stringify({
+      prompt,
+      model: chosenModel,
+      temperature: options?.temperature,
+    }),
+  })
+
+  const srvData = await srvRes.json().catch(() => ({}))
+  if (srvRes.ok && srvData.ok && srvData.text) {
+    return srvData.text
   }
 
-  // 1. If server /api/ai/generate is available, try server first
-  try {
-    const { appUrl } = await import('@/lib/config')
-    const srvRes = await fetch(appUrl('/api/ai/generate'), {
-      method: 'POST',
-      headers: aiHeaders(),
-      body: JSON.stringify({
-        prompt,
-        model: chosenModel,
-        temperature: options?.temperature ?? 0.85,
-        apiKey,
-      }),
-    })
-    if (srvRes.ok) {
-      const srvData = await srvRes.json()
-      if (srvData.ok && srvData.text) {
-        return srvData.text
-      }
-    }
-  } catch {}
+  const serverError = srvData?.error || (srvRes.status === 401
+    ? 'Logi sisse, et AI generaatorit kasutada.'
+    : 'Gemini API võti puudub või päring ebaõnnestus. Seadista võti Admin -> AI all.')
 
-  // 2. Direct client-to-Google call
-  if (!apiKey) {
-    throw new Error(
-      'Gemini API võti puudub. Palun sisesta API võti lehe Admin-paneelis või seadetes.'
-    )
+  // Optional static-only fallback only if the user explicitly set a client-side key in localStorage
+  const localKey = options?.apiKeyOverride || getClientGeminiKey()
+  if (!localKey) {
+    throw new Error(serverError)
   }
 
-  const cleanModel = chosenModel.replace(/^models\//, '')
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`
+  const cleanModel = (chosenModel || getClientGeminiModel() || DEFAULT_MODEL).replace(/^models\//, '')
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${encodeURIComponent(localKey)}`
+  const supportsSampling = !/^gemini-(helium|4-)/i.test(cleanModel)
 
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      contents: [
-        {
-          parts: [{ text: prompt }],
-        },
-      ],
+      contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: options?.temperature ?? 0.85,
+        ...(supportsSampling && options?.temperature !== undefined ? { temperature: options.temperature } : {}),
       },
     }),
   })
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}))
-    const msg = errData?.error?.message || `Gemini API viga (${res.status})`
-    throw new Error(msg)
+    throw new Error(errData?.error?.message || `Gemini API viga (${res.status})`)
   }
 
   const data = await res.json()
@@ -127,4 +100,3 @@ export async function callGeminiDirectly(
 
   return candidate
 }
-

@@ -380,36 +380,38 @@ export default function BlitzPlayer() {
       <div className="min-h-screen pb-20 flex flex-col justify-between">
         <div className="max-w-md mx-auto w-full px-3 pt-4 flex-1">
           {/* Header bar */}
-          <div className="blitz-header-bar mb-3">
-            <div className="flex items-center gap-2 font-display text-lg blitz-logo">
-              <Zap size={17} className="text-[#dfba58]" />
-              BLITZ
+          <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-white/[0.08]">
+            <div className="flex items-center gap-2 font-display text-lg font-bold text-gold tracking-wide">
+              <Zap size={17} className="text-gold shrink-0" />
+              <span>BLITZ</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 text-xs text-slate-400">
               {conn === 'off' && <WifiOff size={14} className="text-rose-400" />}
-              <span className="blitz-code-pill !text-[10px] !px-2 !py-0.5 !tracking-[0.2em]">{code}</span>
+              <span className="font-mono font-semibold text-gold tracking-[0.18em] tabular-nums">{code}</span>
             </div>
           </div>
 
           {/* Join Screen */}
           {!joined && (
-            <div className="blitz-glass rounded-2xl p-5 space-y-4 shadow-xl">
-              <div className="text-center">
-                <p className="text-lg font-bold text-white mb-1">Tere tulemast mängu!</p>
-                <p className="text-xs text-white/60">Vali avatar ja sisesta oma nimi</p>
+            <div className="rounded-2xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-5">
+              <div className="text-center space-y-1">
+                <p className="text-xl font-display font-bold text-white">Tere tulemast mängu</p>
+                <p className="text-xs text-slate-400">Vali avatar ja sisesta oma nimi</p>
               </div>
 
               {/* Avatar Selector */}
-              <div>
-                <label className="text-xs font-bold text-white/70 block mb-1.5">Sinu avatar:</label>
-                <div className="grid grid-cols-8 gap-1.5 p-2 bg-black/30 rounded-xl border border-white/10">
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-slate-300 block">Avatar</label>
+                <div className="grid grid-cols-8 gap-1.5">
                   {AVATAR_OPTIONS.map((av) => (
                     <button
                       key={av}
                       type="button"
                       onClick={() => setSelectedAvatar(av)}
-                      className={`text-2xl p-1 rounded-lg transition-transform ${
-                        selectedAvatar === av ? 'bg-amber-400/30 scale-125 border border-amber-300' : 'hover:bg-white/10'
+                      className={`text-xl min-h-[42px] rounded-lg border transition-colors flex items-center justify-center ${
+                        selectedAvatar === av
+                          ? 'bg-gold/15 border-gold'
+                          : 'bg-[#070d18]/60 border-white/[0.06] hover:border-white/20'
                       }`}
                     >
                       {av}
@@ -418,33 +420,35 @@ export default function BlitzPlayer() {
                 </div>
               </div>
 
-              {error && <p className="text-rose-400 text-xs">{error}</p>}
+              {error && <p className="text-rose-300 text-xs">{error}</p>}
 
-              <input
-                className="input-field text-lg font-bold text-center"
-                placeholder="Sinu mängijanimi"
-                value={name}
-                maxLength={20}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && onJoin()}
-              />
+              <div className="space-y-2.5">
+                <input
+                  className="input-field min-h-[48px] text-base font-semibold text-center"
+                  placeholder="Sinu mängijanimi"
+                  value={name}
+                  maxLength={20}
+                  onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && onJoin()}
+                />
 
-              <div className="flex flex-wrap gap-1 justify-center">
-                {NICK_SUGGESTIONS.slice(0, 5).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-white/80 hover:bg-white/20"
-                    onClick={() => setName(n)}
-                  >
-                    {n}
-                  </button>
-                ))}
+                <div className="flex flex-wrap gap-1.5 justify-center">
+                  {NICK_SUGGESTIONS.slice(0, 5).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className="text-xs px-2.5 py-1 min-h-[32px] rounded-md bg-white/[0.04] border border-white/[0.08] text-slate-300 hover:text-white hover:border-white/20 transition-colors"
+                      onClick={() => setName(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <button
                 type="button"
-                className="btn-gold w-full text-base py-3"
+                className="btn-gold w-full min-h-[48px] text-sm font-semibold"
                 disabled={!name.trim() || busy}
                 onClick={onJoin}
               >
@@ -474,21 +478,26 @@ export default function BlitzPlayer() {
           {joined && me && (
             <>
               {/* Player Top Card */}
-              <div className="blitz-glass flex justify-between items-center mb-3 text-sm rounded-xl px-3 py-2 border border-white/15">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{me.avatar || '🦊'}</span>
-                  <span className="text-amber-200 font-bold text-base">{me.name}</span>
+              <div className="flex justify-between items-center mb-4 text-sm rounded-xl bg-[#0d1626] px-4 py-3 border border-white/[0.08]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="text-xl shrink-0">{me.avatar || '🦊'}</span>
+                  <span className="text-white font-semibold text-base truncate">{me.name}</span>
                 </div>
-                <div className="text-right tabular-nums">
-                  <span className="font-display font-black text-white text-lg">{me.score}</span>{' '}
-                  <span className="text-white/60 text-xs">p</span>
+                <div className="text-right tabular-nums shrink-0">
+                  <span className="font-display font-bold text-white text-lg">{me.score}</span>{' '}
+                  <span className="text-slate-400 text-xs">p</span>
                   {scorePop != null && scorePop > 0 && (
-                    <span className="ml-1.5 text-emerald-300 font-bold text-xs">+{scorePop}</span>
+                    <span className="ml-1.5 text-emerald-400 font-semibold text-xs">+{scorePop}</span>
                   )}
                   {myRank > 0 && (
-                    <div className="text-[11px] text-amber-300/80 font-bold">
-                      #{myRank}. koht
-                      {(me.streak || 0) > 1 && <span className="ml-1 text-orange-400">🔥{me.streak}</span>}
+                    <div className="text-xs text-slate-400">
+                      <span className="text-gold font-medium">{myRank}. koht</span>
+                      {(me.streak || 0) > 1 && (
+                        <>
+                          {' '}<span aria-hidden="true">·</span>{' '}
+                          <span className="text-orange-300">{me.streak} järjest</span>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -978,60 +987,60 @@ export default function BlitzPlayer() {
 
                     return (
                       <motion.div
-                        initial={{ scale: 0.95 }}
+                        initial={{ scale: 0.97 }}
                         animate={{ scale: 1 }}
-                        className={`rounded-3xl p-6 text-center border-2 shadow-2xl transition-all ${
+                        className={`rounded-2xl p-6 text-center border ${
                           wasCorrect
-                            ? 'bg-gradient-to-b from-emerald-950/90 to-black/80 border-emerald-400 text-white shadow-[0_0_40px_rgba(16,185,129,0.35)]'
+                            ? 'bg-emerald-950/45 border-emerald-500/45 text-white'
                             : answered
-                            ? 'bg-gradient-to-b from-rose-950/90 to-black/80 border-rose-500 text-white shadow-[0_0_40px_rgba(244,63,94,0.35)]'
-                            : 'bg-black/40 border-white/20 text-white/80'
+                            ? 'bg-rose-950/45 border-rose-500/45 text-white'
+                            : 'bg-[#0d1626] border-white/[0.08] text-slate-200'
                         }`}
                       >
                         <motion.div
-                          initial={{ scale: 0 }}
+                          initial={{ scale: 0.8 }}
                           animate={{ scale: 1 }}
-                          transition={{ type: 'spring', damping: 10, stiffness: 260, delay: 0.05 }}
-                          className="mb-2"
+                          transition={{ type: 'spring', damping: 14, stiffness: 260, delay: 0.04 }}
+                          className="mb-3"
                         >
                           {wasCorrect ? (
-                            <CheckCircle2 size={56} className="mx-auto text-emerald-300 drop-shadow-[0_0_15px_rgba(110,231,183,0.8)]" />
+                            <CheckCircle2 size={48} className="mx-auto text-emerald-400" />
                           ) : answered ? (
-                            <XCircle size={56} className="mx-auto text-rose-400 drop-shadow-[0_0_15px_rgba(251,113,133,0.8)]" />
+                            <XCircle size={48} className="mx-auto text-rose-400" />
                           ) : (
-                            <div className="text-4xl">⏳</div>
+                            <span className="text-3xl font-display font-bold text-slate-400">0s</span>
                           )}
                         </motion.div>
 
-                        <div className="font-display font-black text-2xl md:text-3xl mb-1">
+                        <div className="font-display font-bold text-2xl mb-1">
                           {wasCorrect ? (
                             <div>
-                              <span>Õige vastus!</span>
-                              <span className="block text-xs font-normal text-emerald-200/90 tracking-normal mt-0.5">Correct answer!</span>
+                              <span>Õige vastus</span>
+                              <span className="block text-xs font-normal text-emerald-200/80 mt-0.5">Correct answer</span>
                             </div>
                           ) : answered ? (
                             <div>
-                              <span>Kahjuks valesti!</span>
-                              <span className="block text-xs font-normal text-rose-200/90 tracking-normal mt-0.5">Incorrect answer!</span>
+                              <span>Vale vastus</span>
+                              <span className="block text-xs font-normal text-rose-200/80 mt-0.5">Incorrect answer</span>
                             </div>
                           ) : (
                             <div>
-                              <span>Aeg sai otsa!</span>
-                              <span className="block text-xs font-normal text-white/70 tracking-normal mt-0.5">Time's up!</span>
+                              <span>Aeg sai läbi</span>
+                              <span className="block text-xs font-normal text-slate-400 mt-0.5">Time is up</span>
                             </div>
                           )}
                         </div>
 
                         {/* Show correct answer with translation */}
                         {q && (
-                          <div className="my-2.5 p-2.5 rounded-2xl bg-black/40 border border-white/10 text-xs">
-                            <span className="text-white/50 block text-[10px] uppercase font-bold tracking-wider mb-1">
-                              Õige vastus / Correct answer:
+                          <div className="my-3 p-3 rounded-xl bg-[#070d18]/70 border border-white/[0.08] text-xs">
+                            <span className="text-slate-400 block text-[11px] mb-1">
+                              Õige vastus
                             </span>
                             {q.type === 'slider' ? (
-                              <span className="font-bold text-amber-300 text-sm">{q.sliderTarget} {q.sliderUnit || ''}</span>
+                              <span className="font-semibold text-gold text-sm tabular-nums">{q.sliderTarget} {q.sliderUnit || ''}</span>
                             ) : q.type === 'type_answer' ? (
-                              <div className="font-bold text-emerald-300 text-sm">
+                              <div className="font-semibold text-emerald-300 text-sm">
                                 <div>{(q.acceptedAnswers && q.acceptedAnswers.length ? q.acceptedAnswers : [q.choices[q.correct]]).join(' · ')}</div>
                                 {q.acceptedAnswers_tr && q.acceptedAnswers_tr.length > 0 && (
                                   <div className="text-emerald-200/80 font-normal italic text-xs mt-0.5">
@@ -1040,7 +1049,7 @@ export default function BlitzPlayer() {
                                 )}
                               </div>
                             ) : q.type === 'true_false' ? (
-                              <div className="font-bold text-emerald-300 text-sm flex items-center justify-center gap-1.5">
+                              <div className="font-semibold text-emerald-300 text-sm flex items-center justify-center gap-1.5">
                                 <span>{q.correct === 0 ? 'TÕENE' : 'VÄÄR'}</span>
                                 <span className="text-emerald-200/80 font-normal italic text-xs">
                                   ({q.choices_tr?.[q.correct] || (q.correct === 0 ? 'TRUE' : 'FALSE')})
@@ -1051,7 +1060,7 @@ export default function BlitzPlayer() {
                                 text={q.choices[q.correct]}
                                 translation={q.choices_tr?.[q.correct]}
                                 layout="inline"
-                                primaryClassName="font-bold text-emerald-300 text-sm"
+                                primaryClassName="font-semibold text-emerald-300 text-sm"
                                 translationClassName="text-emerald-200/80 text-xs italic ml-1"
                               />
                             )}
@@ -1060,15 +1069,15 @@ export default function BlitzPlayer() {
 
                         {wasCorrect && (
                           <motion.div
-                            initial={{ scale: 0.8, opacity: 0 }}
+                            initial={{ scale: 0.9, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
-                            transition={{ delay: 0.15, type: 'spring' }}
-                            className="my-3"
+                            transition={{ delay: 0.12 }}
+                            className="my-3 flex items-baseline justify-center gap-2"
                           >
-                            <span className="font-display font-black text-4xl text-amber-300 drop-shadow-[0_0_15px_rgba(251,191,36,0.6)]">
+                            <span className="font-display font-bold text-4xl text-gold tabular-nums">
                               +{roundPts} p
                             </span>
-                            {isGolden && <span className="ml-2 text-xs font-black text-rose-300 bg-rose-900/60 px-2 py-0.5 rounded-full">2X</span>}
+                            {isGolden && <span className="text-xs font-semibold text-gold">2× voor</span>}
                           </motion.div>
                         )}
 
@@ -1078,17 +1087,12 @@ export default function BlitzPlayer() {
                           if (pfIdx >= 0) {
                             const pf = state.lastPhotoFinish![pfIdx]
                             return (
-                              <motion.div
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: 0.25 }}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 text-xs font-bold mb-2 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
-                              >
-                                <Zap size={14} className="text-amber-300 fill-amber-300" />
+                              <div className="text-xs text-cyan-300 font-medium my-1.5 inline-flex items-center gap-1.5 tabular-nums">
+                                <Zap size={13} className="text-cyan-300" />
                                 <span>
-                                  {pfIdx === 0 ? '⚡ 1. KIIREIM VASTAJA!' : `⚡ #${pfIdx + 1} kiirusega`} ({(pf.atMs / 1000).toFixed(2)}s)
+                                  {pfIdx === 0 ? 'Kiireim vastaja' : `${pfIdx + 1}. kiiruselt`} · {(pf.atMs / 1000).toFixed(2)}s
                                 </span>
-                              </motion.div>
+                              </div>
                             )
                           }
                           return null
@@ -1096,25 +1100,22 @@ export default function BlitzPlayer() {
 
                         {/* Streak Banner */}
                         {(me.streak || 0) >= 2 && wasCorrect && (
-                          <motion.div
-                            initial={{ scale: 0.85, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ delay: 0.3 }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/45 text-orange-200 text-sm font-bold my-2"
-                          >
-                            <Flame size={15} className="fill-orange-400 text-orange-400" />
-                            {me.streak} järjest! (+{Math.min(200, ((me.streak || 0) - 1) * 50)}p seeriaboonus)
-                          </motion.div>
+                          <div className="text-xs text-orange-300 font-medium my-1 flex items-center justify-center gap-1.5 tabular-nums">
+                            <Flame size={14} className="text-orange-400" />
+                            <span>
+                              {me.streak} järjest · +{Math.min(200, ((me.streak || 0) - 1) * 50)}p seeriaboonus
+                            </span>
+                          </div>
                         )}
 
                         {/* Score and Position */}
-                        <div className="mt-4 pt-4 border-t border-white/10 text-sm text-white/70">
+                        <div className="mt-4 pt-4 border-t border-white/[0.08] text-sm text-slate-400 space-y-0.5 tabular-nums">
                           <p>
-                            Sinu punktid kokku: <strong className="text-white font-bold">{me.score} p</strong>
+                            Kokku: <strong className="text-white font-semibold">{me.score} p</strong>
                           </p>
                           {myRank > 0 && (
-                            <p className="mt-1 text-amber-300 font-bold">
-                              Oled hetkel {myRank}. kohal ({state.players.length} mängijast)
+                            <p className="text-gold font-medium">
+                              {myRank}. koht / {state.players.length} mängijast
                             </p>
                           )}
                         </div>
@@ -1126,22 +1127,24 @@ export default function BlitzPlayer() {
 
               {/* MIDBOARD PHASE */}
               {phase === 'midboard' && (
-                <div className="py-4">
-                  <p className="text-center text-amber-300 font-display text-2xl font-black mb-3">Vaheseis</p>
-                  <div className="space-y-1.5">
+                <div className="py-4 space-y-3">
+                  <p className="text-center text-white font-display text-2xl font-bold">Vaheseis</p>
+                  <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.06]">
                     {ranked.slice(0, 8).map((pl, i) => (
                       <div
                         key={pl.id}
-                        className={`flex justify-between items-center px-3 py-2.5 rounded-xl text-sm ${
-                          pl.id === playerId ? 'bg-amber-400/25 border-2 border-amber-300 font-bold text-white' : 'bg-white/10 text-white/80'
+                        className={`flex justify-between items-center px-4 py-3 text-sm ${
+                          pl.id === playerId ? 'bg-gold/10 font-semibold text-white' : 'text-slate-200'
                         }`}
                       >
-                        <span className="flex items-center gap-2">
-                          <span className="w-5 text-white/50">{i + 1}.</span>
-                          {pl.avatar ? <span>{pl.avatar}</span> : null}
-                          <span>{pl.name}</span>
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-5 text-slate-500 font-mono tabular-nums">{i + 1}.</span>
+                          {pl.avatar ? <span className="shrink-0">{pl.avatar}</span> : null}
+                          <span className="truncate">{pl.name}</span>
                         </span>
-                        <span className="font-display font-bold text-amber-200">{pl.score} p</span>
+                        <span className={`font-display font-bold tabular-nums shrink-0 ${pl.id === playerId ? 'text-gold' : 'text-slate-300'}`}>
+                          {pl.score} p
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -1150,31 +1153,32 @@ export default function BlitzPlayer() {
 
               {/* PODIUM PHASE */}
               {phase === 'podium' && (
-                <div className="py-6 text-center space-y-4">
-                  <div className="text-5xl">{myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🏆'}</div>
-                  <h2 className="text-3xl font-display font-black text-amber-300">
-                    {myRank === 1 ? 'Palju õnne, võitja!' : myRank <= 3 ? 'Poodiumikoht käes!' : 'Mäng on lõppenud!'}
+                <div className="py-6 text-center space-y-5">
+                  <Trophy className={`mx-auto ${myRank === 1 ? 'text-gold' : 'text-slate-300'}`} size={44} strokeWidth={1.75} />
+                  <h2 className="text-3xl font-display font-bold text-white">
+                    {myRank === 1 ? 'Palju õnne, võitja!' : myRank <= 3 ? 'Poodiumikoht käes!' : 'Mäng on lõppenud'}
                   </h2>
-                  <div className="blitz-glass p-5 rounded-2xl border border-white/20 max-w-xs mx-auto space-y-3">
+                  <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-6 max-w-xs mx-auto space-y-3 tabular-nums">
                     <div>
-                      <p className="text-xs text-white/60 mb-1">Sinu lõpptulemus:</p>
-                      <p className="text-4xl font-display font-black text-white">{me.score} p</p>
-                      <p className="text-base text-amber-300 font-bold mt-1">Koht: #{myRank}</p>
+                      <p className="text-xs text-slate-400 mb-1">Sinu lõpptulemus</p>
+                      <p className="text-4xl font-display font-bold text-white">{me.score} p</p>
+                      <p className="text-base text-gold font-semibold mt-1">{myRank}. koht</p>
                     </div>
 
                     {(me.bestStreak || me.streak || 0) >= 2 && (
-                      <div className="pt-2 border-t border-white/10 flex items-center justify-center gap-1.5 text-xs text-orange-300">
-                        <Flame size={14} className="fill-orange-400 text-orange-400" />
-                        <span>Pikim võiduseeria: <strong>{me.bestStreak || me.streak} järjest!</strong></span>
+                      <div className="pt-3 border-t border-white/[0.08] flex items-center justify-center gap-1.5 text-xs text-orange-300">
+                        <Flame size={14} className="text-orange-400" />
+                        <span>Pikim seeria: <strong>{me.bestStreak || me.streak} järjest</strong></span>
                       </div>
                     )}
                   </div>
                   {code && (
                     <Link
                       to={`/blitz/${code}/tulemused`}
-                      className="btn-gold inline-flex items-center gap-2 text-sm px-5 py-2.5"
+                      className="btn-gold inline-flex items-center gap-2 text-sm min-h-[44px] px-5"
                     >
-                      <Trophy size={15} /> Vaata kõiki tulemusi
+                      <Trophy size={15} />
+                      <span>Vaata kõiki tulemusi</span>
                     </Link>
                   )}
                 </div>
@@ -1185,16 +1189,16 @@ export default function BlitzPlayer() {
 
         {/* PERSISTENT LIVE REACTION TRAY AT BOTTOM */}
         {joined && (
-          <div className="sticky bottom-0 left-0 right-0 bg-black/70 backdrop-blur-md border-t border-white/10 px-3 py-2 z-20">
-            <div className="max-w-md mx-auto flex items-center justify-around">
-              <span className="text-[10px] text-white/40 font-bold uppercase tracking-wider hidden xs:inline">Reageeri:</span>
+          <div className="sticky bottom-0 left-0 right-0 bg-[#070d18]/90 backdrop-blur-md border-t border-white/[0.08] px-3 py-2 z-20">
+            <div className="max-w-md mx-auto flex items-center justify-between gap-1.5">
               {REACTION_EMOJIS.map((em) => (
                 <button
                   key={em}
                   type="button"
                   onClick={() => sendReaction(em)}
-                  className="text-2xl p-1.5 rounded-full hover:scale-125 active:scale-95 transition-transform cursor-pointer"
+                  className="flex-1 min-h-[44px] rounded-xl hover:bg-white/[0.06] active:scale-95 text-xl transition-transform flex items-center justify-center"
                   title={`Saada ${em}`}
+                  aria-label={`Saada reaktsioon ${em}`}
                 >
                   {em}
                 </button>

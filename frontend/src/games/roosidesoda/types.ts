@@ -45,4 +45,6 @@ export type RoosidesodaState = {
   gameSettings?: any
   buzz?: { name: string; at: number } | null
   buzzEnabled?: boolean
+  roundMultipliers?: Record<number, number>
+  showResults?: boolean
 }
