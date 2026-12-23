@@ -486,7 +486,7 @@ export default function BlitzPackEditor({
                       <Globe size={11} /> TR
                     </div>
                     <input
-                      className="input-field text-xs text-white/90 bg-slate-950/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan flex-1"
+                      className="input-field text-xs text-white/90 bg-[#121110]/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan flex-1"
                       placeholder="Küsimuse tõlge…"
                       value={q.q_tr || ''}
                       onChange={(e) => patchQ(i, { q_tr: e.target.value })}
@@ -545,7 +545,7 @@ export default function BlitzPackEditor({
                       {translateOpen && (
                         <div className="flex items-center gap-1 pl-5">
                           <input
-                            className="input-field text-[11px] text-white/80 bg-slate-950/40 border-dashed border-white/15 focus:border-solid focus:border-accent-cyan flex-1"
+                            className="input-field text-[11px] text-white/80 bg-[#121110]/40 border-dashed border-white/15 focus:border-solid focus:border-accent-cyan flex-1"
                             placeholder={`Valiku ${['A', 'B', 'C', 'D'][ci]} tõlge…`}
                             value={q.choices_tr?.[ci] || ''}
                             onChange={(e) => {
@@ -591,7 +591,7 @@ export default function BlitzPackEditor({
                         <Globe size={11} /> Tõlge:
                       </span>
                       <input
-                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-[#121110]/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
                         placeholder="True (Tõene tõlge)"
                         value={q.choices_tr?.[0] || ''}
                         onChange={(e) => {
@@ -601,7 +601,7 @@ export default function BlitzPackEditor({
                         }}
                       />
                       <input
-                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-[#121110]/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
                         placeholder="False (Väär tõlge)"
                         value={q.choices_tr?.[1] || ''}
                         onChange={(e) => {
@@ -686,7 +686,7 @@ export default function BlitzPackEditor({
                         <Globe size={11} /> Tõlgitud vastused (eralda komaga):
                       </label>
                       <input
-                        className="input-field text-xs text-white/90 bg-slate-950/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        className="input-field text-xs text-white/90 bg-[#121110]/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
                         placeholder="nt Tallinn, Revel"
                         value={(q.acceptedAnswers_tr || []).join(', ')}
                         onChange={(e) => {

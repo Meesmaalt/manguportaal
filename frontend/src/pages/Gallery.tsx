@@ -167,8 +167,8 @@ export default function Gallery() {
           onClick={() => setGameFilter('all')}
           className={`text-xs px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-colors ${
             gameFilter === 'all'
-              ? 'bg-gold text-[#070d18] font-semibold'
-              : 'bg-[#0d1626] border border-white/[0.08] text-slate-300 hover:text-white'
+              ? 'bg-gold text-[#121110] font-semibold'
+              : 'bg-[#1a1816] border border-white/[0.08] text-slate-300 hover:text-white'
           }`}
         >
           {t('packFilterAll')} <span className="tabular-nums opacity-70">{packs.length}</span>
@@ -180,8 +180,8 @@ export default function Gallery() {
             onClick={() => setGameFilter(g)}
             className={`text-xs px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-colors ${
               gameFilter === g
-                ? 'bg-gold text-[#070d18] font-semibold'
-                : 'bg-[#0d1626] border border-white/[0.08] text-slate-300 hover:text-white'
+                ? 'bg-gold text-[#121110] font-semibold'
+                : 'bg-[#1a1816] border border-white/[0.08] text-slate-300 hover:text-white'
             }`}
           >
             {t(('game_' + g) as TranslationKey)}
@@ -207,7 +207,7 @@ export default function Gallery() {
             return (
               <div
                 key={pack.id}
-                className="rounded-xl bg-[#0d1626] hover:bg-[#111d31] border border-white/[0.08] hover:border-gold/40 p-6 flex flex-col justify-between transition-colors duration-150"
+                className="rounded-xl bg-[#1a1816] hover:bg-[#23201d] border border-white/[0.08] hover:border-gold/40 p-6 flex flex-col justify-between transition-colors duration-150"
               >
                 <div>
                   <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 mb-2">
@@ -274,7 +274,7 @@ export default function Gallery() {
           onClick={() => setPreviewPack(null)}
         >
           <div
-            className="relative w-full max-w-2xl max-h-[85vh] bg-[#0d1626] border border-white/15 rounded-2xl p-6 flex flex-col overflow-hidden text-white"
+            className="relative w-full max-w-2xl max-h-[85vh] bg-[#1a1816] border border-white/15 rounded-2xl p-6 flex flex-col overflow-hidden text-white"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4 mb-4">

@@ -171,26 +171,26 @@ export default function TodeVoiTeguGame({ state, update, isHost = true, sessionC
         }}
         renderPreview={(data) => (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 bg-slate-900/60 rounded-xl border border-gold/30">
+            <div className="p-3 bg-[#1a1816]/60 rounded-xl border border-gold/30">
               <span className="font-display font-bold text-xs text-gold uppercase tracking-wider block mb-2">
                 Tõed ({data.truths?.length || 0}):
               </span>
               <div className="space-y-1 max-h-48 overflow-y-auto">
                 {data.truths?.map((t, idx) => (
-                  <p key={idx} className="text-xs text-white/90 p-1.5 rounded bg-slate-950/60">
+                  <p key={idx} className="text-xs text-white/90 p-1.5 rounded bg-[#121110]/60">
                     {idx + 1}. {t}
                   </p>
                 ))}
               </div>
             </div>
 
-            <div className="p-3 bg-slate-900/60 rounded-xl border border-accent-red/30">
+            <div className="p-3 bg-[#1a1816]/60 rounded-xl border border-accent-red/30">
               <span className="font-display font-bold text-xs text-accent-red uppercase tracking-wider block mb-2">
                 Teod ({data.dares?.length || 0}):
               </span>
               <div className="space-y-1 max-h-48 overflow-y-auto">
                 {data.dares?.map((d, idx) => (
-                  <p key={idx} className="text-xs text-white/90 p-1.5 rounded bg-slate-950/60">
+                  <p key={idx} className="text-xs text-white/90 p-1.5 rounded bg-[#121110]/60">
                     {idx + 1}. {d}
                   </p>
                 ))}

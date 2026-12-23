@@ -111,7 +111,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-[#070d18] text-slate-100 flex flex-col justify-between px-4 py-5 max-w-md mx-auto font-sans select-none tabular-nums">
+    <div className="min-h-screen bg-[#121110] text-slate-100 flex flex-col justify-between px-4 py-5 max-w-md mx-auto font-sans select-none tabular-nums">
       {/* Header */}
       <header className="pb-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -140,7 +140,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="rounded-xl border border-white/[0.08] bg-[#0d1626] p-7 text-center space-y-2.5"
+              className="rounded-xl border border-white/[0.08] bg-[#1a1816] p-7 text-center space-y-2.5"
             >
               <Sparkles className="mx-auto text-gold" size={28} />
               <h2 className="font-display text-2xl font-bold text-white">Stuudio on valmis</h2>
@@ -172,7 +172,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="rounded-xl border border-white/[0.08] bg-[#0d1626] p-7 text-center space-y-2"
+              className="rounded-xl border border-white/[0.08] bg-[#1a1816] p-7 text-center space-y-2"
             >
               <div className="text-xs text-slate-400">Lahkus rahaga</div>
               <h2 className="font-display text-2xl font-bold text-white">{contestant?.name}</h2>
@@ -188,7 +188,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="rounded-xl border border-white/[0.08] bg-[#0d1626] p-7 text-center space-y-3"
+              className="rounded-xl border border-white/[0.08] bg-[#1a1816] p-7 text-center space-y-3"
             >
               <Phone className="mx-auto text-gold" size={28} />
               <h2 className="font-display text-xl font-bold text-white">Helista sõbrale</h2>
@@ -205,7 +205,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="rounded-xl border border-gold/45 bg-[#0d1626] p-5 space-y-4"
+              className="rounded-xl border border-gold/45 bg-[#1a1816] p-5 space-y-4"
             >
               <div className="text-center space-y-1">
                 <div className="inline-flex items-center gap-2 text-gold font-display font-bold text-xl">
@@ -236,7 +236,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
                         key={letter}
                         type="button"
                         onClick={() => handleVote(idx as 0 | 1 | 2 | 3)}
-                        className="min-h-[52px] px-4 py-3 rounded-xl border border-white/15 bg-[#070d18] hover:border-gold/70 hover:bg-gold/10 active:scale-[0.98] text-white flex items-center gap-3 transition-colors text-left"
+                        className="min-h-[52px] px-4 py-3 rounded-xl border border-white/15 bg-[#121110] hover:border-gold/70 hover:bg-gold/10 active:scale-[0.98] text-white flex items-center gap-3 transition-colors text-left"
                       >
                         <span className="font-display font-bold text-lg text-gold w-5 shrink-0">{letter}</span>
                         <span className="text-sm font-medium leading-snug">{text}</span>
@@ -254,7 +254,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="rounded-xl border border-white/[0.08] bg-[#0d1626] p-5 space-y-4"
+              className="rounded-xl border border-white/[0.08] bg-[#1a1816] p-5 space-y-4"
             >
               <div className="text-center text-xs text-slate-400">
                 Küsimus {currentTierIndex + 1}
@@ -300,7 +300,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
                   const isRevealedCorrect = phase === 'revealed_correct'
                   const isRevealedWrong = phase === 'revealed_wrong'
 
-                  let cls = 'bg-[#070d18] border-white/[0.08] text-slate-200'
+                  let cls = 'bg-[#121110] border-white/[0.08] text-slate-200'
                   let badge = 'text-gold'
 
                   if ((isRevealedCorrect || isRevealedWrong) && isCorrect) {
@@ -310,8 +310,8 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
                     cls = 'bg-rose-600/20 border-rose-400/70 text-white font-semibold'
                     badge = 'text-rose-300'
                   } else if (isSelected && isLocked) {
-                    cls = 'bg-gold border-gold text-[#070d18] font-semibold'
-                    badge = 'text-[#070d18]'
+                    cls = 'bg-gold border-gold text-[#121110] font-semibold'
+                    badge = 'text-[#121110]'
                   } else if (isSelected) {
                     cls = 'bg-gold/15 border-gold/70 text-white font-medium'
                   }
@@ -345,7 +345,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               key={emoji}
               type="button"
               onClick={() => handleSendReaction(emoji)}
-              className="flex-1 min-h-[44px] rounded-xl bg-[#0d1626] border border-white/[0.08] hover:border-gold/40 text-lg flex items-center justify-center active:scale-95 transition-transform"
+              className="flex-1 min-h-[44px] rounded-xl bg-[#1a1816] border border-white/[0.08] hover:border-gold/40 text-lg flex items-center justify-center active:scale-95 transition-transform"
               aria-label={`Saada reaktsioon ${emoji}`}
             >
               {emoji}

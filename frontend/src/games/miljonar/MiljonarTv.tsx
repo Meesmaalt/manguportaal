@@ -115,11 +115,11 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
       {/* TOP STUDIO BAR */}
       <header className="relative z-20 px-6 pt-4 pb-3 flex items-center justify-between gap-4 border-b border-white/10 bg-[#060b16]/75 backdrop-blur-sm">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/60 flex items-center justify-center text-lg font-display font-black text-[#dfba58] shrink-0">
+          <div className="w-11 h-11 rounded-full bg-[#d48a4e]/15 border border-[#d48a4e]/60 flex items-center justify-center text-lg font-display font-black text-[#d48a4e] shrink-0">
             {(contestant?.name || 'M').slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-[0.2em] text-[#dfba58]/80 font-semibold">
+            <div className="text-[10px] uppercase tracking-[0.2em] text-[#d48a4e]/80 font-semibold">
               Kuumal toolil
             </div>
             <div className="text-xl md:text-2xl font-bold font-display text-white truncate">
@@ -133,7 +133,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             <div className="text-[11px] uppercase tracking-[0.18em] text-white/50 font-semibold">
               Küsimus {currentTierIndex + 1} / 15
             </div>
-            <div className="text-2xl lg:text-3xl font-black font-display text-[#dfba58]">
+            <div className="text-2xl lg:text-3xl font-black font-display text-[#d48a4e]">
               {currentLadderStep?.label}
             </div>
           </div>
@@ -145,7 +145,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             <span
               className={`relative flex items-center justify-center w-12 h-9 rounded-full border text-xs font-display font-black ${
                 lifelines?.fifty_fifty
-                  ? 'bg-[#0b172c] border-[#dfba58]/60 text-[#dfba58]'
+                  ? 'bg-[#0b172c] border-[#d48a4e]/60 text-[#d48a4e]'
                   : 'bg-black/40 border-white/10 text-white/25 line-through'
               }`}
               title="50:50"
@@ -155,7 +155,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             <span
               className={`relative flex items-center justify-center w-10 h-9 rounded-full border ${
                 lifelines?.ask_audience
-                  ? 'bg-[#0b172c] border-[#dfba58]/60 text-[#dfba58]'
+                  ? 'bg-[#0b172c] border-[#d48a4e]/60 text-[#d48a4e]'
                   : 'bg-black/40 border-white/10 text-white/25 opacity-50'
               }`}
               title="Rahva hääl"
@@ -165,7 +165,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             <span
               className={`relative flex items-center justify-center w-10 h-9 rounded-full border ${
                 lifelines?.phone_friend
-                  ? 'bg-[#0b172c] border-[#dfba58]/60 text-[#dfba58]'
+                  ? 'bg-[#0b172c] border-[#d48a4e]/60 text-[#d48a4e]'
                   : 'bg-black/40 border-white/10 text-white/25 opacity-50'
               }`}
               title="Helista sõbrale"
@@ -175,7 +175,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             <span
               className={`relative flex items-center justify-center w-10 h-9 rounded-full border ${
                 lifelines?.switch_question
-                  ? 'bg-[#0b172c] border-[#dfba58]/60 text-[#dfba58]'
+                  ? 'bg-[#0b172c] border-[#d48a4e]/60 text-[#d48a4e]'
                   : 'bg-black/40 border-white/10 text-white/25 opacity-50'
               }`}
               title="Vaheta küsimus"
@@ -188,7 +188,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             type="button"
             aria-label={localMuted ? 'Lülita TV heli sisse' : 'Vaigista TV heli'}
             onClick={() => setLocalMuted((m) => !m)}
-            className="p-2 rounded-lg border border-white/15 bg-white/[0.03] text-white/65 hover:text-[#dfba58] transition-colors"
+            className="p-2 rounded-lg border border-white/15 bg-white/[0.03] text-white/65 hover:text-[#d48a4e] transition-colors"
           >
             {localMuted || !sfxEnabled ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
@@ -197,9 +197,9 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             <button
               type="button"
               onClick={() => setShowJoinQr((v) => !v)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d192e] border border-[#dfba58]/40 text-white text-xs font-mono hover:border-[#dfba58] transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d192e] border border-[#d48a4e]/40 text-white text-xs font-mono hover:border-[#d48a4e] transition"
             >
-              <QrCode size={15} className="text-[#dfba58]" />
+              <QrCode size={15} className="text-[#d48a4e]" />
               <span className="font-bold tracking-wider">{sessionCode}</span>
             </button>
           )}
@@ -209,7 +209,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
       {/* MAIN STAGE */}
       {phase === 'lobby' ? (
         <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-6 text-center max-w-2xl mx-auto">
-          <div className="text-xs uppercase tracking-[0.28em] text-[#dfba58] font-bold mb-3">
+          <div className="text-xs uppercase tracking-[0.28em] text-[#d48a4e] font-bold mb-3">
             Kes tahab saada miljonäriks?
           </div>
           <h1 className="text-4xl md:text-6xl font-display font-black text-white tracking-tight mb-4">
@@ -219,7 +219,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             15 küsimust · 2 turvasummat (1 000 € ja 32 000 €) · 4 õlekõrt
           </p>
           {sessionCode && (
-            <div className="rounded-2xl border border-white/12 bg-[#0b1526]/90 p-5 inline-flex items-center gap-5">
+            <div className="rounded-2xl border border-white/12 bg-[#181513]/90 p-5 inline-flex items-center gap-5">
               <div className="bg-white p-2.5 rounded-xl">
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&ecc=M&margin=4&data=${encodeURIComponent(appUrl(`/miljonar/${sessionCode}`))}`}
@@ -232,7 +232,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
               </div>
               <div className="text-left space-y-1">
                 <div className="text-xs uppercase tracking-wider text-white/50">Liitu publikuna</div>
-                <div className="font-mono text-2xl font-black text-[#dfba58] tracking-[0.18em]">{sessionCode}</div>
+                <div className="font-mono text-2xl font-black text-[#d48a4e] tracking-[0.18em]">{sessionCode}</div>
                 <div className="text-xs text-white/60 max-w-[180px]">
                   Skanni, et hääletada „Rahva hääl“ voorus!
                 </div>
@@ -249,9 +249,9 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, ease: 'easeOut' }}
-              className="relative bg-gradient-to-b from-[#10203a] to-[#081224] border border-[#dfba58]/50 rounded-2xl md:rounded-3xl px-6 py-7 md:px-10 md:py-9 text-center shadow-[0_18px_50px_rgba(0,0,0,0.45)] min-h-[150px] md:min-h-[180px] flex flex-col items-center justify-center"
+              className="relative bg-gradient-to-b from-[#26221e] to-[#081224] border border-[#d48a4e]/50 rounded-2xl md:rounded-3xl px-6 py-7 md:px-10 md:py-9 text-center shadow-[0_18px_50px_rgba(0,0,0,0.45)] min-h-[150px] md:min-h-[180px] flex flex-col items-center justify-center"
             >
-              <span className="text-[11px] uppercase tracking-[0.22em] text-[#dfba58]/80 font-bold mb-2">
+              <span className="text-[11px] uppercase tracking-[0.22em] text-[#d48a4e]/80 font-bold mb-2">
                 Küsimus {currentTierIndex + 1} · {currentLadderStep.label}
               </span>
               <h2 className="text-2xl md:text-3xl lg:text-[2.1rem] font-bold font-display text-white leading-snug max-w-3xl">
@@ -270,7 +270,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
                 const isRevealedWrong = phase === 'revealed_wrong'
 
                 let containerStyle = 'bg-[#0b1629] border-white/18 text-white'
-                let letterStyle = 'text-[#dfba58]'
+                let letterStyle = 'text-[#d48a4e]'
 
                 if (isEliminated) {
                   containerStyle = 'bg-black/25 border-white/5 opacity-20'
@@ -282,10 +282,10 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
                   containerStyle = 'bg-rose-700 border-rose-300 text-white shadow-[0_0_28px_rgba(225,29,72,0.45)] font-bold'
                   letterStyle = 'text-white'
                 } else if (isSelected && isLocked) {
-                  containerStyle = 'bg-[#dfba58] border-[#fae8af] text-[#1a1302] shadow-[0_0_32px_rgba(223,186,88,0.5)] font-black'
+                  containerStyle = 'bg-[#d48a4e] border-[#fae8af] text-[#1a1302] shadow-[0_0_32px_rgba(223,186,88,0.5)] font-black'
                   letterStyle = 'text-[#1a1302]'
                 } else if (isSelected) {
-                  containerStyle = 'bg-[#dfba58]/20 border-[#dfba58] text-white font-semibold'
+                  containerStyle = 'bg-[#d48a4e]/20 border-[#d48a4e] text-white font-semibold'
                 }
 
                 return (
@@ -319,7 +319,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
                   <div className="text-sm uppercase tracking-wider text-rose-300 font-bold">Mäng lõppes</div>
                   <div className="text-xl md:text-2xl font-display font-black text-white mt-1">
                     {contestant?.name} lahkub turvasummaga{' '}
-                    <span className="text-[#dfba58]">{formatPrize(wonAmount ?? state.guaranteedBank ?? 0)}</span>
+                    <span className="text-[#d48a4e]">{formatPrize(wonAmount ?? state.guaranteedBank ?? 0)}</span>
                   </div>
                 </motion.div>
               )}
@@ -330,7 +330,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
                   exit={{ opacity: 0 }}
                   className="px-5 py-3.5 rounded-xl bg-[#0d192e]/90 border border-white/12 text-white/85 text-sm md:text-base text-center leading-relaxed"
                 >
-                  <span className="text-[#dfba58] font-bold mr-2">Fakt:</span>
+                  <span className="text-[#d48a4e] font-bold mr-2">Fakt:</span>
                   {currentQ.hostNote}
                 </motion.div>
               )}
@@ -340,7 +340,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
           {/* Money Ladder */}
           <div className="lg:col-span-4 bg-[#091224]/95 border border-white/12 rounded-2xl p-4 md:p-5 flex flex-col justify-between">
             <div className="text-center pb-2.5 mb-2.5 border-b border-white/10">
-              <h3 className="text-[11px] uppercase tracking-[0.2em] text-[#dfba58] font-bold">Võiduredel</h3>
+              <h3 className="text-[11px] uppercase tracking-[0.2em] text-[#d48a4e] font-bold">Võiduredel</h3>
             </div>
 
             <div className="space-y-1">
@@ -352,7 +352,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
 
                 let rowStyle = isSafe ? 'text-white font-bold' : 'text-white/55'
                 if (isActive) {
-                  rowStyle = 'bg-[#dfba58] text-[#1a1302] font-black shadow-[0_0_18px_rgba(223,186,88,0.4)]'
+                  rowStyle = 'bg-[#d48a4e] text-[#1a1302] font-black shadow-[0_0_18px_rgba(223,186,88,0.4)]'
                 } else if (isPast) {
                   rowStyle = 'text-emerald-300 bg-emerald-500/10'
                 }
@@ -380,7 +380,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
 
             <div className="mt-3 pt-3 border-t border-white/10 text-center">
               <div className="text-[10px] uppercase tracking-[0.18em] text-white/45">Turvasumma</div>
-              <div className="text-lg font-display font-black text-[#dfba58]">
+              <div className="text-lg font-display font-black text-[#d48a4e]">
                 {formatPrize(state.guaranteedBank || 0)}
               </div>
             </div>
@@ -397,8 +397,8 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/82 backdrop-blur-md"
           >
-            <div className="bg-[#0b1526] border border-[#dfba58]/45 rounded-3xl p-6 md:p-10 max-w-xl w-full text-center shadow-2xl">
-              <div className="flex items-center justify-center gap-2.5 mb-1.5 text-[#dfba58]">
+            <div className="bg-[#181513] border border-[#d48a4e]/45 rounded-3xl p-6 md:p-10 max-w-xl w-full text-center shadow-2xl">
+              <div className="flex items-center justify-center gap-2.5 mb-1.5 text-[#d48a4e]">
                 <Users size={26} />
                 <h3 className="text-2xl md:text-3xl font-display font-black text-white">Rahva hääl</h3>
               </div>
@@ -411,7 +411,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
                   const pct = audienceStats ? audienceStats[letter] : 0
                   return (
                     <div key={letter} className="flex flex-col items-center">
-                      <div className="text-sm font-bold text-[#dfba58] mb-2">{pct}%</div>
+                      <div className="text-sm font-bold text-[#d48a4e] mb-2">{pct}%</div>
                       <div className="w-full h-48 bg-black/40 rounded-t-xl overflow-hidden border border-white/12 flex items-end">
                         <motion.div
                           initial={{ height: '0%' }}
@@ -427,7 +427,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
               </div>
 
               <div className="text-xs text-white/55">
-                Hääli kokku: <strong className="text-[#dfba58]">{audienceStats?.total || 0}</strong>
+                Hääli kokku: <strong className="text-[#d48a4e]">{audienceStats?.total || 0}</strong>
               </div>
             </div>
           </motion.div>
@@ -443,8 +443,8 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/82 backdrop-blur-md"
           >
-            <div className="bg-[#0b1526] border border-[#dfba58]/45 rounded-3xl p-6 md:p-10 max-w-lg w-full text-center shadow-2xl">
-              <div className="flex items-center justify-center gap-2.5 mb-4 text-[#dfba58]">
+            <div className="bg-[#181513] border border-[#d48a4e]/45 rounded-3xl p-6 md:p-10 max-w-lg w-full text-center shadow-2xl">
+              <div className="flex items-center justify-center gap-2.5 mb-4 text-[#d48a4e]">
                 <Phone size={24} />
                 <h3 className="text-2xl md:text-3xl font-display font-black text-white">Helista sõbrale</h3>
               </div>
@@ -457,7 +457,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
                     cy="66"
                     r={ringRadius}
                     fill="none"
-                    stroke={secondsLeft <= 7 ? '#fb7185' : '#dfba58'}
+                    stroke={secondsLeft <= 7 ? '#fb7185' : '#d48a4e'}
                     strokeWidth="7"
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
@@ -465,14 +465,14 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
                     style={{ transition: 'stroke-dashoffset 0.9s linear' }}
                   />
                 </svg>
-                <div className={`text-5xl font-black font-display ${secondsLeft <= 7 ? 'text-rose-300' : 'text-[#dfba58]'}`}>
+                <div className={`text-5xl font-black font-display ${secondsLeft <= 7 ? 'text-rose-300' : 'text-[#d48a4e]'}`}>
                   {secondsLeft}
                 </div>
               </div>
 
               {phoneTimer?.advice && (
-                <div className="p-4 rounded-xl bg-black/35 border border-[#dfba58]/30 text-left mt-4">
-                  <div className="text-xs font-semibold text-[#dfba58] uppercase tracking-wide">
+                <div className="p-4 rounded-xl bg-black/35 border border-[#d48a4e]/30 text-left mt-4">
+                  <div className="text-xs font-semibold text-[#d48a4e] uppercase tracking-wide">
                     {phoneTimer.advice.friendName} ({phoneTimer.advice.confidence}% kindel):
                   </div>
                   <div className="text-white text-base mt-1 italic">
@@ -494,17 +494,17 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-lg"
           >
-            <div className="relative bg-gradient-to-b from-[#1a1509] to-[#080a0f] border-2 border-[#dfba58] rounded-3xl p-8 md:p-14 max-w-2xl w-full text-center shadow-[0_0_80px_rgba(223,186,88,0.35)]">
-              <Trophy className="mx-auto text-[#dfba58] mb-4" size={56} />
-              <div className="text-[#dfba58] text-sm uppercase tracking-[0.28em] font-bold">Ajalooline hetk</div>
-              <h1 className="text-5xl md:text-7xl font-black font-display text-[#dfba58] my-3">
+            <div className="relative bg-gradient-to-b from-[#1a1509] to-[#080a0f] border-2 border-[#d48a4e] rounded-3xl p-8 md:p-14 max-w-2xl w-full text-center shadow-[0_0_80px_rgba(223,186,88,0.35)]">
+              <Trophy className="mx-auto text-[#d48a4e] mb-4" size={56} />
+              <div className="text-[#d48a4e] text-sm uppercase tracking-[0.28em] font-bold">Ajalooline hetk</div>
+              <h1 className="text-5xl md:text-7xl font-black font-display text-[#d48a4e] my-3">
                 Miljonär!
               </h1>
               <p className="text-xl md:text-2xl text-white font-medium mb-6">
                 Palju õnne, <strong className="text-[#f5e1a4]">{contestant?.name}</strong>!
               </p>
-              <div className="py-4 px-8 rounded-2xl bg-[#dfba58]/15 border border-[#dfba58]/60 inline-block">
-                <div className="text-xs uppercase tracking-widest text-[#dfba58]/80 font-bold mb-1">Võidusumma</div>
+              <div className="py-4 px-8 rounded-2xl bg-[#d48a4e]/15 border border-[#d48a4e]/60 inline-block">
+                <div className="text-xs uppercase tracking-widest text-[#d48a4e]/80 font-bold mb-1">Võidusumma</div>
                 <div className="text-4xl md:text-5xl font-black font-display text-white">1 000 000 €</div>
               </div>
             </div>
@@ -521,15 +521,15 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
           >
-            <div className="bg-[#0b1526] border border-[#dfba58]/55 rounded-3xl p-8 md:p-12 max-w-xl w-full text-center shadow-2xl">
-              <div className="text-[#dfba58] text-xs uppercase tracking-[0.22em] font-bold mb-2">
+            <div className="bg-[#181513] border border-[#d48a4e]/55 rounded-3xl p-8 md:p-12 max-w-xl w-full text-center shadow-2xl">
+              <div className="text-[#d48a4e] text-xs uppercase tracking-[0.22em] font-bold mb-2">
                 Lahkus rahaga
               </div>
               <h2 className="text-3xl md:text-4xl font-bold font-display text-white mb-5">
                 {contestant?.name} võidab
               </h2>
-              <div className="py-5 px-8 rounded-2xl bg-[#dfba58]/15 border border-[#dfba58]/55 inline-block mb-5">
-                <div className="text-4xl md:text-5xl font-black font-display text-[#dfba58]">
+              <div className="py-5 px-8 rounded-2xl bg-[#d48a4e]/15 border border-[#d48a4e]/55 inline-block mb-5">
+                <div className="text-4xl md:text-5xl font-black font-display text-[#d48a4e]">
                   {formatPrize(wonAmount || state.accumulatedBank || 0)}
                 </div>
               </div>
@@ -551,9 +551,9 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-[#0b1526] border border-[#dfba58]/45 p-7 rounded-3xl text-center max-w-sm w-full shadow-2xl"
+              className="bg-[#181513] border border-[#d48a4e]/45 p-7 rounded-3xl text-center max-w-sm w-full shadow-2xl"
             >
-              <h3 className="font-display text-xl text-[#dfba58] font-bold mb-2">
+              <h3 className="font-display text-xl text-[#d48a4e] font-bold mb-2">
                 Osale publikuna telefonist
               </h3>
               <p className="text-white/65 text-xs mb-5">
@@ -569,7 +569,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
                   className="w-48 h-48 block rounded"
                 />
               </div>
-              <div className="font-mono text-2xl font-black text-[#dfba58] tracking-[0.2em] mb-4">
+              <div className="font-mono text-2xl font-black text-[#d48a4e] tracking-[0.2em] mb-4">
                 {sessionCode}
               </div>
               <button
@@ -588,7 +588,7 @@ export default function MiljonarTv({ state, sessionCode }: Props) {
         <div>KES TAHAB SAADA MILJONÄRIKS?</div>
         {sessionCode && (
           <div className="font-mono">
-            Kood: <span className="text-[#dfba58] font-bold">{sessionCode}</span>
+            Kood: <span className="text-[#d48a4e] font-bold">{sessionCode}</span>
           </div>
         )}
       </footer>

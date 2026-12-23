@@ -127,7 +127,7 @@ export default function MiljonarPlayer() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#060b16] flex flex-col items-center justify-center text-[#dfba58] p-4 text-sm">
+      <div className="min-h-screen bg-[#060b16] flex flex-col items-center justify-center text-[#d48a4e] p-4 text-sm">
         <Loader2 className="animate-spin mb-2.5" size={28} />
         <p className="tracking-widest uppercase text-xs">Ühendan stuudioga…</p>
       </div>
@@ -137,7 +137,7 @@ export default function MiljonarPlayer() {
   if (error || !state) {
     return (
       <div className="min-h-screen bg-[#060b16] flex flex-col items-center justify-center p-6 text-center text-white">
-        <h2 className="text-xl font-bold font-display text-[#dfba58] mb-2">Miljonimäng</h2>
+        <h2 className="text-xl font-bold font-display text-[#d48a4e] mb-2">Miljonimäng</h2>
         <p className="text-white/65 max-w-xs text-sm mb-6">{error || 'Mänguseanssi ei leitud'}</p>
         <Link to="/" className="btn-outline text-sm px-5 py-2.5">
           Tagasi avalehele

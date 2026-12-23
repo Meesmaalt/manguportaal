@@ -174,7 +174,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
         <div className="max-w-7xl mx-auto w-full mb-2">
           <div className="blitz-header-bar w-full !mb-0 flex items-center justify-between">
             <div className="flex items-center gap-2.5 font-display text-2xl md:text-3xl blitz-logo">
-              <Zap className="text-[#dfba58]" size={24} />
+              <Zap className="text-[#d48a4e]" size={24} />
               BLITZ
             </div>
 
@@ -215,7 +215,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
         {/* Golden Question Banner */}
         {isGolden && state.phase !== 'lobby' && state.phase !== 'podium' && (
           <div className="text-center mb-2">
-            <span className="inline-flex items-center gap-2 px-4 py-1 rounded-full font-display font-bold text-[#f3dc9a] text-xs md:text-sm uppercase tracking-[0.16em] bg-[#dfba58]/15 border border-[#dfba58]/50">
+            <span className="inline-flex items-center gap-2 px-4 py-1 rounded-full font-display font-bold text-[#f3dc9a] text-xs md:text-sm uppercase tracking-[0.16em] bg-[#d48a4e]/15 border border-[#d48a4e]/50">
               ★ 2× punktid · {isFinal ? 'Viimane küsimus' : 'Kuldne küsimus'}
             </span>
           </div>
@@ -277,7 +277,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                   {p.avatar ? p.avatar + ' ' : ''}
                   {p.name}
                   {state.teamsEnabled && p.team && state.captains?.[p.team] === p.id && (
-                    <span className="ml-1 text-[#dfba58]" title="Kapten">★</span>
+                    <span className="ml-1 text-[#d48a4e]" title="Kapten">★</span>
                   )}
                   {state.requireReady && p.ready ? ' ✓' : ''}
                 </span>
@@ -312,7 +312,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                   {state.qIndex + 1} / {state.questions.length}
                 </span>
                 {q.type && q.type !== 'quiz' && (
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#dfba58]/15 border border-[#dfba58]/35 text-[#f3dc9a] font-semibold uppercase text-xs">
+                  <span className="px-2.5 py-0.5 rounded-md bg-[#d48a4e]/15 border border-[#d48a4e]/35 text-[#f3dc9a] font-semibold uppercase text-xs">
                     {q.type === 'true_false'
                       ? 'Tõene / Väär'
                       : q.type === 'multi'
@@ -365,7 +365,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                         ? 'border-emerald-400/40 text-emerald-300'
                         : q.difficulty === 'hard'
                           ? 'border-rose-400/40 text-rose-300'
-                          : 'border-[#dfba58]/40 text-[#f3dc9a]'
+                          : 'border-[#d48a4e]/40 text-[#f3dc9a]'
                     }`}
                   >
                     {q.difficulty}
@@ -439,7 +439,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
             {/* Compact question header */}
             <div className="blitz-q-card !py-3.5 !px-5 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#dfba58]/90 mb-0.5 tabular-nums">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#d48a4e]/90 mb-0.5 tabular-nums">
                   Küsimus {state.qIndex + 1} / {state.questions.length} ·{' '}
                   {q.type === 'poll' ? 'Küsitluse tulemused' : 'Õige vastus'}
                 </div>
@@ -464,8 +464,8 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
               {/* Left: Answer choices or slider/type target */}
               <div className="lg:col-span-7 space-y-3">
                 {q.type === 'slider' && (
-                  <div className="blitz-glass rounded-2xl p-6 border border-[#dfba58]/40 text-center">
-                    <div className="text-xs uppercase font-bold tracking-[0.16em] text-[#dfba58]/80 mb-1">
+                  <div className="blitz-glass rounded-2xl p-6 border border-[#d48a4e]/40 text-center">
+                    <div className="text-xs uppercase font-bold tracking-[0.16em] text-[#d48a4e]/80 mb-1">
                       Õige number
                     </div>
                     <div className="text-4xl md:text-5xl font-display font-black text-[#f3dc9a] tabular-nums">
@@ -600,7 +600,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                 {(state.lastPhotoFinish?.length || 0) > 0 && (
                   <div className="blitz-glass rounded-2xl border border-sky-400/30 p-4">
                     <div className="flex items-center gap-2 text-sky-200 text-xs font-bold uppercase tracking-[0.16em] mb-2.5">
-                      <Zap className="text-[#dfba58]" size={15} />
+                      <Zap className="text-[#d48a4e]" size={15} />
                       <span>Kiireimad õiged vastajad</span>
                     </div>
                     <ol className="space-y-1.5">
@@ -609,12 +609,12 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                           key={row.playerId}
                           className={`flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-sm border ${
                             i === 0
-                              ? 'bg-[#dfba58]/15 border-[#dfba58]/40 text-white font-semibold'
+                              ? 'bg-[#d48a4e]/15 border-[#d48a4e]/40 text-white font-semibold'
                               : 'bg-white/[0.03] border-white/[0.06] text-white/85'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono text-xs text-[#dfba58] w-5 tabular-nums">{i + 1}.</span>
+                            <span className="font-mono text-xs text-[#d48a4e] w-5 tabular-nums">{i + 1}.</span>
                             <span className="truncate">{row.name}</span>
                           </div>
                           <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
@@ -640,7 +640,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                         className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.07] text-sm"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono text-xs text-[#dfba58] w-5 tabular-nums">{p.rank}.</span>
+                          <span className="font-mono text-xs text-[#d48a4e] w-5 tabular-nums">{p.rank}.</span>
                           {p.avatar && <span className="shrink-0">{p.avatar}</span>}
                           <span className="font-semibold text-white truncate">{p.name}</span>
                           {(p.streak || 0) >= 2 && (
@@ -677,7 +677,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                   className="flex justify-between items-center px-4 py-3 rounded-xl blitz-glass text-lg"
                 >
                   <span className="font-semibold flex items-center gap-2 min-w-0">
-                    <span className="text-[#dfba58] font-mono w-6 tabular-nums">{pl.rank}.</span>
+                    <span className="text-[#d48a4e] font-mono w-6 tabular-nums">{pl.rank}.</span>
                     {pl.avatar ? <span>{pl.avatar}</span> : null}
                     <span className="truncate">{pl.name}</span>
                     {(pl.streak || 0) >= 2 && (
@@ -696,12 +696,12 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
         {/* PODIUM PHASE */}
         {state.phase === 'podium' && (
           <div className="flex-1 flex flex-col items-center justify-center py-4">
-            <Trophy className="text-[#dfba58] mb-2" size={56} />
+            <Trophy className="text-[#d48a4e] mb-2" size={56} />
             <h1 className="font-display text-4xl md:text-5xl text-[#f3dc9a] font-black mb-2">
               Poodium
             </h1>
             {hasWinnerTie && (
-              <p className="text-sm text-[#dfba58] font-semibold mb-3">
+              <p className="text-sm text-[#d48a4e] font-semibold mb-3">
                 Viik esikohal — {ranked[0].name} ja {ranked[1].name} ({ranked[0].score} p)
               </p>
             )}
@@ -741,7 +741,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                     </div>
                     <div className="text-white/65 text-xs md:text-sm mb-2 tabular-nums">{p.score} p</div>
                     <div
-                      className={`${h} w-full rounded-t-2xl border border-[#dfba58]/45 bg-gradient-to-t from-[#dfba58]/35 to-[#dfba58]/5 flex items-start justify-center pt-3 font-display font-black text-3xl text-[#f3dc9a] blitz-podium-glow tabular-nums`}
+                      className={`${h} w-full rounded-t-2xl border border-[#d48a4e]/45 bg-gradient-to-t from-[#d48a4e]/35 to-[#d48a4e]/5 flex items-start justify-center pt-3 font-display font-black text-3xl text-[#f3dc9a] blitz-podium-glow tabular-nums`}
                     >
                       {p.rank}
                     </div>
@@ -766,8 +766,8 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                       </div>
                     )}
                     {ranked[0] && (
-                      <div className="px-3.5 py-1.5 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/40 flex items-center gap-2 text-xs text-[#f3dc9a]">
-                        <Trophy className="text-[#dfba58]" size={14} />
+                      <div className="px-3.5 py-1.5 rounded-full bg-[#d48a4e]/15 border border-[#d48a4e]/40 flex items-center gap-2 text-xs text-[#f3dc9a]">
+                        <Trophy className="text-[#d48a4e]" size={14} />
                         <span>
                           {hasWinnerTie ? 'Viigivõitjad' : 'Mängu meister'}:{' '}
                           <strong>{hasWinnerTie ? `${ranked[0].name} & ${ranked[1].name}` : ranked[0].name}</strong>
@@ -786,7 +786,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
                   className="flex justify-between px-4 py-2 rounded-xl blitz-glass text-sm"
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[#dfba58]/80 w-5 tabular-nums">{p.rank}.</span>
+                    <span className="font-mono text-[#d48a4e]/80 w-5 tabular-nums">{p.rank}.</span>
                     {p.avatar ? <span>{p.avatar}</span> : null}
                     <span className="truncate">{p.name}</span>
                     {(p.bestStreak || 0) >= 3 && (
@@ -802,7 +802,7 @@ export default function BlitzTv({ state, sessionCode }: { state: BlitzState; ses
 
             {code && (
               <p className="text-xs text-white/45 text-center">
-                Jagatavad tulemused: <span className="text-[#dfba58]/80 font-mono">{resultsUrl}</span>
+                Jagatavad tulemused: <span className="text-[#d48a4e]/80 font-mono">{resultsUrl}</span>
               </p>
             )}
           </div>

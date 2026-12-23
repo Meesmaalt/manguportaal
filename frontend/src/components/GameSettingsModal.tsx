@@ -67,7 +67,7 @@ export default function GameSettingsModal({
       role="presentation"
     >
       <div
-        className="card-panel max-w-xl w-full p-5 sm:p-6 border-white/15 bg-[#0d1626] shadow-2xl relative max-h-[90vh] overflow-y-auto"
+        className="card-panel max-w-xl w-full p-5 sm:p-6 border-white/15 bg-[#1a1816] shadow-2xl relative max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

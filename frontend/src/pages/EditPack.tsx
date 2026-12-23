@@ -679,7 +679,7 @@ export default function EditPack() {
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Mode Switcher */}
-          <div className="flex rounded-xl bg-slate-900/80 p-1 border border-white/10">
+          <div className="flex rounded-xl bg-[#1a1816]/80 p-1 border border-white/10">
             <button
               type="button"
               onClick={() => switchMode('visual')}
@@ -799,7 +799,7 @@ export default function EditPack() {
         {/* JSON MODE VIEW */}
         {mode === 'json' && (
           <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-slate-900/80 rounded-xl border border-white/10">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-[#1a1816]/80 rounded-xl border border-white/10">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs text-white/60 font-medium">{t('editJsonHint')}</span>
                 {jsonValidationMsg.valid ? (
@@ -904,7 +904,7 @@ export default function EditPack() {
                           <Globe size={12} className="text-accent-cyan" /> Kategooria tõlge
                         </label>
                         <input
-                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                          className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
                           placeholder="nt. Geography"
                           value={cat.name_tr || ''}
                           onChange={(e) => {
@@ -968,7 +968,7 @@ export default function EditPack() {
                             <Globe size={11} /> TR
                           </div>
                           <input
-                            className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                            className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
                             placeholder="Tõlgitud küsimus"
                             value={q.q_tr || ''}
                             onChange={(e) => {
@@ -978,7 +978,7 @@ export default function EditPack() {
                             }}
                           />
                           <input
-                            className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                            className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
                             placeholder="Tõlgitud vastus"
                             value={q.a_tr || ''}
                             onChange={(e) => {
@@ -1051,7 +1051,7 @@ export default function EditPack() {
                     <label className="text-[11px] text-cyan-300/80 block mb-1 flex items-center gap-1">
                       <Globe size={11} className="text-accent-cyan" /> Finaali küsimuse tõlge
                     </label>
-                    <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan" placeholder="Tõlgitud küsimus" value={finalQ_tr} onChange={(e) => setFinalQ_tr(e.target.value)} />
+                    <input className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan" placeholder="Tõlgitud küsimus" value={finalQ_tr} onChange={(e) => setFinalQ_tr(e.target.value)} />
                   </div>
                 )}
               </div>
@@ -1065,7 +1065,7 @@ export default function EditPack() {
                     <label className="text-[11px] text-cyan-300/80 block mb-1 flex items-center gap-1">
                       <Globe size={11} className="text-accent-cyan" /> Finaali vastuse tõlge
                     </label>
-                    <input className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan" placeholder="Tõlgitud vastus" value={finalA_tr} onChange={(e) => setFinalA_tr(e.target.value)} />
+                    <input className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan" placeholder="Tõlgitud vastus" value={finalA_tr} onChange={(e) => setFinalA_tr(e.target.value)} />
                   </div>
                 )}
               </div>
@@ -1080,7 +1080,7 @@ export default function EditPack() {
         {/* VISUAL MODE: MILJONÄR */}
         {mode === 'visual' && isMiljonar && (
           <div className="space-y-4">
-            <div className="p-3.5 bg-slate-900/80 rounded-2xl border border-gold/30 flex items-center justify-between">
+            <div className="p-3.5 bg-[#1a1816]/80 rounded-2xl border border-gold/30 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-display font-bold text-gold flex items-center gap-2">
                   <Sparkles size={16} /> 15 astet miljonini (100 € → 1 000 000 €)
@@ -1142,7 +1142,7 @@ export default function EditPack() {
                         <input
                           type="text"
                           placeholder={`Aste ${idx + 1} küsimuse tõlge…`}
-                          className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                          className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
                           value={q.q_tr || ''}
                           onChange={(e) => {
                             const next = [...miljonarQs]
@@ -1169,7 +1169,7 @@ export default function EditPack() {
                                 className={`flex items-center gap-2 p-2 rounded-xl border cursor-pointer transition ${
                                   isCorrect
                                     ? 'bg-emerald-950/60 border-emerald-500/80 shadow-md shadow-emerald-500/10'
-                                    : 'bg-slate-950/40 border-white/10 hover:border-white/30'
+                                    : 'bg-[#121110]/40 border-white/10 hover:border-white/30'
                                 }`}
                               >
                                 <span
@@ -1203,7 +1203,7 @@ export default function EditPack() {
                                 <input
                                   type="text"
                                   placeholder={`Valiku ${letters[cIdx]} tõlge…`}
-                                  className="input-field text-[11px] py-1 text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                                  className="input-field text-[11px] py-1 text-white/80 bg-[#121110]/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
                                   value={q.choices_tr?.[cIdx] || ''}
                                   onChange={(e) => {
                                     const next = [...miljonarQs]
@@ -1238,7 +1238,7 @@ export default function EditPack() {
                           <input
                             type="text"
                             placeholder="Hosti märkuse tõlge…"
-                            className="input-field text-[11px] mt-1 text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                            className="input-field text-[11px] mt-1 text-white/80 bg-[#121110]/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
                             value={q.hostNote_tr || ''}
                             onChange={(e) => {
                               const next = [...miljonarQs]
@@ -1265,7 +1265,7 @@ export default function EditPack() {
                           <input
                             type="text"
                             placeholder="Põneva fakti tõlge…"
-                            className="input-field text-[11px] mt-1 text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                            className="input-field text-[11px] mt-1 text-white/80 bg-[#121110]/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
                             value={q.funFact_tr || ''}
                             onChange={(e) => {
                               const next = [...miljonarQs]
@@ -1286,7 +1286,7 @@ export default function EditPack() {
         {/* VISUAL MODE: ROOSIDE SÕDA */}
         {mode === 'visual' && isRoosid && (
           <div className="space-y-4">
-            <div className="p-3.5 bg-slate-900/80 rounded-2xl border border-gold/30 flex items-center justify-between">
+            <div className="p-3.5 bg-[#1a1816]/80 rounded-2xl border border-gold/30 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-display font-bold text-gold flex items-center gap-2">
                   🌹 Rooside Sõda voorud (100 eestlast vastasid)
@@ -1323,7 +1323,7 @@ export default function EditPack() {
                     <input
                       type="text"
                       placeholder="Vooru pealkirja tõlge…"
-                      className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                      className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
                       value={round.title_tr || ''}
                       onChange={(e) => {
                         const next = [...roosideRounds]
@@ -1350,7 +1350,7 @@ export default function EditPack() {
                       <input
                         type="text"
                         placeholder="Vooru küsimuse tõlge…"
-                        className="input-field text-xs text-white/85 bg-slate-950/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                        className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
                         value={round.question_tr || ''}
                         onChange={(e) => {
                           const next = [...roosideRounds]
@@ -1403,7 +1403,7 @@ export default function EditPack() {
                             <input
                               type="text"
                               placeholder={`Vastuse ${aIdx + 1} tõlge…`}
-                              className="input-field text-[11px] py-1 text-white/80 bg-slate-950/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                              className="input-field text-[11px] py-1 text-white/80 bg-[#121110]/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
                               value={ans.text_tr || ''}
                               onChange={(e) => {
                                 const next = [...roosideRounds]

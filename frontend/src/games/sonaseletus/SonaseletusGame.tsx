@@ -187,7 +187,7 @@ export default function SonaseletusGame({ state, update, isHost = true, sessionC
         renderPreview={(wordsList) => (
           <div className="space-y-2">
             <div className="text-xs text-white/60">Kokku {wordsList.length} sõna:</div>
-            <div className="flex flex-wrap gap-1.5 max-h-60 overflow-y-auto p-2 bg-slate-900/60 rounded-xl border border-white/5">
+            <div className="flex flex-wrap gap-1.5 max-h-60 overflow-y-auto p-2 bg-[#1a1816]/60 rounded-xl border border-white/5">
               {wordsList.map((w, idx) => (
                 <span
                   key={idx}

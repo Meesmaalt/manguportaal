@@ -76,7 +76,7 @@ export default function Buzzer() {
 
   if (!code) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#070d18] px-4 py-10">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#121110] px-4 py-10">
         <div className="w-full max-w-md space-y-6">
           <div className="text-center space-y-1.5">
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
@@ -101,7 +101,7 @@ export default function Buzzer() {
 
   if (errorMsg) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#070d18] px-4 py-10">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#121110] px-4 py-10">
         <div className="w-full max-w-md space-y-5">
           <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-4 text-center">
             <p className="text-rose-300 text-sm leading-relaxed">{errorMsg}</p>
@@ -123,7 +123,7 @@ export default function Buzzer() {
 
   if (!sessionId) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#070d18] px-4 gap-3 text-slate-300">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#121110] px-4 gap-3 text-slate-300">
         <Loader2 size={24} className="animate-spin text-gold" />
         <p className="text-sm">{t('connecting')}</p>
       </div>
@@ -260,7 +260,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
   const canAct = Boolean(name.trim()) && status === 'ready'
 
   return (
-    <div className="min-h-screen bg-[#070d18] text-slate-100 flex flex-col justify-between px-4 py-5 sm:py-8">
+    <div className="min-h-screen bg-[#121110] text-slate-100 flex flex-col justify-between px-4 py-5 sm:py-8">
       {/* Compact top bar */}
       <div className="w-full max-w-md mx-auto flex items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
         <div className="flex items-center gap-2 text-sm font-display font-semibold text-white min-w-0">
@@ -294,7 +294,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
 
         {/* Player identity card */}
         {!isEditingName && name.trim() && status === 'ready' ? (
-          <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] px-4 py-3.5 flex items-center justify-between gap-3">
+          <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-xs text-slate-400 flex items-center gap-1.5">
                 <span>Mängija</span>
@@ -318,7 +318,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
             </button>
           </div>
         ) : (
-          <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-4 space-y-3">
+          <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-4 space-y-3">
             <label htmlFor="buzzer-player-name" className="text-xs font-medium text-slate-300 block">
               {t('buzzName')}
             </label>
@@ -369,7 +369,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
                         className={`text-xs px-3 py-2.5 min-h-[42px] rounded-lg border font-medium transition-colors truncate ${
                           active
                             ? 'bg-cyan-500/15 border-cyan-400/70 text-cyan-200 font-semibold'
-                            : 'bg-[#070d18]/60 border-white/[0.08] text-slate-300 hover:border-white/20 hover:text-white'
+                            : 'bg-[#121110]/60 border-white/[0.08] text-slate-300 hover:border-white/20 hover:text-white'
                         }`}
                       >
                         {tm.name}
@@ -401,7 +401,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
               className={`w-full min-h-[56px] rounded-xl font-display text-lg font-bold transition-colors active:scale-[0.98] flex items-center justify-center gap-2 ${
                 status === 'submitted'
                   ? 'bg-emerald-600 text-white border border-emerald-400/50'
-                  : 'bg-gold text-[#070d18] hover:bg-gold-hover disabled:opacity-40 disabled:pointer-events-none'
+                  : 'bg-gold text-[#121110] hover:bg-gold-hover disabled:opacity-40 disabled:pointer-events-none'
               }`}
             >
               {status === 'submitted' ? <CheckCircle2 size={20} /> : <Send size={20} />}
@@ -417,8 +417,8 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
               status === 'won'
                 ? 'bg-emerald-600 text-white border-emerald-300/70'
                 : status === 'lost'
-                ? 'bg-[#0d1626] text-slate-400 border-rose-500/35'
-                : 'bg-gold text-[#070d18] border-amber-200/40 hover:bg-gold-hover disabled:opacity-40 disabled:pointer-events-none'
+                ? 'bg-[#1a1816] text-slate-400 border-rose-500/35'
+                : 'bg-gold text-[#121110] border-amber-200/40 hover:bg-gold-hover disabled:opacity-40 disabled:pointer-events-none'
             }`}
           >
             {status === 'won' ? (
@@ -461,7 +461,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
               key={emo}
               type="button"
               onClick={() => sendReaction(emo)}
-              className="flex-1 min-h-[46px] rounded-xl bg-[#0d1626] border border-white/[0.08] hover:border-gold/40 active:scale-95 text-xl transition-transform flex items-center justify-center"
+              className="flex-1 min-h-[46px] rounded-xl bg-[#1a1816] border border-white/[0.08] hover:border-gold/40 active:scale-95 text-xl transition-transform flex items-center justify-center"
               title="Saada reaktsioon"
               aria-label={`Saada reaktsioon ${emo}`}
             >

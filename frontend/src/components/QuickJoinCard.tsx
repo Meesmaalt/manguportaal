@@ -62,16 +62,16 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
 
   return (
     <div
-      className={`rounded-xl bg-[#0d1626] border border-white/[0.08] ${
+      className={`rounded-xl bg-surface border border-hairline ${
         compact ? 'p-5' : 'p-6 sm:p-7'
       } ${className}`}
     >
       <div className="flex items-baseline justify-between gap-3 mb-4">
-        <h2 className="font-display text-lg font-semibold text-white tracking-tight">
+        <h2 className="font-display text-lg font-semibold text-cream tracking-tight">
           {defaultTab === 'tv' ? 'Ühenda teleriekraan' : 'Liitu mängukoodiga'}
         </h2>
-        <span className="text-xs text-slate-400 hidden sm:inline">
-          {defaultTab === 'tv' ? 'Suur ekraan' : 'Telefonipult või teler'}
+        <span className="text-xs text-stone hidden sm:inline">
+          {defaultTab === 'tv' ? 'Suur ekraan' : 'Telefon või TV'}
         </span>
       </div>
 
@@ -97,7 +97,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
               <button
                 type="button"
                 onClick={() => handleJoin('tv')}
-                className="btn-gold flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-4"
+                className="btn-gold flex-1 sm:flex-initial min-h-[44px] text-sm !py-2.5 !px-4"
               >
                 <Tv size={15} />
                 <span>Ava TV</span>
@@ -105,7 +105,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
               <button
                 type="button"
                 onClick={() => handleJoin('buzzer')}
-                className="btn-outline flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-3.5"
+                className="btn-outline flex-1 sm:flex-initial min-h-[44px] text-sm !py-2.5 !px-3.5"
               >
                 <Zap size={15} />
                 <span>Pult</span>
@@ -116,7 +116,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
               <button
                 type="button"
                 onClick={() => handleJoin('buzzer')}
-                className="btn-gold flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-4"
+                className="btn-gold flex-1 sm:flex-initial min-h-[44px] text-sm !py-2.5 !px-4"
               >
                 <Zap size={15} />
                 <span>Liitu</span>
@@ -124,10 +124,10 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
               <button
                 type="button"
                 onClick={() => handleJoin('tv')}
-                className="btn-outline flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm !py-2.5 !px-3.5"
+                className="btn-outline flex-1 sm:flex-initial min-h-[44px] text-sm !py-2.5 !px-3.5"
               >
                 <Tv size={15} />
-                <span>TV-ekraan</span>
+                <span>TV</span>
               </button>
             </>
           )}
@@ -137,7 +137,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
       {error && <p className="text-rose-400 text-xs mt-2.5">{error}</p>}
 
       {recentCodes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-white/[0.06] text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-hairline text-xs text-stone">
           <span>Hiljutised:</span>
           {recentCodes.map((rc) => (
             <button
@@ -147,7 +147,7 @@ export default function QuickJoinCard({ compact = false, className = '', onJoine
                 setCode(rc)
                 handleJoin(defaultTab === 'tv' ? 'tv' : 'buzzer', rc)
               }}
-              className="font-mono tabular-nums text-slate-200 hover:text-gold transition-colors underline-offset-4 hover:underline"
+              className="font-mono tabular-nums text-cream hover:text-gold transition-colors underline-offset-4 hover:underline"
             >
               {rc}
             </button>

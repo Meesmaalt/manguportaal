@@ -1,171 +1,211 @@
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/i18n/I18nContext'
-import { Search, ArrowRight } from 'lucide-react'
+import { Search, ArrowRight, X } from 'lucide-react'
 import type { GameType } from '@/lib/types'
 import type { TranslationKey } from '@/i18n/translations'
 import { assetUrl } from '@/lib/config'
+import { getGameVisual, type GameCategory } from '@/lib/gameVisuals'
+import { GameCoverArt } from '@/components/GameCoverArt'
 import QuickJoinCard from '@/components/QuickJoinCard'
 
-interface GameMeta {
-  type: GameType
-  category: 'shows' | 'party' | 'tabletop'
-  players: string
-  duration: string
-  setup: string
-}
-
-const GAME_METAS: GameMeta[] = [
-  {
-    type: 'kuldvillak',
-    category: 'shows',
-    players: '2–6 tiimi',
-    duration: '25–45 min',
-    setup: 'TV ja buzzerid',
-  },
-  {
-    type: 'miljonar',
-    category: 'shows',
-    players: '1 mängija + saal',
-    duration: '15–30 min',
-    setup: 'TV ja 4 õlekõrt',
-  },
-  {
-    type: 'roosidesoda',
-    category: 'shows',
-    players: '2 tiimi',
-    duration: '20–35 min',
-    setup: 'TV ja helid',
-  },
-  {
-    type: 'blitz',
-    category: 'shows',
-    players: '2–50+ mängijat',
-    duration: '10–20 min',
-    setup: 'Telefonid ja TV',
-  },
-  {
-    type: 'kinnistu_deal',
-    category: 'tabletop',
-    players: '2–5 mängijat',
-    duration: '15–35 min',
-    setup: 'Telefonid ja laud',
-  },
-  {
-    type: 'uno_flex',
-    category: 'tabletop',
-    players: '2–8 mängijat',
-    duration: '10–25 min',
-    setup: 'Telefonid ja laud',
-  },
-  {
-    type: 'sonaseletus',
-    category: 'party',
-    players: '4+ mängijat',
-    duration: '15–30 min',
-    setup: 'Telefon või ekraan',
-  },
-  {
-    type: 'ma_ei_ole_kunagi',
-    category: 'party',
-    players: '3–20+ mängijat',
-    duration: '15–30 min',
-    setup: 'Üks ekraan',
-  },
-  {
-    type: 'viimane_pusti',
-    category: 'party',
-    players: '5–50+ mängijat',
-    duration: '10–20 min',
-    setup: 'Suur ekraan',
-  },
-  {
-    type: 'tode_voi_tegu',
-    category: 'party',
-    players: '3–15 mängijat',
-    duration: '15–40 min',
-    setup: 'Üks telefon ringis',
-  },
+const GAME_ORDER: GameType[] = [
+  'kuldvillak',
+  'miljonar',
+  'roosidesoda',
+  'blitz',
+  'kinnistu_deal',
+  'uno_flex',
+  'sonaseletus',
+  'ma_ei_ole_kunagi',
+  'viimane_pusti',
+  'tode_voi_tegu',
 ]
 
-type CategoryTab = 'all' | 'shows' | 'party' | 'tabletop'
+type CategoryTab = 'all' | GameCategory
 
 export default function Home() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const L = lang === 'en' || lang === 'ru' ? lang : 'et'
   const [activeTab, setActiveTab] = useState<CategoryTab>('all')
   const [searchQuery, setSearchQuery] = useState('')
 
   const counts = useMemo(
     () => ({
-      all: GAME_METAS.length,
-      shows: GAME_METAS.filter((g) => g.category === 'shows').length,
-      party: GAME_METAS.filter((g) => g.category === 'party').length,
-      tabletop: GAME_METAS.filter((g) => g.category === 'tabletop').length,
+      all: GAME_ORDER.length,
+      tv: GAME_ORDER.filter((id) => getGameVisual(id).category === 'tv').length,
+      party: GAME_ORDER.filter((id) => getGameVisual(id).category === 'party').length,
+      cards: GAME_ORDER.filter((id) => getGameVisual(id).category === 'cards').length,
     }),
     []
   )
 
   const filteredGames = useMemo(() => {
-    return GAME_METAS.filter((g) => {
-      if (activeTab !== 'all' && g.category !== activeTab) return false
+    return GAME_ORDER.filter((id) => {
+      const visual = getGameVisual(id)
+      if (activeTab !== 'all' && visual.category !== activeTab) return false
       if (!searchQuery.trim()) return true
       const q = searchQuery.toLowerCase()
-      const title = t(`game_${g.type}` as TranslationKey).toLowerCase()
-      const sub = t(`game_${g.type}_sub` as TranslationKey).toLowerCase()
-      const desc = t(`game_${g.type}_desc` as TranslationKey).toLowerCase()
+      const title = t(`game_${id}` as TranslationKey).toLowerCase()
+      const sub = t(`game_${id}_sub` as TranslationKey).toLowerCase()
+      const desc = t(`game_${id}_desc` as TranslationKey).toLowerCase()
       return title.includes(q) || sub.includes(q) || desc.includes(q)
     })
   }, [activeTab, searchQuery, t])
 
+  const isBentoMode = activeTab === 'all' && !searchQuery.trim()
+
   const tabs: { id: CategoryTab; label: string; count: number }[] = [
     { id: 'all', label: 'Kõik', count: counts.all },
-    { id: 'shows', label: 'Telesaated', count: counts.shows },
+    { id: 'tv', label: 'Telesaated', count: counts.tv },
     { id: 'party', label: 'Peomängud', count: counts.party },
-    { id: 'tabletop', label: 'Kaardimängud', count: counts.tabletop },
+    { id: 'cards', label: 'Kaardimängud', count: counts.cards },
   ]
 
+  const tvTopRow = filteredGames.slice(0, 2)
+  const midRow = filteredGames.slice(2, 5)
+  const bottomRow = filteredGames.slice(5)
+
+  function renderGameCard(id: GameType, idx: number, variant: 'hero' | 'wide' | 'compact') {
+    const visual = getGameVisual(id)
+    const title = t(`game_${id}` as TranslationKey)
+    const sub = t(`game_${id}_sub` as TranslationKey)
+    const desc = t(`game_${id}_desc` as TranslationKey)
+
+    const aspectCls =
+      variant === 'hero'
+        ? 'aspect-[16/9] sm:aspect-[16/10]'
+        : variant === 'wide'
+          ? 'aspect-[4/3]'
+          : 'aspect-[16/10]'
+
+    return (
+      <Link
+        key={id}
+        to={`/play/${id}`}
+        className="group relative rounded-2xl bg-surface border border-hairline hover:border-cream/25 overflow-hidden flex flex-col justify-between transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+      >
+        <div>
+          <div className={`relative w-full ${aspectCls}`}>
+            <GameCoverArt
+              gameId={id}
+              title={title}
+              compact={variant === 'compact'}
+              className="h-full w-full"
+            />
+            <span
+              className="absolute right-3.5 top-3 font-mono tabular-nums text-[11px] font-medium text-cream/75 bg-[#121110]/65 backdrop-blur-sm px-2 py-0.5 rounded-md border border-cream/10"
+              aria-hidden="true"
+            >
+              {String(idx + 1).padStart(2, '0')}
+            </span>
+          </div>
+
+          <div className={variant === 'compact' ? 'p-4 pb-3' : 'p-5 pb-3.5'}>
+            <p
+              className="text-[11px] font-semibold tracking-[0.06em] uppercase mb-1.5"
+              style={{ color: visual.accent }}
+            >
+              {sub}
+            </p>
+            <h3
+              className={`font-display font-semibold text-cream group-hover:text-gold transition-colors leading-snug mb-1.5 ${
+                variant === 'hero'
+                  ? 'text-2xl sm:text-[1.75rem]'
+                  : variant === 'wide'
+                    ? 'text-xl sm:text-[1.35rem]'
+                    : 'text-lg'
+              }`}
+            >
+              {title}
+            </h3>
+            <p className={`text-stone leading-relaxed ${variant === 'compact' ? 'text-xs line-clamp-2' : 'text-sm line-clamp-2'}`}>
+              {desc}
+            </p>
+          </div>
+        </div>
+
+        <div className={variant === 'compact' ? 'px-4 pb-4 pt-2' : 'px-5 pb-5 pt-2.5'}>
+          <div className="text-[11px] sm:text-xs text-stone/90 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pb-3 border-b border-hairline tabular-nums">
+            <span>{visual.players[L]}</span>
+            <span aria-hidden="true" className="text-stone/45">·</span>
+            <span>{visual.duration[L]}</span>
+            {variant !== 'compact' && (
+              <>
+                <span aria-hidden="true" className="text-stone/45">·</span>
+                <span>{visual.setup[L]}</span>
+              </>
+            )}
+          </div>
+          <div className="pt-3 flex items-center justify-between text-xs font-semibold">
+            <span className="text-cream/90 group-hover:text-gold transition-colors">
+              {t('homePlayCta')}
+            </span>
+            <ArrowRight
+              size={14}
+              className="text-stone group-hover:text-gold group-hover:translate-x-0.5 transition-all"
+            />
+          </div>
+        </div>
+      </Link>
+    )
+  }
+
   return (
-    <div className="max-w-6xl mx-auto px-5 py-8 sm:py-12">
-      {/* Framed Editorial Hero */}
-      <section className="relative rounded-2xl overflow-hidden border border-white/[0.08] bg-[#0b1322] mb-10 sm:mb-14">
+    <div className="max-w-6xl mx-auto px-5 py-7 sm:py-11">
+      {/* Framed Editorial Studio Hero */}
+      <section className="relative rounded-2xl overflow-hidden border border-hairline bg-[#161412] mb-12 sm:mb-16">
         <img
-          src={assetUrl('images/hero-studio.jpg')}
-          alt="Õhtumängude laud"
+          src={assetUrl('images/hero-warm-studio.jpg')}
+          alt="Soe seltskonnamängude stuudio"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-80"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-r from-[#070d18]/95 via-[#070d18]/80 to-[#070d18]/35"
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(95deg, rgba(18,17,16,0.95) 0%, rgba(18,17,16,0.82) 48%, rgba(18,17,16,0.38) 100%)',
+          }}
           aria-hidden="true"
         />
-        <div className="relative z-10 px-6 py-12 sm:px-12 sm:py-16 lg:py-20 grid lg:grid-cols-12 gap-8 lg:gap-10 items-end">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(18,17,16,0.18) 0%, transparent 45%, rgba(18,17,16,0.72) 100%)',
+          }}
+          aria-hidden="true"
+        />
+
+        <div className="relative z-10 px-6 py-11 sm:px-11 sm:py-16 lg:py-20 grid lg:grid-cols-12 gap-8 lg:gap-10 items-end">
           <div className="lg:col-span-7">
-            <p className="text-xs font-medium tracking-[0.14em] uppercase text-gold/90 mb-3">
+            <p className="text-xs font-semibold tracking-[0.14em] uppercase text-gold mb-3">
               {counts.all} seltskonnamängu · TV ja telefonid
             </p>
             <h1
-              className="font-display text-3xl sm:text-5xl font-bold text-white leading-[1.1] tracking-tight mb-4 max-w-xl"
-              style={{ textWrap: 'balance' }}
+              className="font-display font-semibold text-cream leading-[1.06] tracking-tight mb-4 max-w-xl"
+              style={{ fontSize: 'clamp(2.25rem, 4.2vw, 3.75rem)', textWrap: 'balance' }}
             >
               {t('homeTitle')}
             </h1>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-lg mb-7">
+            <p className="text-sm sm:text-base text-cream/75 leading-relaxed max-w-lg mb-7">
               {t('homeSubtitle')}
             </p>
             <div className="flex flex-wrap items-center gap-4">
-              <a href="#mangud" className="btn-gold text-sm inline-flex items-center gap-2">
-                {t('homePlay')}
+              <a href="#mangud" className="btn-gold text-sm">
+                <span>{t('homePlay')}</span>
                 <ArrowRight size={15} />
               </a>
               <Link
                 to="/gallery"
-                className="text-sm font-medium text-slate-200 hover:text-gold transition-colors underline-offset-4 hover:underline"
+                className="text-sm font-medium text-cream/85 hover:text-gold transition-colors underline-offset-4 hover:underline"
               >
                 {t('galleryTitle')}
               </Link>
               <Link
                 to="/playlist"
-                className="text-sm font-medium text-slate-400 hover:text-white transition-colors underline-offset-4 hover:underline"
+                className="text-sm font-medium text-stone hover:text-cream transition-colors underline-offset-4 hover:underline"
               >
                 {t('navPlaylist')}
               </Link>
@@ -173,19 +213,22 @@ export default function Home() {
           </div>
 
           <div className="lg:col-span-5">
-            <QuickJoinCard compact className="bg-[#070d18]/85 backdrop-blur-md border-white/15" />
+            <QuickJoinCard
+              compact
+              className="bg-[#161412]/88 backdrop-blur-md border-cream/15 shadow-2xl"
+            />
           </div>
         </div>
       </section>
 
-      {/* Games Catalog */}
+      {/* Bento Game Catalog */}
       <section id="mangud" className="scroll-mt-24">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-white/[0.08] mb-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-hairline mb-7">
           <div>
-            <h2 className="font-display text-2xl font-bold text-white tracking-tight mb-1">
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-cream tracking-tight mb-1">
               {t('homeGamesFeatured')}
             </h2>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-stone">
               {t('homeGuestTruth')}
             </p>
           </div>
@@ -193,7 +236,7 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             {/* Segmented filter tabs */}
             <div
-              className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0d1626] border border-white/[0.08] overflow-x-auto no-scrollbar"
+              className="inline-flex items-center gap-1 p-1 rounded-lg bg-surface border border-hairline overflow-x-auto no-scrollbar"
               role="tablist"
               aria-label="Mängude kategooriad"
             >
@@ -204,14 +247,14 @@ export default function Home() {
                   role="tab"
                   aria-selected={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  className={`px-3 py-1.5 min-h-[34px] rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                     activeTab === tab.id
-                      ? 'bg-gold text-[#070d18] font-semibold'
-                      : 'text-slate-300 hover:text-white'
+                      ? 'bg-gold text-[#121110] font-semibold'
+                      : 'text-stone hover:text-cream'
                   }`}
                 >
                   {tab.label}{' '}
-                  <span className={`tabular-nums ${activeTab === tab.id ? 'text-[#070d18]/70' : 'text-slate-500'}`}>
+                  <span className={`font-mono tabular-nums ${activeTab === tab.id ? 'text-[#121110]/70' : 'text-stone/60'}`}>
                     {tab.count}
                   </span>
                 </button>
@@ -220,87 +263,68 @@ export default function Home() {
 
             {/* Search */}
             <div className="relative w-full sm:w-52 shrink-0">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Otsi mängu..."
-                className="input-field !py-1.5 !pl-8 !pr-7 text-xs"
+                className="input-field !min-h-[40px] !py-1.5 !pl-8 !pr-8 text-xs"
                 aria-label="Otsi mängu"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone hover:text-cream"
                   aria-label="Tühjenda otsing"
                 >
-                  ×
+                  <X size={14} />
                 </button>
               )}
             </div>
           </div>
         </div>
 
-        {/* Clean airy grid */}
         {filteredGames.length === 0 ? (
-          <div className="py-16 text-center text-sm text-slate-400 border border-dashed border-white/10 rounded-xl">
+          <div className="py-16 text-center text-sm text-stone border border-dashed border-cream/15 rounded-2xl">
             Otsingule &ldquo;{searchQuery}&rdquo; ei leitud ühtegi mängu.
           </div>
+        ) : isBentoMode ? (
+          <div className="space-y-5">
+            {/* Row 1: Flagship TV shows (7 + 5 asymmetric split) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-7 flex flex-col">
+                {tvTopRow[0] && renderGameCard(tvTopRow[0], 0, 'hero')}
+              </div>
+              <div className="lg:col-span-5 flex flex-col [&>a]:flex-1">
+                {tvTopRow[1] && renderGameCard(tvTopRow[1], 1, 'wide')}
+              </div>
+            </div>
+
+            {/* Row 2: Secondary flagship photo games (3 equal columns) */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {midRow.map((id, i) => renderGameCard(id, i + 2, 'wide'))}
+            </div>
+
+            {/* Row 3: Card & Party suite (5 compact editorial cards with bespoke SVG art) */}
+            <div className="pt-2">
+              <div className="flex items-baseline justify-between mb-3.5">
+                <h3 className="font-display text-lg font-medium text-cream/90">
+                  Kaardi- ja peomängud
+                </h3>
+                <span className="text-xs text-stone">
+                  Kohe lauale või telefoni
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                {bottomRow.map((id, i) => renderGameCard(id, i + 5, 'compact'))}
+              </div>
+            </div>
+          </div>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {filteredGames.map((g, idx) => {
-              const titleKey = `game_${g.type}` as TranslationKey
-              const subKey = `game_${g.type}_sub` as TranslationKey
-              const descKey = `game_${g.type}_desc` as TranslationKey
-              return (
-                <Link
-                  key={g.type}
-                  to={`/play/${g.type}`}
-                  className="group rounded-xl bg-[#0d1626] hover:bg-[#111d31] border border-white/[0.08] hover:border-gold/45 p-6 flex flex-col justify-between transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                >
-                  <div>
-                    <div className="flex items-baseline justify-between gap-2 mb-3">
-                      <span className="text-xs font-medium text-gold/85">
-                        {t(subKey)}
-                      </span>
-                      <span className="font-mono tabular-nums text-xs text-slate-500">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                    </div>
-
-                    <h3 className="font-display text-xl font-bold text-white group-hover:text-gold transition-colors mb-2 leading-snug">
-                      {t(titleKey)}
-                    </h3>
-
-                    <p className="text-sm text-slate-400 leading-relaxed line-clamp-2 mb-5">
-                      {t(descKey)}
-                    </p>
-                  </div>
-
-                  <div>
-                    <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1 pb-4 border-b border-white/[0.06]">
-                      <span>{g.players}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{g.duration}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{g.setup}</span>
-                    </div>
-
-                    <div className="pt-3.5 flex items-center justify-between text-xs font-medium">
-                      <span className="text-gold group-hover:text-gold-hover transition-colors">
-                        {t('homePlayCta')}
-                      </span>
-                      <ArrowRight
-                        size={14}
-                        className="text-slate-500 group-hover:text-gold group-hover:translate-x-0.5 transition-all"
-                      />
-                    </div>
-                  </div>
-                </Link>
-              )
-            })}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredGames.map((id, i) => renderGameCard(id, i, 'wide'))}
           </div>
         )}
       </section>

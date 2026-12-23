@@ -149,7 +149,7 @@ export function CardFace({
       : '') +
     (disabled ? ' opacity-40 pointer-events-none grayscale-[35%]' : '') +
     (selected
-      ? ' ring-2 ring-[#dfba58] border-[#dfba58] -translate-y-1 shadow-[0_0_22px_rgba(223,186,88,0.45)] z-10'
+      ? ' ring-2 ring-[#d48a4e] border-[#d48a4e] -translate-y-1 shadow-[0_0_22px_rgba(223,186,88,0.45)] z-10'
       : targetable
         ? ' ring-2 ring-cyan-300 border-cyan-200 shadow-[0_0_20px_rgba(103,232,249,0.45)] z-10'
         : ' shadow-[0_8px_20px_rgba(0,0,0,0.42)]')
@@ -158,9 +158,9 @@ export function CardFace({
   if (card.kind === 'money') {
     const tone =
       card.value >= 10
-        ? { bg: 'linear-gradient(155deg, #2e2411 0%, #17130a 58%, #0a0b0e 100%)', rim: '#dfba58', ink: '#f8e5aa', badge: 'border-[#dfba58]/50 bg-[#dfba58]/15' }
+        ? { bg: 'linear-gradient(155deg, #2e2411 0%, #17130a 58%, #0a0b0e 100%)', rim: '#d48a4e', ink: '#f8e5aa', badge: 'border-[#d48a4e]/50 bg-[#d48a4e]/15' }
         : card.value >= 5
-          ? { bg: 'linear-gradient(155deg, #1b2847 0%, #0d1629 58%, #070b14 100%)', rim: '#7aa7f7', ink: '#dce8ff', badge: 'border-blue-300/45 bg-blue-400/15' }
+          ? { bg: 'linear-gradient(155deg, #1b2847 0%, #0d1629 58%, #0e0d0c 100%)', rim: '#7aa7f7', ink: '#dce8ff', badge: 'border-blue-300/45 bg-blue-400/15' }
           : card.value >= 3
             ? { bg: 'linear-gradient(155deg, #133936 0%, #0a1f20 58%, #061012 100%)', rim: '#4dd4b0', ink: '#cbfaf0', badge: 'border-teal-300/45 bg-teal-400/15' }
             : { bg: 'linear-gradient(155deg, #143827 0%, #0a1e16 58%, #06100d 100%)', rim: '#58c98a', ink: '#d6f9e4', badge: 'border-emerald-300/45 bg-emerald-400/15' }
@@ -171,7 +171,7 @@ export function CardFace({
         disabled={disabled || !onClick}
         onClick={onClick}
         className={`${base} text-white`}
-        style={{ background: tone.bg, borderColor: selected ? '#dfba58' : `${tone.rim}88` }}
+        style={{ background: tone.bg, borderColor: selected ? '#d48a4e' : `${tone.rim}88` }}
       >
         {/* Subtle inset hairline frame */}
         <div
@@ -224,7 +224,7 @@ export function CardFace({
         className={`${base} text-white`}
         style={{
           background: 'linear-gradient(170deg, #162235 0%, #0d1522 65%, #070b12 100%)',
-          borderColor: selected ? '#dfba58' : targetable ? '#67e8f9' : 'rgba(255,255,255,0.2)',
+          borderColor: selected ? '#d48a4e' : targetable ? '#67e8f9' : 'rgba(255,255,255,0.2)',
         }}
       >
         {/* Top lacquer color header */}
@@ -277,7 +277,7 @@ export function CardFace({
                 ))}
               </div>
             )}
-            <span className={`font-display font-black text-[#dfba58] leading-none shrink-0 ${small ? 'text-[0.68rem]' : 'text-[0.82rem]'}`}>
+            <span className={`font-display font-black text-[#d48a4e] leading-none shrink-0 ${small ? 'text-[0.68rem]' : 'text-[0.82rem]'}`}>
               {card.value}M
             </span>
           </div>
@@ -298,7 +298,7 @@ export function CardFace({
       className={`${base} text-white`}
       style={{
         background: meta.surface,
-        borderColor: selected ? '#dfba58' : `${meta.accent}70`,
+        borderColor: selected ? '#d48a4e' : `${meta.accent}70`,
       }}
     >
       {/* Top accent hairline */}
@@ -307,7 +307,7 @@ export function CardFace({
       {/* Header row */}
       <div className="absolute top-1.5 inset-x-2 flex justify-between items-center text-[0.52rem] font-bold uppercase tracking-wider text-white/60 z-[2]">
         <span>{small ? 'Käik' : 'Tegevus'}</span>
-        <span className="text-[#dfba58] font-display font-black text-[0.68rem]">{card.value}M</span>
+        <span className="text-[#d48a4e] font-display font-black text-[0.68rem]">{card.value}M</span>
       </div>
 
       {/* Main emblem & copy */}
@@ -359,9 +359,9 @@ export function PropertySetRow({
       onClick={onClick}
       className={`relative w-full text-left rounded-xl border overflow-hidden transition-all duration-150 tabular-nums ${
         highlight
-          ? 'ring-2 ring-[#dfba58] border-[#dfba58] shadow-[0_0_18px_rgba(223,186,88,0.35)]'
+          ? 'ring-2 ring-[#d48a4e] border-[#d48a4e] shadow-[0_0_18px_rgba(223,186,88,0.35)]'
           : done
-            ? 'border-[#dfba58]/60 bg-[#0e1726]'
+            ? 'border-[#d48a4e]/60 bg-[#0e1726]'
             : 'border-white/12 bg-[#0a1220] hover:border-white/25'
       } ${onClick ? 'cursor-pointer active:scale-[0.99]' : ''}`}
     >
@@ -375,7 +375,7 @@ export function PropertySetRow({
               {st.label}
             </span>
             {done && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#dfba58]/20 text-[#dfba58] text-[0.62rem] font-bold">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#d48a4e]/20 text-[#d48a4e] text-[0.62rem] font-bold">
                 <CheckCircle2 size={10} /> Täis
               </span>
             )}
@@ -392,7 +392,7 @@ export function PropertySetRow({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className={`text-xs font-black ${done ? 'text-[#dfba58]' : 'text-white/75'}`}>
+            <span className={`text-xs font-black ${done ? 'text-[#d48a4e]' : 'text-white/75'}`}>
               {cards.length}/{need}
             </span>
             {showRent && rent > 0 && (
@@ -441,7 +441,7 @@ export function PropPile({
   return (
     <div
       className={`relative rounded-lg border px-2 py-1 min-w-[3.4rem] text-center tabular-nums ${
-        done ? 'border-[#dfba58]/70 bg-[#dfba58]/10' : 'border-white/15 bg-black/35'
+        done ? 'border-[#d48a4e]/70 bg-[#d48a4e]/10' : 'border-white/15 bg-black/35'
       }`}
       title={`${st.label} ${n}/${need}`}
     >
@@ -449,7 +449,7 @@ export function PropPile({
       <div className="text-[0.55rem] font-bold uppercase tracking-wider text-white/75 leading-none mb-0.5">
         {st.label.slice(0, 4)}
       </div>
-      <div className={`font-display font-black text-sm leading-none ${done ? 'text-[#dfba58]' : 'text-white'}`}>
+      <div className={`font-display font-black text-sm leading-none ${done ? 'text-[#d48a4e]' : 'text-white'}`}>
         {n}/{need}
       </div>
       {building && (
@@ -491,7 +491,7 @@ export function BankStrip({ bank }: { bank: DealCard[] }) {
           key={`${c.id}-${i}`}
           className={`inline-flex items-center justify-center min-w-[2.1rem] h-7 px-1.5 rounded-md border text-xs font-black ${
             c.value >= 10
-              ? 'border-[#dfba58]/55 bg-[#dfba58]/15 text-[#f4df9e]'
+              ? 'border-[#d48a4e]/55 bg-[#d48a4e]/15 text-[#f4df9e]'
               : 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
           }`}
         >

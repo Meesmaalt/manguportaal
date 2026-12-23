@@ -420,7 +420,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
         <h2 className="font-display text-3xl blitz-logo">BLITZ</h2>
         <p className="text-white/50 text-xs mt-0.5">Kiire viktoriin · õige vastus + kiirus = punktid</p>
         {isFinal && (
-          <p className="inline-block mt-2 px-3 py-0.5 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/45 text-[#f3dc9a] text-[11px] font-bold uppercase tracking-[0.14em]">
+          <p className="inline-block mt-2 px-3 py-0.5 rounded-full bg-[#d48a4e]/15 border border-[#d48a4e]/45 text-[#f3dc9a] text-[11px] font-bold uppercase tracking-[0.14em]">
             ★ Viimane küsimus · 2× punktid
           </p>
         )}
@@ -430,7 +430,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
       {isHost && code && state.phase === 'lobby' && (
         <div className="space-y-4">
           {/* Card 1: Join QR & Quick actions */}
-          <div className="card-panel border-[#dfba58]/25 p-5 flex flex-wrap gap-5 items-center">
+          <div className="card-panel border-[#d48a4e]/25 p-5 flex flex-wrap gap-5 items-center">
             <div className="bg-white p-2 rounded-xl shrink-0 shadow-lg">
               <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(appUrl(`/blitz/${code}`))}`}
@@ -440,7 +440,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                 referrerPolicy="no-referrer"
                 className="rounded"
               />
-              <p className="text-[11px] text-center text-[#0b1526] mt-1 font-mono font-bold tracking-widest">
+              <p className="text-[11px] text-center text-[#181513] mt-1 font-mono font-bold tracking-widest">
                 {code}
               </p>
             </div>
@@ -467,7 +467,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                 </a>
                 <button
                   type="button"
-                  className="btn-outline text-xs flex items-center gap-1.5 border-[#dfba58]/35 text-[#f3dc9a] hover:bg-[#dfba58]/10"
+                  className="btn-outline text-xs flex items-center gap-1.5 border-[#d48a4e]/35 text-[#f3dc9a] hover:bg-[#d48a4e]/10"
                   onClick={() => setSheetOpen(true)}
                 >
                   <FileText size={13} /> Spikker
@@ -487,7 +487,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
           {/* Card 2: Settings & Readiness 2-col grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="card-panel border-white/10 p-4 space-y-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#dfba58]">Seaded</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#d48a4e]">Seaded</p>
               <label className="flex items-center justify-between gap-3 text-xs text-white/75">
                 <span>Vooru pikkus (sek)</span>
                 <input
@@ -578,7 +578,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
             </div>
 
             <div className="card-panel border-white/10 p-4 space-y-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#dfba58]">Enne starti</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#d48a4e]">Enne starti</p>
               <ul className="space-y-2 text-xs text-white/75">
                 <li className="flex items-center gap-2">
                   <span className={questions.length > 0 ? 'text-emerald-400' : 'text-white/30'}>
@@ -647,7 +647,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
           {/* Card 3: Pack picker & Editor */}
           <div className="card-panel border-white/10 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#dfba58] flex items-center gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#d48a4e] flex items-center gap-1.5">
                 <Layers size={14} /> Küsimuste komplekt & redaktor
               </span>
               <button
@@ -655,7 +655,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                 className="btn-outline !text-xs !py-1 !px-2.5 flex items-center gap-1"
                 onClick={() => setEditorOpen((v) => !v)}
               >
-                <Sparkles size={12} className="text-[#dfba58]" />
+                <Sparkles size={12} className="text-[#d48a4e]" />
                 {editorOpen ? 'Peida redaktor' : 'Muuda küsimusi / AI'}
                 {editorOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
               </button>
@@ -675,7 +675,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                   type="button"
                   className={`text-xs px-3 py-1.5 rounded-lg border transition ${
                     pack.accent
-                      ? 'bg-[#dfba58]/15 border-[#dfba58]/45 text-[#f3dc9a] font-semibold hover:bg-[#dfba58]/25'
+                      ? 'bg-[#d48a4e]/15 border-[#d48a4e]/45 text-[#f3dc9a] font-semibold hover:bg-[#d48a4e]/25'
                       : 'bg-white/[0.04] border-white/12 text-white/75 hover:bg-white/[0.09]'
                   }`}
                   onClick={() => {
@@ -712,7 +712,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
       )}
 
       {/* Status banner */}
-      <div className="rounded-2xl border border-white/10 bg-[#0b1526]/75 px-4 py-3 text-center">
+      <div className="rounded-2xl border border-white/10 bg-[#181513]/75 px-4 py-3 text-center">
         {state.phase === 'lobby' && (
           <p className="text-white/65 text-sm tabular-nums">
             Ooteruum · <strong className="text-[#f3dc9a]">{players.length}</strong> mängijat
@@ -767,7 +767,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
         {state.phase === 'podium' && (
           <div className="space-y-3 py-1">
             <p className="text-[#f3dc9a] font-display text-2xl font-black flex items-center justify-center gap-2">
-              <Trophy size={22} className="text-[#dfba58]" /> Mäng lõppenud
+              <Trophy size={22} className="text-[#d48a4e]" /> Mäng lõppenud
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               {code && (
@@ -866,8 +866,8 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
 
       {/* Next question preview */}
       {isHost && state.phase === 'reveal' && state.questions[state.qIndex + 1] && (
-        <div className="card-panel border-[#dfba58]/25 p-3.5 text-sm">
-          <p className="text-[#dfba58]/80 text-[11px] uppercase tracking-wider font-bold mb-1">
+        <div className="card-panel border-[#d48a4e]/25 p-3.5 text-sm">
+          <p className="text-[#d48a4e]/80 text-[11px] uppercase tracking-wider font-bold mb-1">
             Järgmine küsimus (ainult mängujuht)
           </p>
           <BilingualText
@@ -896,7 +896,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
 
       {/* Active question panel */}
       {q && state.phase !== 'lobby' && state.phase !== 'podium' && (
-        <div className="card-panel border-[#dfba58]/20 p-4">
+        <div className="card-panel border-[#d48a4e]/20 p-4">
           {q.imageUrl && (
             <img
               src={q.imageUrl}
@@ -920,7 +920,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                         : 'Valikvastus'}
             </span>
             {q.pointsMultiplier === 2 && (
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[#dfba58]/45 bg-[#dfba58]/15 text-[#f3dc9a]">
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[#d48a4e]/45 bg-[#d48a4e]/15 text-[#f3dc9a]">
                 ★ 2× kuldne
               </span>
             )}
@@ -931,7 +931,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                     ? 'border-emerald-400/40 text-emerald-300'
                     : q.difficulty === 'hard'
                       ? 'border-rose-400/40 text-rose-300'
-                      : 'border-[#dfba58]/40 text-[#f3dc9a]'
+                      : 'border-[#d48a4e]/40 text-[#f3dc9a]'
                 }`}
               >
                 {q.difficulty}
@@ -1017,7 +1017,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
         <div className="card-panel border-white/10 p-3.5">
           <button
             type="button"
-            className="w-full flex items-center justify-between text-xs uppercase tracking-wider text-[#dfba58] font-bold"
+            className="w-full flex items-center justify-between text-xs uppercase tracking-wider text-[#d48a4e] font-bold"
             onClick={() => setListOpen((v) => !v)}
           >
             <span>Küsimuste nimekiri ({questions.length})</span>
@@ -1043,7 +1043,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                     key={qq.id || i}
                     className={`rounded-lg px-2.5 py-1.5 text-xs border ${
                       current
-                        ? 'border-[#dfba58]/50 bg-[#dfba58]/10'
+                        ? 'border-[#d48a4e]/50 bg-[#d48a4e]/10'
                         : done
                           ? 'border-white/5 bg-white/[0.03] opacity-55'
                           : 'border-white/[0.08] bg-black/20'
@@ -1096,7 +1096,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
         {ranked.map((p, i) => (
           <div
             key={p.id}
-            className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0b1526]/70 px-3 py-2"
+            className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#181513]/70 px-3 py-2"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-white/40 w-5 text-sm tabular-nums">{i + 1}.</span>
@@ -1133,7 +1133,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                       title="Kapten"
                       className={`text-[11px] px-1 rounded ${
                         state.captains?.[p.team] === p.id
-                          ? 'text-[#dfba58]'
+                          ? 'text-[#d48a4e]'
                           : 'text-white/25 hover:text-[#f3dc9a]'
                       }`}
                       onClick={() =>
@@ -1188,7 +1188,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
           role="presentation"
         >
           <div
-            className="card-panel max-w-3xl w-full max-h-[85vh] overflow-y-auto p-5 md:p-6 border-[#dfba58]/40 relative shadow-2xl"
+            className="card-panel max-w-3xl w-full max-h-[85vh] overflow-y-auto p-5 md:p-6 border-[#d48a4e]/40 relative shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1219,14 +1219,14 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-[#f3dc9a] font-bold text-xs bg-[#dfba58]/15 px-2 py-0.5 rounded border border-[#dfba58]/30 tabular-nums">
+                        <span className="text-[#f3dc9a] font-bold text-xs bg-[#d48a4e]/15 px-2 py-0.5 rounded border border-[#d48a4e]/30 tabular-nums">
                           #{idx + 1}
                         </span>
                         <span className="text-[10px] uppercase font-bold text-sky-300">
                           {qItem.type || 'quiz'}
                         </span>
                         {qItem.pointsMultiplier === 2 && (
-                          <span className="text-[10px] text-[#f3dc9a] font-bold bg-[#dfba58]/15 px-1.5 py-0.5 rounded">
+                          <span className="text-[10px] text-[#f3dc9a] font-bold bg-[#d48a4e]/15 px-1.5 py-0.5 rounded">
                             ★ 2×
                           </span>
                         )}
@@ -1280,7 +1280,7 @@ export default function BlitzHost({ state: rawState, update, sessionCode, isHost
                     )}
 
                     {isSlider && (
-                      <div className="text-xs text-[#f3dc9a] bg-[#dfba58]/10 p-2 rounded-lg border border-[#dfba58]/25 tabular-nums">
+                      <div className="text-xs text-[#f3dc9a] bg-[#d48a4e]/10 p-2 rounded-lg border border-[#d48a4e]/25 tabular-nums">
                         Õige number: <strong>{qItem.sliderTarget} {qItem.sliderUnit || ''}</strong>{' '}
                         (vahemik {qItem.sliderMin ?? 0} – {qItem.sliderMax ?? 100})
                       </div>

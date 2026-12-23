@@ -26,19 +26,20 @@ export default function Layout() {
     `text-sm transition-colors duration-150 whitespace-nowrap shrink-0 pb-0.5 border-b ${
       active
         ? 'text-gold border-gold'
-        : 'text-slate-300 border-transparent hover:text-white hover:border-white/30'
+        : 'text-stone border-transparent hover:text-cream hover:border-cream/30'
     }`
 
   return (
-    <div className="min-h-screen flex flex-col layout-has-header relative bg-[#070d18] text-slate-100">
-      <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#070d18]/90 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col layout-has-header relative bg-bg text-cream">
+      <header className="sticky top-0 z-50 border-b border-hairline bg-bg/92 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single-line brand wordmark */}
           <Link
             to="/"
-            className="font-display text-xl font-bold tracking-wide text-gold hover:text-gold-hover transition-colors whitespace-nowrap shrink-0"
+            className="font-display text-xl font-semibold tracking-tight text-cream hover:text-gold transition-colors whitespace-nowrap shrink-0 flex items-center gap-2.5"
           >
-            {t('brand')}
+            <span className="w-2 h-2 rounded-full bg-gold shrink-0" aria-hidden="true" />
+            <span>{t('brand')}</span>
           </Link>
 
           {/* Zone 2: Clean single-line text navigation */}
@@ -76,7 +77,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => setJoinModalOpen(true)}
-              className="btn-gold text-xs sm:text-sm !py-2 !px-4"
+              className="btn-gold text-xs sm:text-sm !min-h-[38px] !py-2 !px-4"
             >
               Liitu koodiga
             </button>
@@ -87,7 +88,7 @@ export default function Layout() {
       {/* Quick Join Modal */}
       {joinModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0b0a09]/80 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setJoinModalOpen(false)}
         >
           <div
@@ -97,7 +98,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => setJoinModalOpen(false)}
-              className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-[#0d1626] border border-white/15 text-slate-300 hover:text-white flex items-center justify-center z-10 transition-colors"
+              className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-elevated border border-cream/15 text-stone hover:text-cream flex items-center justify-center z-10 transition-colors"
               aria-label="Sulge aken"
             >
               <X size={16} />
@@ -114,22 +115,22 @@ export default function Layout() {
         !location.pathname.startsWith('/buzzer') &&
         !location.pathname.startsWith('/buzz') &&
         !location.pathname.startsWith('/deal/') && (
-        <div className="bg-[#0d1626] border-b border-white/[0.08] px-4 py-2.5 text-center flex items-center justify-center gap-3 text-sm">
+        <div className="bg-surface border-b border-hairline px-4 py-2.5 text-center flex items-center justify-center gap-3 text-sm">
           <Link
             to={`/play/${hostResume.gameType}/${hostResume.sessionId}`}
             className="text-gold font-medium hover:underline inline-flex items-center gap-2 whitespace-nowrap"
           >
             <span>{t('resumeHostCta')}</span>
-            <span className="font-mono tabular-nums text-xs text-slate-400">{hostResume.code}</span>
+            <span className="font-mono tabular-nums text-xs text-stone">{hostResume.code}</span>
           </Link>
-          <span className="text-slate-500 text-xs hidden sm:inline">· {t('resumeHostHint')}</span>
+          <span className="text-stone/75 text-xs hidden sm:inline">· {t('resumeHostHint')}</span>
           <button
             type="button"
             onClick={() => {
               clearRememberedHostSession()
               setHostResume(null)
             }}
-            className="text-slate-400 hover:text-white p-1 rounded transition-colors"
+            className="text-stone hover:text-cream p-1 rounded transition-colors"
             title="Sulge teavitus"
             aria-label="Sulge teavitus"
           >
@@ -143,37 +144,37 @@ export default function Layout() {
       </main>
 
       {!hideFooter && (
-        <footer className="border-t border-white/[0.08] mt-12">
-          <div className="max-w-6xl mx-auto px-5 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+        <footer className="border-t border-hairline mt-16">
+          <div className="max-w-6xl mx-auto px-5 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2">
-              <span>{t('footer')}</span>
-              <span aria-hidden="true">·</span>
-              <Link to="/dashboard" className="hover:text-white transition-colors md:hidden">
+              <span className="text-cream/85">{t('footer')}</span>
+              <span aria-hidden="true" className="text-stone/40">·</span>
+              <Link to="/dashboard" className="hover:text-cream transition-colors md:hidden">
                 {t('navGames')}
               </Link>
-              <Link to="/gallery" className="hover:text-white transition-colors">
+              <Link to="/gallery" className="hover:text-cream transition-colors">
                 {t('galleryTitle')}
               </Link>
-              <Link to="/playlist" className="hover:text-white transition-colors">
+              <Link to="/playlist" className="hover:text-cream transition-colors">
                 {t('navPlaylist')}
               </Link>
-              <Link to="/admin" className="hover:text-white transition-colors">
+              <Link to="/admin" className="hover:text-cream transition-colors">
                 Admin
               </Link>
-              <Link to="/changelog" className="tabular-nums text-slate-500 hover:text-slate-300 transition-colors">
+              <Link to="/changelog" className="font-mono tabular-nums text-stone/70 hover:text-cream transition-colors">
                 v{APP_VERSION}
               </Link>
             </div>
             <div className="flex items-center gap-3">
               <ThemePicker />
               <select
-                className="bg-[#0d1626] text-xs font-medium text-slate-300 hover:text-white border border-white/15 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors"
+                className="bg-surface text-xs font-medium text-cream/90 hover:text-cream border border-cream/15 rounded-lg px-2.5 py-1.5 min-h-[34px] cursor-pointer transition-colors"
                 value={lang}
                 onChange={(e) => setLang(e.target.value as Lang)}
                 aria-label="Language"
               >
                 {Object.entries(langs).map(([code, label]) => (
-                  <option key={code} value={code} className="bg-[#070d18] text-white">
+                  <option key={code} value={code} className="bg-[#121110] text-cream">
                     {label}
                   </option>
                 ))}

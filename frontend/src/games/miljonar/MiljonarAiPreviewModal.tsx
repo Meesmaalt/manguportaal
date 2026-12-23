@@ -65,7 +65,7 @@ export default function MiljonarAiPreviewModal({
         </div>
 
         {/* Scrollable Questions list */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-2.5 flex-1 bg-slate-950/50">
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-2.5 flex-1 bg-[#121110]/50">
           {generatedQuestions.map((q, idx) => {
             const step = MILJONAR_LADDER[idx] || { prize: 100, isMilestone: false }
             const isExpanded = expandedTier === (idx + 1)
@@ -77,7 +77,7 @@ export default function MiljonarAiPreviewModal({
                 className={`rounded-xl border transition-all ${
                   step.isMilestone
                     ? 'border-amber-500/50 bg-amber-950/15'
-                    : 'border-white/10 bg-slate-900/60'
+                    : 'border-white/10 bg-[#1a1816]/60'
                 }`}
               >
                 {/* Accordion Row Header */}
@@ -121,7 +121,7 @@ export default function MiljonarAiPreviewModal({
                             className={`p-2 rounded-lg border text-xs flex items-center justify-between ${
                               isCorrect
                                 ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-200 font-bold'
-                                : 'bg-slate-950/40 border-white/5 text-white/70'
+                                : 'bg-[#121110]/40 border-white/5 text-white/70'
                             }`}
                           >
                             <span className="flex items-center gap-1.5">
@@ -152,7 +152,7 @@ export default function MiljonarAiPreviewModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 sm:p-5 border-t border-white/10 bg-slate-900/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="p-4 sm:p-5 border-t border-white/10 bg-[#1a1816]/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2">
             <button
               type="button"

@@ -50,6 +50,6 @@ export function AnswerShape({ index, className = '' }: { index: number; classNam
 export const BLITZ_ANSWER_STYLE = [
   { bg: 'bg-[#c81e3a]', hover: 'hover:brightness-110', label: 'A', bar: 'bg-[#e23b56]' },
   { bg: 'bg-[#165ec0]', hover: 'hover:brightness-110', label: 'B', bar: 'bg-[#3b82f6]' },
-  { bg: 'bg-[#b98207]', hover: 'hover:brightness-110', label: 'C', bar: 'bg-[#dfba58]' },
+  { bg: 'bg-[#b98207]', hover: 'hover:brightness-110', label: 'C', bar: 'bg-[#d48a4e]' },
   { bg: 'bg-[#1e7a2a]', hover: 'hover:brightness-110', label: 'D', bar: 'bg-[#22c55e]' },
 ] as const

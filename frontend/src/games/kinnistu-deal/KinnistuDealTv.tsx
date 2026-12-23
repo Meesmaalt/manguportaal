@@ -106,7 +106,7 @@ export default function KinnistuDealTv({
 
   const toneClass =
     headline.tone === 'win'
-      ? 'border-[#dfba58]/70 bg-[#1a1812]/90'
+      ? 'border-[#d48a4e]/70 bg-[#1a1812]/90'
       : headline.tone === 'pay'
         ? 'border-emerald-400/45 bg-[#0b1f1c]/90'
         : headline.tone === 'danger'
@@ -114,8 +114,8 @@ export default function KinnistuDealTv({
           : headline.tone === 'action'
             ? 'border-amber-400/45 bg-[#1b1710]/90'
             : headline.tone === 'turn'
-              ? 'border-[#dfba58]/35 bg-[#0d1726]/90'
-              : 'border-white/12 bg-[#0b1526]/85'
+              ? 'border-[#d48a4e]/35 bg-[#0d1726]/90'
+              : 'border-white/12 bg-[#181513]/85'
 
   return (
     <div className="min-h-screen deal-tv deal-table-surface text-white px-3 md:px-6 py-4 md:py-5 flex flex-col tabular-nums">
@@ -123,13 +123,13 @@ export default function KinnistuDealTv({
 
       {/* Top bar */}
       <div className="flex items-center justify-between gap-3 mb-3 max-w-[1600px] mx-auto w-full">
-        <div className="flex items-center gap-2.5 text-[#dfba58] font-display font-black text-xl md:text-2xl tracking-tight">
+        <div className="flex items-center gap-2.5 text-[#d48a4e] font-display font-black text-xl md:text-2xl tracking-tight">
           <Landmark size={24} />
           Kinnistu Deal
         </div>
         <div className="flex items-center gap-4 text-xs md:text-sm text-white/55">
           <span>
-            Võiduks <strong className="text-[#dfba58]">{winSets}</strong> komplekti
+            Võiduks <strong className="text-[#d48a4e]">{winSets}</strong> komplekti
           </span>
           {code && (
             <span className="font-mono tracking-[0.2em] text-white/80">
@@ -142,7 +142,7 @@ export default function KinnistuDealTv({
       {/* Hero moment — single clear focus without duplicating the board log */}
       <div className={`max-w-[1600px] mx-auto w-full rounded-2xl border ${toneClass} px-5 py-3 md:px-8 md:py-4 mb-3.5 text-center`}>
         <div className="inline-flex items-center justify-center gap-3">
-          {headline.tone === 'win' && <Trophy className="text-[#dfba58]" size={30} />}
+          {headline.tone === 'win' && <Trophy className="text-[#d48a4e]" size={30} />}
           {headline.tone === 'pay' && <Coins className="text-emerald-300" size={26} />}
           {headline.tone === 'danger' && <Swords className="text-rose-300" size={26} />}
           <h1 className="font-display font-black text-2xl sm:text-3xl md:text-4xl leading-tight tracking-tight text-white">
@@ -163,7 +163,7 @@ export default function KinnistuDealTv({
               className={`deal-tv-score ${isLeader ? 'deal-tv-score-lead' : ''} ${i === current && phase !== 'over' ? 'deal-tv-score-turn' : ''}`}
             >
               <strong className="flex items-center gap-1.5">
-                {isLeader && <Crown size={15} className="text-[#dfba58]" />}
+                {isLeader && <Crown size={15} className="text-[#d48a4e]" />}
                 <span>{p.name}</span>
               </strong>
               <span className="deal-tv-pips" aria-label={`${sets} / ${winSets} komplekti`}>

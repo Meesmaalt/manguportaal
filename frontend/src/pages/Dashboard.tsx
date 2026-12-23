@@ -6,6 +6,8 @@ import { pb, type Pack } from '@/lib/pocketbase'
 import { ArrowRight, Plus, Upload, RotateCcw } from 'lucide-react'
 import { getRememberedHostSession, clearRememberedHostSession } from '@/hooks/useGameSession'
 import { getStats } from '@/lib/stats'
+import { getGameVisual } from '@/lib/gameVisuals'
+import { GameCoverArt } from '@/components/GameCoverArt'
 import type { GameType } from '@/lib/types'
 import type { TranslationKey } from '@/i18n/translations'
 
@@ -24,7 +26,8 @@ const ORDER: GameType[] = [
 
 export default function Dashboard() {
   const { user, isLoggedIn } = useAuth()
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const L = lang === 'en' || lang === 'ru' ? lang : 'et'
   const navigate = useNavigate()
   const [myPacks, setMyPacks] = useState<Pack[]>([])
   const [remembered, setRemembered] = useState(() => getRememberedHostSession())
@@ -49,21 +52,24 @@ export default function Dashboard() {
             <p className="text-sm font-semibold text-gold flex items-center gap-2">
               <RotateCcw size={15} /> {t('resumeSessionTitle')}
             </p>
-            <p className="text-xs text-slate-400 mt-1">
-              {t('sessionCode')}: <span className="font-mono tabular-nums text-white font-semibold tracking-wider">{remembered.code}</span>
+            <p className="text-xs text-stone mt-1">
+              {t('sessionCode')}:{' '}
+              <span className="font-mono tabular-nums text-cream font-semibold tracking-wider">
+                {remembered.code}
+              </span>
             </p>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="btn-gold text-xs !py-2 !px-4"
+              className="btn-gold text-xs !min-h-[38px] !py-2 !px-4"
               onClick={() => navigate(`/play/${remembered.gameType}/${remembered.sessionId}`)}
             >
               {t('resumeSession')}
             </button>
             <button
               type="button"
-              className="btn-outline text-xs !py-2 !px-3.5"
+              className="btn-outline text-xs !min-h-[38px] !py-2 !px-3.5"
               onClick={() => {
                 clearRememberedHostSession()
                 setRemembered(null)
@@ -75,32 +81,32 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-white/[0.08] mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-hairline mb-8">
         <div>
-          <h1 className="font-display text-3xl font-bold text-white tracking-tight">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-cream tracking-tight">
             {isLoggedIn
               ? t('dashHello', { name: user?.name || user?.email || '' })
               : t('dashTitle')}
           </h1>
-          <p className="text-slate-400 text-sm mt-1.5">
+          <p className="text-stone text-sm mt-1.5">
             {isLoggedIn ? t('dashSubLogged') : t('dashSubGuest')}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/gallery" className="btn-outline text-xs !py-2 !px-3.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/gallery" className="btn-outline text-xs !min-h-[38px] !py-2 !px-3.5">
             {t('galleryTitle')}
           </Link>
           {isLoggedIn ? (
             <>
-              <Link to="/packs/new" className="btn-gold text-xs !py-2 !px-3.5 inline-flex items-center gap-1.5">
+              <Link to="/packs/new" className="btn-gold text-xs !min-h-[38px] !py-2 !px-3.5">
                 <Plus size={14} /> {t('dashNewPack')}
               </Link>
-              <Link to="/packs/import" className="btn-outline text-xs !py-2 !px-3.5 inline-flex items-center gap-1.5">
+              <Link to="/packs/import" className="btn-outline text-xs !min-h-[38px] !py-2 !px-3.5">
                 <Upload size={14} /> {t('importPack')}
               </Link>
             </>
           ) : (
-            <Link to="/login" className="btn-gold text-xs !py-2 !px-3.5">
+            <Link to="/login" className="btn-gold text-xs !min-h-[38px] !py-2 !px-3.5">
               {t('dashLogin')}
             </Link>
           )}
@@ -108,28 +114,33 @@ export default function Dashboard() {
       </div>
 
       {isLoggedIn && myPacks.length > 0 && (
-        <section className="mb-10">
-          <h2 className="font-display text-lg font-bold text-white mb-3">
-            {t('myPacks')}
-          </h2>
-          <div className="divide-y divide-white/[0.08] border border-white/[0.08] rounded-xl bg-[#0d1626] overflow-hidden">
+        <section className="mb-12">
+          <div className="flex items-baseline justify-between mb-3">
+            <h2 className="font-display text-xl font-semibold text-cream">
+              {t('myPacks')}
+            </h2>
+            <span className="font-mono tabular-nums text-xs text-stone">
+              {myPacks.length}
+            </span>
+          </div>
+          <div className="divide-y divide-hairline border border-hairline rounded-2xl bg-surface overflow-hidden">
             {myPacks.map((p) => (
               <div
                 key={p.id}
-                className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#111d31] transition-colors"
+                className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-elevated/60 transition-colors"
               >
                 <div>
-                  <div className="font-medium text-white">{p.name}</div>
-                  <div className="text-xs text-slate-400 mt-0.5">
+                  <div className="font-medium text-cream">{p.name}</div>
+                  <div className="text-xs text-stone mt-0.5">
                     {t(('game_' + p.game_type) as TranslationKey)}
                     {p.description ? ` · ${p.description}` : ''}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <Link to={`/packs/${p.id}/edit`} className="btn-outline text-xs !py-1.5 !px-3">
+                  <Link to={`/packs/${p.id}/edit`} className="btn-outline text-xs !min-h-[34px] !py-1.5 !px-3">
                     Muuda
                   </Link>
-                  <Link to={`/play/${p.game_type}`} className="btn-gold text-xs !py-1.5 !px-3.5">
+                  <Link to={`/play/${p.game_type}`} className="btn-gold text-xs !min-h-[34px] !py-1.5 !px-3.5">
                     {t('packPlay')}
                   </Link>
                 </div>
@@ -139,33 +150,54 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* Games Grid */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 mb-10">
+      {/* Games Grid with Cover Artwork */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-10">
         {ORDER.map((key, idx) => {
-          const titleKey = `game_${key}` as TranslationKey
-          const subKey = `game_${key}_sub` as TranslationKey
-          const descKey = `game_${key}_desc` as TranslationKey
+          const visual = getGameVisual(key)
+          const title = t(`game_${key}` as TranslationKey)
+          const sub = t(`game_${key}_sub` as TranslationKey)
+          const desc = t(`game_${key}_desc` as TranslationKey)
           return (
             <Link
               key={key}
               to={`/play/${key}`}
-              className="group rounded-xl bg-[#0d1626] hover:bg-[#111d31] border border-white/[0.08] hover:border-gold/45 p-6 flex flex-col justify-between transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              className="group rounded-2xl bg-surface border border-hairline hover:border-cream/25 overflow-hidden flex flex-col justify-between transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             >
               <div>
-                <div className="flex items-baseline justify-between gap-2 mb-3">
-                  <span className="text-xs font-medium text-gold/85">{t(subKey)}</span>
-                  <span className="font-mono tabular-nums text-xs text-slate-500">
+                <div className="relative aspect-[16/9] w-full">
+                  <GameCoverArt gameId={key} title={title} className="h-full w-full" />
+                  <span
+                    className="absolute right-3.5 top-3 font-mono tabular-nums text-[11px] text-cream/75 bg-[#121110]/65 backdrop-blur-sm px-2 py-0.5 rounded-md border border-cream/10"
+                    aria-hidden="true"
+                  >
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                 </div>
-                <h2 className="font-display text-xl font-bold text-white group-hover:text-gold transition-colors mb-2">
-                  {t(titleKey)}
-                </h2>
-                <p className="text-sm text-slate-400 leading-relaxed line-clamp-2">{t(descKey)}</p>
+                <div className="p-5 pb-3">
+                  <p
+                    className="text-[11px] font-semibold tracking-[0.06em] uppercase mb-1"
+                    style={{ color: visual.accent }}
+                  >
+                    {sub}
+                  </p>
+                  <h2 className="font-display text-xl font-semibold text-cream group-hover:text-gold transition-colors mb-1.5">
+                    {title}
+                  </h2>
+                  <p className="text-sm text-stone leading-relaxed line-clamp-2">{desc}</p>
+                </div>
               </div>
-              <div className="mt-5 pt-3.5 border-t border-white/[0.06] flex items-center justify-between text-xs font-medium">
-                <span className="text-gold group-hover:text-gold-hover transition-colors">{t('homePlayCta')}</span>
-                <ArrowRight size={14} className="text-slate-500 group-hover:text-gold group-hover:translate-x-0.5 transition-all" />
+              <div className="px-5 pb-5 pt-2.5">
+                <div className="pb-3 border-b border-hairline text-xs text-stone/90 flex items-center gap-1.5 tabular-nums">
+                  <span>{visual.players[L]}</span>
+                  <span aria-hidden="true" className="text-stone/40">·</span>
+                  <span>{visual.duration[L]}</span>
+                  <span aria-hidden="true" className="text-stone/40">·</span>
+                  <span>{visual.setup[L]}</span>
+                </div>
+                <div className="pt-3 flex items-center justify-between text-xs font-semibold">
+                  <span className="text-cream/90 group-hover:text-gold transition-colors">{t('homePlayCta')}</span>
+                  <ArrowRight size={14} className="text-stone group-hover:text-gold group-hover:translate-x-0.5 transition-all" />
+                </div>
               </div>
             </Link>
           )
@@ -174,10 +206,14 @@ export default function Dashboard() {
 
       {/* Quiet stats line */}
       {(stats.sessionsStarted > 0 || stats.questionsResolved > 0) && (
-        <div className="pt-6 border-t border-white/[0.08] text-xs text-slate-500 flex items-center gap-3 tabular-nums">
-          <span>{t('statsSessions')}: <strong className="text-slate-300">{stats.sessionsStarted}</strong></span>
-          <span aria-hidden="true">·</span>
-          <span>{t('statsQuestions')}: <strong className="text-slate-300">{stats.questionsResolved}</strong></span>
+        <div className="pt-6 border-t border-hairline text-xs text-stone flex items-center gap-3 tabular-nums">
+          <span>
+            {t('statsSessions')}: <strong className="text-cream font-mono">{stats.sessionsStarted}</strong>
+          </span>
+          <span aria-hidden="true" className="text-stone/40">·</span>
+          <span>
+            {t('statsQuestions')}: <strong className="text-cream font-mono">{stats.questionsResolved}</strong>
+          </span>
         </div>
       )}
     </div>

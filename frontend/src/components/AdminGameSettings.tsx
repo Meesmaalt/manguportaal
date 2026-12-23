@@ -110,7 +110,7 @@ export default function AdminGameSettings() {
   return (
     <div className="space-y-6">
       {/* Toolbar & Game Switcher */}
-      <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-4">
+      <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-0.5">
             <h2 className="font-display text-base font-semibold text-white">
@@ -162,7 +162,7 @@ export default function AdminGameSettings() {
 
         {/* Segmented Game Switcher */}
         <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#070d18] border border-white/[0.08] rounded-lg">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#121110] border border-white/[0.08] rounded-lg">
             {GAME_OPTIONS.map((g) => (
               <button
                 key={g.id}
@@ -170,7 +170,7 @@ export default function AdminGameSettings() {
                 onClick={() => setGameType(g.id)}
                 className={`px-3.5 py-2 min-h-[36px] text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   gameType === g.id
-                    ? 'bg-[#121e33] text-gold font-semibold'
+                    ? 'bg-[#23201d] text-gold font-semibold'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -188,7 +188,7 @@ export default function AdminGameSettings() {
       </div>
 
       {/* SECTION 1: PUBLIC DISPLAY FONT */}
-      <section className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-4">
+      <section className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-white/[0.06]">
           <h3 className="font-display text-sm font-semibold text-white flex items-center gap-2">
             <Type size={16} className="text-gold shrink-0" />
@@ -208,7 +208,7 @@ export default function AdminGameSettings() {
                 className={`text-left p-4 rounded-xl border transition-colors flex flex-col justify-between gap-3 ${
                   isSelected
                     ? 'bg-gold/10 border-gold/75'
-                    : 'bg-[#070d18]/60 border-white/[0.08] hover:border-white/20'
+                    : 'bg-[#121110]/60 border-white/[0.08] hover:border-white/20'
                 }`}
               >
                 <div className="space-y-1">
@@ -224,7 +224,7 @@ export default function AdminGameSettings() {
                 </div>
 
                 <div
-                  className="px-3 py-2.5 rounded-lg bg-[#0d1626] border border-white/[0.06] text-center"
+                  className="px-3 py-2.5 rounded-lg bg-[#1a1816] border border-white/[0.06] text-center"
                   style={{ fontFamily: font.cssFamily }}
                 >
                   <div className={`text-base font-bold truncate ${isSelected ? 'text-gold' : 'text-slate-100'}`}>
@@ -241,7 +241,7 @@ export default function AdminGameSettings() {
       </section>
 
       {/* SECTION 2: TWO-PHASE QUESTION TIMER */}
-      <section className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-5">
+      <section className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-white/[0.06]">
           <h3 className="font-display text-sm font-semibold text-white flex items-center gap-2">
             <Clock size={16} className="text-gold shrink-0" />
@@ -285,7 +285,7 @@ export default function AdminGameSettings() {
                   onClick={() => setSettings((s) => ({ ...s, readingTimeSec: sec }))}
                   className={`px-3 py-1.5 min-h-[34px] rounded-md text-xs font-medium tabular-nums transition-colors ${
                     settings.readingTimeSec === sec
-                      ? 'bg-amber-400 text-[#070d18] font-semibold'
+                      ? 'bg-amber-400 text-[#121110] font-semibold'
                       : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white'
                   }`}
                 >
@@ -327,7 +327,7 @@ export default function AdminGameSettings() {
                   onClick={() => setSettings((s) => ({ ...s, thinkingTimeSec: sec }))}
                   className={`px-3 py-1.5 min-h-[34px] rounded-md text-xs font-medium tabular-nums transition-colors ${
                     settings.thinkingTimeSec === sec
-                      ? 'bg-cyan-400 text-[#070d18] font-semibold'
+                      ? 'bg-cyan-400 text-[#121110] font-semibold'
                       : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white'
                   }`}
                 >
@@ -369,7 +369,7 @@ export default function AdminGameSettings() {
       </section>
 
       {/* SECTION 3: SOUND PREVIEW & SIMULATOR */}
-      <section className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-5">
+      <section className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
           <h3 className="font-display text-sm font-semibold text-white flex items-center gap-2">
             <Volume2 size={16} className="text-gold shrink-0" />
@@ -396,7 +396,7 @@ export default function AdminGameSettings() {
               key={fx}
               type="button"
               onClick={() => playFx(fx)}
-              className="p-3.5 rounded-lg bg-[#070d18]/60 hover:bg-white/[0.05] border border-white/[0.08] hover:border-gold/40 text-left transition-colors space-y-1 min-h-[44px]"
+              className="p-3.5 rounded-lg bg-[#121110]/60 hover:bg-white/[0.05] border border-white/[0.08] hover:border-gold/40 text-left transition-colors space-y-1 min-h-[44px]"
             >
               <div className="flex items-center gap-1.5 text-sm font-medium text-white">
                 <Icon size={14} className="text-gold shrink-0" />

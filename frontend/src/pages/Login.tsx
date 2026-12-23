@@ -43,11 +43,11 @@ export default function Login() {
 
   return (
     <div className="min-h-[75vh] flex items-center justify-center px-5 py-12">
-      <div className="card-panel p-8 w-full max-w-md">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-white text-center mb-2">
+      <div className="card-panel p-8 w-full max-w-md shadow-2xl">
+        <h1 className="font-display text-3xl font-semibold text-cream text-center mb-2">
           {mode === 'login' ? 'Sisene' : 'Loo konto'}
         </h1>
-        <p className="text-slate-400 text-center text-sm mb-6">
+        <p className="text-stone text-center text-sm mb-6">
           {mode === 'login'
             ? 'Halda oma küsimustikke ja salvestatud mänge.'
             : 'Konto on vajalik ainult oma pakkide salvestamiseks.'}
@@ -56,7 +56,7 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Nimi</label>
+              <label className="block text-xs font-medium text-cream/85 mb-1.5">Nimi</label>
               <input
                 className="input-field"
                 value={name}
@@ -67,7 +67,7 @@ export default function Login() {
             </div>
           )}
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">E-post</label>
+            <label className="block text-xs font-medium text-cream/85 mb-1.5">E-post</label>
             <input
               type="email"
               className="input-field"
@@ -78,7 +78,7 @@ export default function Login() {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">Parool</label>
+            <label className="block text-xs font-medium text-cream/85 mb-1.5">Parool</label>
             <input
               type="password"
               className="input-field"
@@ -101,7 +101,7 @@ export default function Login() {
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-white/[0.08] flex flex-col items-center gap-2 text-sm text-slate-400">
+        <div className="mt-6 pt-5 border-t border-hairline flex flex-col items-center gap-2 text-sm text-stone">
           <p>
             {mode === 'login' ? (
               <>
@@ -127,7 +127,7 @@ export default function Login() {
               </>
             )}
           </p>
-          <Link to="/dashboard" className="text-xs text-slate-400 hover:text-white transition-colors">
+          <Link to="/dashboard" className="text-xs text-stone hover:text-cream transition-colors">
             Jätka ilma kontota →
           </Link>
         </div>

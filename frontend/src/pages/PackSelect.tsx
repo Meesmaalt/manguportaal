@@ -11,6 +11,8 @@ import { useAuth } from '@/hooks/useAuth'
 import { ArrowLeft, Play, Plus, Trash2, MoreHorizontal, Download, Copy, Printer } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nContext'
 import type { TranslationKey } from '@/i18n/translations'
+import { GameCoverArt } from '@/components/GameCoverArt'
+import { getGameVisual } from '@/lib/gameVisuals'
 
 function blitzDiffSummary(data: unknown): string {
   const qs = (data as { questions?: { difficulty?: string }[] })?.questions
@@ -57,6 +59,7 @@ export default function PackSelect() {
   const [startError, setStartError] = useState('')
   const [packFilter, setPackFilter] = useState<'all' | 'official' | 'mine'>('all')
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   useEffect(() => {
     const close = () => setOpenMenuId(null)
@@ -136,7 +139,7 @@ export default function PackSelect() {
   async function deletePack(pack: Pack) {
     if (!isLoggedIn || !user || pack.owner !== user.id || pack.id.startsWith('local-')) return
     if (pack.is_official) return
-    if (!confirm(t('deletePackConfirm'))) return
+    setConfirmDeleteId(null)
     setStarting('del-' + pack.id)
     setStartError('')
     try {
@@ -199,38 +202,54 @@ export default function PackSelect() {
         <ArrowLeft size={14} /> {t('packBack')}
       </Link>
 
-      <div className="pb-6 border-b border-white/[0.08] mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-white tracking-tight">
-            {t('packTitle', { game: gameTitle })}
-          </h1>
-          <p className="text-slate-400 text-sm mt-1">
-            {t('packSub')}
-            {!isLoggedIn && (
-              <>
-                {' · '}
-                <Link to="/login" className="text-gold hover:underline">
-                  {t('dashLogin')}
-                </Link>
-              </>
-            )}
-          </p>
-        </div>
-
-        {isLoggedIn && (
-          <div className="flex items-center gap-2 shrink-0">
-            <Link to="/packs/new" className="btn-outline text-xs !py-2 !px-3.5 inline-flex items-center gap-1.5">
-              <Plus size={14} /> {t('packCreate')}
-            </Link>
-            <Link to="/packs/import" className="btn-outline text-xs !py-2 !px-3.5">
-              {t('importPack')}
-            </Link>
+      <div className="relative rounded-2xl overflow-hidden border border-hairline bg-surface mb-6">
+        <GameCoverArt gameId={gameType || 'kuldvillak'} title={gameTitle} className="absolute inset-0 h-full w-full opacity-55" />
+        <div
+          className="absolute inset-0"
+          style={{
+            background: 'linear-gradient(90deg, rgba(18,17,16,0.95) 0%, rgba(18,17,16,0.82) 60%, rgba(18,17,16,0.5) 100%)',
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative z-10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p
+              className="text-xs font-semibold uppercase tracking-[0.08em] mb-1.5"
+              style={{ color: getGameVisual(gameType || 'kuldvillak').accent }}
+            >
+              {t(`game_${gameType}_sub` as TranslationKey)}
+            </p>
+            <h1 className="font-display text-3xl font-semibold text-cream tracking-tight">
+              {t('packTitle', { game: gameTitle })}
+            </h1>
+            <p className="text-stone text-sm mt-1.5">
+              {t('packSub')}
+              {!isLoggedIn && (
+                <>
+                  {' · '}
+                  <Link to="/login" className="text-gold hover:underline">
+                    {t('dashLogin')}
+                  </Link>
+                </>
+              )}
+            </p>
           </div>
-        )}
+
+          {isLoggedIn && (
+            <div className="flex items-center gap-2 shrink-0">
+              <Link to="/packs/new" className="btn-outline text-xs !min-h-[38px] !py-2 !px-3.5 bg-[#121110]/70">
+                <Plus size={14} /> {t('packCreate')}
+              </Link>
+              <Link to="/packs/import" className="btn-outline text-xs !min-h-[38px] !py-2 !px-3.5 bg-[#121110]/70">
+                {t('importPack')}
+              </Link>
+            </div>
+          )}
+        </div>
       </div>
 
       {packs.length > 1 && isLoggedIn && packs.some((p) => p.owner === user?.id) && (
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0d1626] border border-white/[0.08] mb-5">
+        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#1a1816] border border-white/[0.08] mb-5">
           {(
             [
               ['all', t('packFilterAll')],
@@ -244,7 +263,7 @@ export default function PackSelect() {
               onClick={() => setPackFilter(id)}
               className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
                 packFilter === id
-                  ? 'bg-gold text-[#070d18] font-semibold'
+                  ? 'bg-gold text-[#121110] font-semibold'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -287,13 +306,13 @@ export default function PackSelect() {
           </div>
         </div>
       ) : (
-        <div className="divide-y divide-white/[0.08] border border-white/[0.08] rounded-xl bg-[#0d1626] overflow-visible">
+        <div className="divide-y divide-white/[0.08] border border-white/[0.08] rounded-xl bg-[#1a1816] overflow-visible">
           {visiblePacks.map((pack) => {
             const diff = gameType === 'blitz' ? blitzDiffSummary(pack.data) : ''
             return (
               <div
                 key={pack.id}
-                className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#111d31] transition-colors first:rounded-t-xl last:rounded-b-xl"
+                className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#23201d] transition-colors first:rounded-t-xl last:rounded-b-xl"
               >
                 <div className="min-w-0">
                   <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 mb-1">
@@ -335,7 +354,7 @@ export default function PackSelect() {
                       <MoreHorizontal size={15} />
                     </button>
                     {openMenuId === pack.id && (
-                      <div className="absolute right-0 top-full mt-1.5 z-40 bg-[#0d1626] border border-white/15 rounded-xl shadow-xl p-1.5 min-w-[175px] flex flex-col gap-0.5">
+                      <div className="absolute right-0 top-full mt-1.5 z-40 bg-[#1a1816] border border-white/15 rounded-xl shadow-xl p-1.5 min-w-[175px] flex flex-col gap-0.5">
                         <button
                           type="button"
                           className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 text-xs flex items-center gap-2 transition-colors"
@@ -375,18 +394,41 @@ export default function PackSelect() {
                           </Link>
                         )}
                         {isLoggedIn && user && pack.owner === user.id && !pack.id.startsWith('local-') && !pack.is_official && (
-                          <button
-                            type="button"
-                            className="text-left px-3 py-2 rounded-lg hover:bg-rose-500/10 text-rose-400 text-xs flex items-center gap-2 transition-colors border-t border-white/[0.06] mt-0.5"
-                            disabled={!!starting}
-                            onClick={() => {
-                              setOpenMenuId(null)
-                              deletePack(pack)
-                            }}
-                          >
-                            <Trash2 size={14} />
-                            {t('deletePack')}
-                          </button>
+                          confirmDeleteId === pack.id ? (
+                            <div className="border-t border-hairline mt-1 pt-1.5 px-2 pb-1 flex flex-col gap-1.5">
+                              <span className="text-[11px] text-rose-300">Kustutan paki?</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  className="flex-1 px-2 py-1.5 rounded-md bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 text-[11px] font-semibold"
+                                  disabled={!!starting}
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    deletePack(pack)
+                                  }}
+                                >
+                                  Jah
+                                </button>
+                                <button
+                                  type="button"
+                                  className="flex-1 px-2 py-1.5 rounded-md bg-cream/10 text-cream/85 hover:bg-cream/15 text-[11px]"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                >
+                                  Ei
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="text-left px-3 py-2 rounded-lg hover:bg-rose-500/10 text-rose-400 text-xs flex items-center gap-2 transition-colors border-t border-hairline mt-0.5"
+                              disabled={!!starting}
+                              onClick={() => setConfirmDeleteId(pack.id)}
+                            >
+                              <Trash2 size={14} />
+                              {t('deletePack')}
+                            </button>
+                          )
                         )}
                       </div>
                     )}

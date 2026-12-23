@@ -286,7 +286,7 @@ export default function DealPlayer() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#060d18] text-[#dfba58] text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-[#060d18] text-[#d48a4e] text-sm">
         <Loader2 className="animate-spin mr-2" size={18} /> Laadin mängu…
       </div>
     )
@@ -296,7 +296,7 @@ export default function DealPlayer() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#060d18] text-white px-4">
         <p className="text-rose-300 mb-4 text-center">{error || 'Viga'}</p>
-        <Link to="/" className="text-[#dfba58] text-sm underline">
+        <Link to="/" className="text-[#d48a4e] text-sm underline">
           Avalehele
         </Link>
       </div>
@@ -344,7 +344,7 @@ export default function DealPlayer() {
       <div className="max-w-6xl mx-auto px-3 pt-4">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2 text-[#dfba58] font-display font-bold text-lg">
+          <div className="flex items-center gap-2 text-[#d48a4e] font-display font-bold text-lg">
             <Landmark size={19} /> Kinnistu Deal
           </div>
           <div className="flex items-center gap-2">
@@ -355,7 +355,7 @@ export default function DealPlayer() {
               type="button"
               aria-label="Reeglite spikker"
               onClick={() => setShowTutorial(true)}
-              className="p-1.5 rounded-lg border border-white/15 text-white/65 hover:text-[#dfba58] hover:border-[#dfba58]/40 transition-colors"
+              className="p-1.5 rounded-lg border border-white/15 text-white/65 hover:text-[#d48a4e] hover:border-[#d48a4e]/40 transition-colors"
             >
               <HelpCircle size={16} />
             </button>
@@ -363,7 +363,7 @@ export default function DealPlayer() {
         </div>
 
         {/* Player Profile & Bank Summary */}
-        <div className="rounded-2xl border border-white/12 bg-[#0b1526]/85 p-3 mb-3">
+        <div className="rounded-2xl border border-white/12 bg-[#181513]/85 p-3 mb-3">
           <div className="flex items-center gap-2">
             <input
               className="input-field text-sm flex-1 !py-1.5"
@@ -379,7 +379,7 @@ export default function DealPlayer() {
           <div className="flex items-center gap-4 mt-2.5 text-xs sm:text-sm">
             <span className="inline-flex items-center gap-1.5">
               <span className="text-white/50">Komplektid</span>
-              <strong className="text-[#dfba58]">{completeSets(me)}/{winSets}</strong>
+              <strong className="text-[#d48a4e]">{completeSets(me)}/{winSets}</strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="text-white/50">Pank</span>
@@ -410,7 +410,7 @@ export default function DealPlayer() {
         >
           {state.phase === 'lobby' && 'Oota, kuni host alustab mängu…'}
           {state.phase === 'over' && state.winner != null && (
-            <span className="text-[#dfba58] text-lg font-display font-black">
+            <span className="text-[#d48a4e] text-lg font-display font-black">
               {state.players[state.winner]?.name} võitis!
             </span>
           )}
@@ -518,13 +518,13 @@ export default function DealPlayer() {
             <div className="max-w-sm mx-auto mt-3 mb-2">
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-white/60">Valitud</span>
-                <span className={paySelectedTotal >= payDue || isShortBoard ? 'text-emerald-300 font-bold' : 'text-[#dfba58] font-bold'}>
+                <span className={paySelectedTotal >= payDue || isShortBoard ? 'text-emerald-300 font-bold' : 'text-[#d48a4e] font-bold'}>
                   {paySelectedTotal}M / {payDue}M
                 </span>
               </div>
               <div className="h-2 rounded-full bg-white/10 overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-200 ${isOverpaying ? 'bg-amber-400' : paySelectedTotal >= payDue ? 'bg-emerald-400' : 'bg-[#dfba58]'}`}
+                  className={`h-full transition-all duration-200 ${isOverpaying ? 'bg-amber-400' : paySelectedTotal >= payDue ? 'bg-emerald-400' : 'bg-[#d48a4e]'}`}
                   style={{ width: `${payPct}%` }}
                 />
               </div>
@@ -581,7 +581,7 @@ export default function DealPlayer() {
                         disabled={busy}
                         onClick={() => onTogglePay(b.id)}
                         className={`px-3 py-2 rounded-xl border text-xs font-bold ${
-                          on ? 'border-[#dfba58] bg-[#dfba58]/20 text-[#dfba58]' : 'border-white/20 bg-white/5 text-white/85'
+                          on ? 'border-[#d48a4e] bg-[#d48a4e]/20 text-[#d48a4e]' : 'border-white/20 bg-white/5 text-white/85'
                         }`}
                       >
                         {b.kind === 'hotel' ? 'Hotell' : 'Maja'} ({COLOR_STYLE[b.color].label}) · {b.value}M
@@ -606,7 +606,7 @@ export default function DealPlayer() {
         {/* Hand Dock */}
         <div className="arena-hand-dock" data-deal-hand={playerIdx}>
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-[#dfba58] font-display text-sm font-bold">Sinu käsi</h3>
+            <h3 className="text-[#d48a4e] font-display text-sm font-bold">Sinu käsi</h3>
             <span className="text-[11px] text-white/40">privaatne · vajuta kaarti</span>
           </div>
           <div className="arena-card-hand">
@@ -682,7 +682,7 @@ export default function DealPlayer() {
           onClick={() => setShowTutorial(false)}
         >
           <div
-            className="relative bg-[#0c1524] border border-[#dfba58]/40 rounded-2xl p-5 max-w-sm w-full shadow-2xl"
+            className="relative bg-[#0c1524] border border-[#d48a4e]/40 rounded-2xl p-5 max-w-sm w-full shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -693,7 +693,7 @@ export default function DealPlayer() {
             >
               <X size={16} />
             </button>
-            <h2 className="font-display text-[#dfba58] text-xl font-black mb-3">Kuidas mängida</h2>
+            <h2 className="font-display text-[#d48a4e] text-xl font-black mb-3">Kuidas mängida</h2>
             <ol className="text-sm text-white/85 space-y-2 list-decimal list-inside mb-4 leading-relaxed">
               <li>Oma käigul vajuta kaarti ja vali <strong>Mängi</strong> või <strong>Panka</strong> (kuni 3 kaarti).</li>
               <li>Tegevuskaardil vali vastane; tema saab kaitsta kaardiga <strong>Ei, aitäh!</strong>.</li>

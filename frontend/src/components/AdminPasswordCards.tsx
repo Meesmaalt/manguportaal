@@ -81,7 +81,7 @@ export function FirstSetupForm({ onDone }: { onDone: (email: string, password: s
   }
 
   return (
-    <form onSubmit={submit} className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-6 sm:p-7 space-y-5">
+    <form onSubmit={submit} className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-6 sm:p-7 space-y-5">
       <div className="space-y-1.5">
         <h2 className="font-display text-xl font-semibold text-white tracking-tight">Esmakordne seadistus</h2>
         <p className="text-slate-400 text-sm leading-relaxed">
@@ -186,7 +186,7 @@ export function ChangePasswordCard({ warn }: { warn?: boolean }) {
   return (
     <form
       onSubmit={submit}
-      className={`rounded-xl bg-[#0d1626] border p-5 sm:p-6 space-y-4 ${
+      className={`rounded-xl bg-[#1a1816] border p-5 sm:p-6 space-y-4 ${
         warn ? 'border-rose-500/45' : 'border-white/[0.08]'
       }`}
     >

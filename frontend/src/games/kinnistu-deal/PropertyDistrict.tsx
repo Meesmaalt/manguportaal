@@ -10,7 +10,7 @@ export function StreetBuilding({ color, variant = 0, ghost = false, building }: 
   const height = building === 'hotel' ? 64 : 36 + (variant % 3) * 9
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true" className="district-building">
-      <ellipse cx="51" cy="87" rx="35" ry="8" fill="#020617" opacity=".35" />
+      <ellipse cx="51" cy="87" rx="35" ry="8" fill="#0e0d0c" opacity=".35" />
       {color === 'rail' ? <g>
         <path d="M12 80h76M12 88h76M20 78v12m15-12v12m15-12v12m15-12v12m15-12v12" stroke="#94a3b8" strokeWidth="3" />
         <rect x="17" y="42" width="65" height="35" rx="8" fill={fill} stroke={ghost ? '#526176' : '#cbd5e1'} strokeWidth="2" />

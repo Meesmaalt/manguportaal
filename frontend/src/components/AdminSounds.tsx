@@ -97,7 +97,7 @@ export default function AdminSounds() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+      <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden">
         {/* Header bar */}
         <div className="px-5 py-4 border-b border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-0.5">
@@ -114,7 +114,7 @@ export default function AdminSounds() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#070d18] border border-white/[0.08]">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#121110] border border-white/[0.08]">
               <button
                 type="button"
                 onClick={() => onVolChange(vol > 0 ? 0 : 1)}
@@ -131,7 +131,7 @@ export default function AdminSounds() {
                 step={0.05}
                 value={vol}
                 onChange={(e) => onVolChange(Number(e.target.value))}
-                className="w-24 accent-[#dfba58] cursor-pointer"
+                className="w-24 accent-[#d48a4e] cursor-pointer"
                 aria-label="Peahelitugevus"
               />
               <span className="text-xs font-mono text-gold tabular-nums w-9 text-right">

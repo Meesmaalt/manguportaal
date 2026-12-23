@@ -900,7 +900,7 @@ export default function RoosidesodaHost({
                     className={`flex items-center justify-between px-5 py-3.5 rounded-xl border ${
                       isWinner
                         ? 'bg-gold/10 border-gold/55 text-white'
-                        : 'bg-[#0d1626] border-white/10 text-white/80'
+                        : 'bg-[#1a1816] border-white/10 text-white/80'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -1031,7 +1031,7 @@ export default function RoosidesodaHost({
 
             {/* FACE-OFF BANNER */}
             {roundPhase === 'faceoff' && (
-              <div className="mb-5 p-4 md:p-5 rounded-2xl bg-[#0d1626] border border-gold/40 text-center max-w-3xl mx-auto">
+              <div className="mb-5 p-4 md:p-5 rounded-2xl bg-[#1a1816] border border-gold/40 text-center max-w-3xl mx-auto">
                 <div className="inline-flex items-center gap-1.5 text-gold font-display font-bold text-xs uppercase tracking-[0.2em] mb-1">
                   <Flame size={13} className="text-amber-400" />
                   <span>Vooru algusduell</span>
@@ -1249,7 +1249,7 @@ export default function RoosidesodaHost({
                 </div>
               )}
               <div
-                className={`px-12 py-3 text-center rounded-2xl border border-gold/45 bg-[#0d1626] transition-opacity ${
+                className={`px-12 py-3 text-center rounded-2xl border border-gold/45 bg-[#1a1816] transition-opacity ${
                   animatingBank ? 'opacity-50' : ''
                 }`}
               >
@@ -1279,7 +1279,7 @@ export default function RoosidesodaHost({
                         ? 'roos-flip-in bg-[#0f2933] border-emerald-400/70'
                         : isCuriosity
                         ? 'roos-flip-in bg-[#161a2e] border-white/25 opacity-90'
-                        : 'bg-[#0b1526] border-gold/35 hover:border-gold hover:bg-[#10203a] disabled:hover:bg-[#0b1526] disabled:hover:border-gold/35'
+                        : 'bg-[#181513] border-gold/35 hover:border-gold hover:bg-[#26221e] disabled:hover:bg-[#181513] disabled:hover:border-gold/35'
                     }`}
                   >
                     {(isRevealed || isCuriosity) && (
@@ -1620,7 +1620,7 @@ export default function RoosidesodaHost({
                   <div
                     key={i}
                     onClick={() => isHost && selectActiveTeam(i)}
-                    className={`rounded-xl p-4 text-center border transition-colors bg-[#0d1626] ${
+                    className={`rounded-xl p-4 text-center border transition-colors bg-[#1a1816] ${
                       isHost ? 'cursor-pointer' : ''
                     } ${
                       isActive ? 'border-gold/75' : 'border-white/[0.08] opacity-85 hover:opacity-100'
@@ -1737,7 +1737,7 @@ export default function RoosidesodaHost({
         renderPreview={(data) => (
           <div className="space-y-3">
             {data.rounds?.map((r: any, rIdx: number) => (
-              <div key={rIdx} className="p-3.5 rounded-xl bg-slate-900/80 border border-gold/30 space-y-2">
+              <div key={rIdx} className="p-3.5 rounded-xl bg-[#1a1816]/80 border border-gold/30 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-display font-bold text-xs text-gold">
                     {r.title || `VOOR ${rIdx + 1}`} ({r.multiplier}× punktid)
@@ -1748,7 +1748,7 @@ export default function RoosidesodaHost({
                   {r.answers?.map((ans: any, aIdx: number) => (
                     <div
                       key={aIdx}
-                      className="p-1.5 rounded-lg bg-slate-950/60 border border-white/5 text-[11px] flex items-center justify-between"
+                      className="p-1.5 rounded-lg bg-[#121110]/60 border border-white/5 text-[11px] flex items-center justify-between"
                     >
                       <span className="text-white/90">
                         {aIdx + 1}. {ans.text}
@@ -1771,7 +1771,7 @@ export default function RoosidesodaHost({
           role="presentation"
         >
           <div
-            className="card-panel p-6 max-w-sm w-full text-center relative border-white/15 bg-[#0d1626] shadow-2xl"
+            className="card-panel p-6 max-w-sm w-full text-center relative border-white/15 bg-[#1a1816] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"

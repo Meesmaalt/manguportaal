@@ -28,7 +28,7 @@ export default function HostSheet({
       role="presentation"
     >
       <div
-        className="card-panel max-w-3xl w-full max-h-[85vh] overflow-y-auto p-5 md:p-6 border-white/15 bg-[#0d1626] relative"
+        className="card-panel max-w-3xl w-full max-h-[85vh] overflow-y-auto p-5 md:p-6 border-white/15 bg-[#1a1816] relative"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

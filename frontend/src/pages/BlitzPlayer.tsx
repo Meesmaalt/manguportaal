@@ -393,7 +393,7 @@ export default function BlitzPlayer() {
 
           {/* Join Screen */}
           {!joined && (
-            <div className="rounded-2xl bg-[#0d1626] border border-white/[0.08] p-5 sm:p-6 space-y-5">
+            <div className="rounded-2xl bg-[#1a1816] border border-white/[0.08] p-5 sm:p-6 space-y-5">
               <div className="text-center space-y-1">
                 <p className="text-xl font-display font-bold text-white">Tere tulemast mängu</p>
                 <p className="text-xs text-slate-400">Vali avatar ja sisesta oma nimi</p>
@@ -411,7 +411,7 @@ export default function BlitzPlayer() {
                       className={`text-xl min-h-[42px] rounded-lg border transition-colors flex items-center justify-center ${
                         selectedAvatar === av
                           ? 'bg-gold/15 border-gold'
-                          : 'bg-[#070d18]/60 border-white/[0.06] hover:border-white/20'
+                          : 'bg-[#121110]/60 border-white/[0.06] hover:border-white/20'
                       }`}
                     >
                       {av}
@@ -478,7 +478,7 @@ export default function BlitzPlayer() {
           {joined && me && (
             <>
               {/* Player Top Card */}
-              <div className="flex justify-between items-center mb-4 text-sm rounded-xl bg-[#0d1626] px-4 py-3 border border-white/[0.08]">
+              <div className="flex justify-between items-center mb-4 text-sm rounded-xl bg-[#1a1816] px-4 py-3 border border-white/[0.08]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="text-xl shrink-0">{me.avatar || '🦊'}</span>
                   <span className="text-white font-semibold text-base truncate">{me.name}</span>
@@ -593,7 +593,7 @@ export default function BlitzPlayer() {
               {phase === 'countdown' && (
                 <div className="text-center py-14">
                   {isGolden && !state.isWarmup && (
-                    <p className="inline-block px-3 py-1 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/45 text-[#f3dc9a] text-xs font-bold uppercase tracking-wider mb-4">
+                    <p className="inline-block px-3 py-1 rounded-full bg-[#d48a4e]/15 border border-[#d48a4e]/45 text-[#f3dc9a] text-xs font-bold uppercase tracking-wider mb-4">
                       ★ 2× punktid
                     </p>
                   )}
@@ -661,7 +661,7 @@ export default function BlitzPlayer() {
                               disabled={!left || busy || (key === 'double' && !!me.activeDouble)}
                               className={`btn-outline !text-[11px] !py-1 !px-2.5 disabled:opacity-30 rounded-full ${
                                 key === 'double' && me.activeDouble
-                                  ? '!border-[#dfba58] !bg-[#dfba58]/20 !text-[#f3dc9a] !opacity-100'
+                                  ? '!border-[#d48a4e] !bg-[#d48a4e]/20 !text-[#f3dc9a] !opacity-100'
                                   : ''
                               }`}
                               onClick={async () => {
@@ -994,7 +994,7 @@ export default function BlitzPlayer() {
                             ? 'bg-emerald-950/45 border-emerald-500/45 text-white'
                             : answered
                             ? 'bg-rose-950/45 border-rose-500/45 text-white'
-                            : 'bg-[#0d1626] border-white/[0.08] text-slate-200'
+                            : 'bg-[#1a1816] border-white/[0.08] text-slate-200'
                         }`}
                       >
                         <motion.div
@@ -1033,7 +1033,7 @@ export default function BlitzPlayer() {
 
                         {/* Show correct answer with translation */}
                         {q && (
-                          <div className="my-3 p-3 rounded-xl bg-[#070d18]/70 border border-white/[0.08] text-xs">
+                          <div className="my-3 p-3 rounded-xl bg-[#121110]/70 border border-white/[0.08] text-xs">
                             <span className="text-slate-400 block text-[11px] mb-1">
                               Õige vastus
                             </span>
@@ -1129,7 +1129,7 @@ export default function BlitzPlayer() {
               {phase === 'midboard' && (
                 <div className="py-4 space-y-3">
                   <p className="text-center text-white font-display text-2xl font-bold">Vaheseis</p>
-                  <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.06]">
+                  <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.06]">
                     {ranked.slice(0, 8).map((pl, i) => (
                       <div
                         key={pl.id}
@@ -1158,7 +1158,7 @@ export default function BlitzPlayer() {
                   <h2 className="text-3xl font-display font-bold text-white">
                     {myRank === 1 ? 'Palju õnne, võitja!' : myRank <= 3 ? 'Poodiumikoht käes!' : 'Mäng on lõppenud'}
                   </h2>
-                  <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-6 max-w-xs mx-auto space-y-3 tabular-nums">
+                  <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-6 max-w-xs mx-auto space-y-3 tabular-nums">
                     <div>
                       <p className="text-xs text-slate-400 mb-1">Sinu lõpptulemus</p>
                       <p className="text-4xl font-display font-bold text-white">{me.score} p</p>
@@ -1189,7 +1189,7 @@ export default function BlitzPlayer() {
 
         {/* PERSISTENT LIVE REACTION TRAY AT BOTTOM */}
         {joined && (
-          <div className="sticky bottom-0 left-0 right-0 bg-[#070d18]/90 backdrop-blur-md border-t border-white/[0.08] px-3 py-2 z-20">
+          <div className="sticky bottom-0 left-0 right-0 bg-[#121110]/90 backdrop-blur-md border-t border-white/[0.08] px-3 py-2 z-20">
             <div className="max-w-md mx-auto flex items-center justify-between gap-1.5">
               {REACTION_EMOJIS.map((em) => (
                 <button

@@ -45,7 +45,7 @@ export default function DealHandCard({ card, disabled, selected, discarding, onS
               {rentSteps.map((r, i) => (
                 <span key={i} className={`px-2 py-1 rounded-lg text-xs font-bold border ${
                   i === rentSteps.length - 1
-                    ? 'border-[#dfba58]/50 bg-[#dfba58]/15 text-[#dfba58]'
+                    ? 'border-[#d48a4e]/50 bg-[#d48a4e]/15 text-[#d48a4e]'
                     : 'border-white/12 bg-white/5 text-white/85'
                 }`}>
                   {i + 1} tk → {r}M

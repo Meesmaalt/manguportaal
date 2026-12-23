@@ -532,14 +532,14 @@ Vasta AINULT puhta JSON massiivina:
   return (
     <div className="max-w-6xl mx-auto space-y-5 text-white select-none tabular-nums">
       {/* Top Studio Bar */}
-      <div className="rounded-2xl border border-[#dfba58]/30 bg-[#0b1526]/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-[#d48a4e]/30 bg-[#181513]/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/45 flex items-center justify-center text-[#dfba58] font-display font-black text-lg shrink-0">
+          <div className="w-10 h-10 rounded-full bg-[#d48a4e]/15 border border-[#d48a4e]/45 flex items-center justify-center text-[#d48a4e] font-display font-black text-lg shrink-0">
             {contestant.name.slice(0, 1).toUpperCase() || 'M'}
           </div>
           <div className="min-w-0">
             <div className="text-[10px] text-white/45 uppercase tracking-[0.18em] font-semibold">Kuumal toolil</div>
-            <div className="font-display text-lg text-[#dfba58] font-bold truncate">{contestant.name}</div>
+            <div className="font-display text-lg text-[#d48a4e] font-bold truncate">{contestant.name}</div>
           </div>
         </div>
 
@@ -551,7 +551,7 @@ Vasta AINULT puhta JSON massiivina:
           <div className="h-7 w-px bg-white/10" />
           <div>
             <div className="text-[10px] text-white/45 uppercase tracking-wider">Turvasumma</div>
-            <div className="font-display text-lg text-[#dfba58] font-black">{formatPrize(guaranteedBank)}</div>
+            <div className="font-display text-lg text-[#d48a4e] font-black">{formatPrize(guaranteedBank)}</div>
           </div>
         </div>
 
@@ -589,9 +589,9 @@ Vasta AINULT puhta JSON massiivina:
         {/* Left: Main Control Console */}
         <div className="lg:col-span-8 space-y-4">
           {phase === 'lobby' ? (
-            <div className="rounded-2xl border border-[#dfba58]/35 bg-[#0b1526]/95 p-6 md:p-8 text-center space-y-5">
+            <div className="rounded-2xl border border-[#d48a4e]/35 bg-[#181513]/95 p-6 md:p-8 text-center space-y-5">
               <div>
-                <div className="text-xs uppercase tracking-[0.2em] text-[#dfba58]/80 font-semibold mb-1">Uus voor</div>
+                <div className="text-xs uppercase tracking-[0.2em] text-[#d48a4e]/80 font-semibold mb-1">Uus voor</div>
                 <h2 className="text-2xl md:text-3xl font-display font-black text-white">
                   Kes istub järgmisena kuumale toolile?
                 </h2>
@@ -619,12 +619,12 @@ Vasta AINULT puhta JSON massiivina:
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-white/12 bg-[#0b1526]/95 p-5 md:p-6">
+            <div className="rounded-2xl border border-white/12 bg-[#181513]/95 p-5 md:p-6">
               <div className="flex items-center justify-between mb-3 text-xs">
                 <span className="font-semibold uppercase tracking-[0.16em] text-white/55">
                   Küsimus {currentTierIndex + 1} / 15
                 </span>
-                <span className="font-display font-black text-[#dfba58] text-sm">
+                <span className="font-display font-black text-[#d48a4e] text-sm">
                   {currentLadderStep.label}
                   {currentLadderStep.isMilestone && (
                     <span className="ml-2 text-[10px] font-sans font-semibold uppercase tracking-wider text-amber-200/80">
@@ -645,7 +645,7 @@ Vasta AINULT puhta JSON massiivina:
                   const isSelected = selectedChoice === idx
                   const isEliminated = eliminatedChoices.includes(idx as 0 | 1 | 2 | 3)
 
-                  let btnStyle = 'bg-[#08101e] border-white/14 text-white hover:border-[#dfba58]/60'
+                  let btnStyle = 'bg-[#08101e] border-white/14 text-white hover:border-[#d48a4e]/60'
                   if (isEliminated) {
                     btnStyle = 'bg-black/30 border-white/5 text-white/20 line-through pointer-events-none'
                   } else if ((phase === 'revealed_correct' || phase === 'revealed_wrong') && isCorrect) {
@@ -653,9 +653,9 @@ Vasta AINULT puhta JSON massiivina:
                   } else if (phase === 'revealed_wrong' && isSelected) {
                     btnStyle = 'bg-rose-600/25 border-rose-400 text-rose-50 font-bold'
                   } else if (isSelected && isLocked) {
-                    btnStyle = 'bg-[#dfba58]/25 border-[#dfba58] text-[#fae9b5] font-bold'
+                    btnStyle = 'bg-[#d48a4e]/25 border-[#d48a4e] text-[#fae9b5] font-bold'
                   } else if (isSelected) {
-                    btnStyle = 'bg-[#dfba58]/15 border-[#dfba58]/80 text-white font-semibold'
+                    btnStyle = 'bg-[#d48a4e]/15 border-[#d48a4e]/80 text-white font-semibold'
                   }
 
                   return (
@@ -667,7 +667,7 @@ Vasta AINULT puhta JSON massiivina:
                       className={`px-4 py-3.5 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${btnStyle}`}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <span className="font-display font-black text-[#dfba58] text-sm shrink-0 mt-0.5">{letter}:</span>
+                        <span className="font-display font-black text-[#d48a4e] text-sm shrink-0 mt-0.5">{letter}:</span>
                         <span className="text-sm leading-snug">{choiceText}</span>
                       </div>
                       {isCorrect && (
@@ -682,7 +682,7 @@ Vasta AINULT puhta JSON massiivina:
 
               {currentQ?.hostNote && (
                 <div className="p-3 rounded-xl bg-black/25 border border-white/10 text-xs text-white/75 mb-4 leading-relaxed">
-                  <strong className="text-[#dfba58] mr-1.5">Saatejuhile:</strong>
+                  <strong className="text-[#d48a4e] mr-1.5">Saatejuhile:</strong>
                   {currentQ.hostNote}
                 </div>
               )}
@@ -739,7 +739,7 @@ Vasta AINULT puhta JSON massiivina:
                     <button
                       type="button"
                       onClick={() => setConfirmWalkAway(true)}
-                      className="btn-outline border-[#dfba58]/40 text-[#dfba58] hover:bg-[#dfba58]/10 flex items-center gap-1.5 text-xs !py-2 !px-3.5"
+                      className="btn-outline border-[#d48a4e]/40 text-[#d48a4e] hover:bg-[#d48a4e]/10 flex items-center gap-1.5 text-xs !py-2 !px-3.5"
                     >
                       <DollarSign size={14} /> Lahku rahaga ({formatPrize(accumulatedBank)})
                     </button>
@@ -767,7 +767,7 @@ Vasta AINULT puhta JSON massiivina:
           )}
 
           {/* Lifelines */}
-          <div className="rounded-2xl border border-white/10 bg-[#0b1526]/80 p-4">
+          <div className="rounded-2xl border border-white/10 bg-[#181513]/80 p-4">
             <h3 className="text-[11px] uppercase tracking-[0.16em] text-white/45 font-semibold mb-3">
               Õlekõrred
             </h3>
@@ -779,11 +779,11 @@ Vasta AINULT puhta JSON massiivina:
                 disabled={!lifelines.fifty_fifty || phase !== 'question'}
                 className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition ${
                   lifelines.fifty_fifty
-                    ? 'border-white/18 bg-[#08101e] text-white hover:border-[#dfba58]/60'
+                    ? 'border-white/18 bg-[#08101e] text-white hover:border-[#d48a4e]/60'
                     : 'border-white/5 bg-black/25 text-white/25 line-through'
                 }`}
               >
-                <span className="font-display font-black text-base text-[#dfba58]">50:50</span>
+                <span className="font-display font-black text-base text-[#d48a4e]">50:50</span>
                 <span className="text-[11px]">{lifelines.fifty_fifty ? 'Eemalda kaks' : 'Kasutatud'}</span>
               </button>
 
@@ -795,18 +795,18 @@ Vasta AINULT puhta JSON massiivina:
                   disabled={!lifelines.ask_audience || phase !== 'question'}
                   className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition flex-1 ${
                     lifelines.ask_audience
-                      ? 'border-white/18 bg-[#08101e] text-white hover:border-[#dfba58]/60'
+                      ? 'border-white/18 bg-[#08101e] text-white hover:border-[#d48a4e]/60'
                       : 'border-white/5 bg-black/25 text-white/25 line-through'
                   }`}
                 >
-                  <Users size={16} className={lifelines.ask_audience ? 'text-[#dfba58]' : ''} />
+                  <Users size={16} className={lifelines.ask_audience ? 'text-[#d48a4e]' : ''} />
                   <span className="text-[11px]">{lifelines.ask_audience ? 'Rahva hääl' : 'Kasutatud'}</span>
                 </button>
                 {lifelines.ask_audience && phase === 'question' && (
                   <button
                     type="button"
                     onClick={() => handleAskAudience('simulate')}
-                    className="text-[10px] text-white/50 hover:text-[#dfba58] underline text-center"
+                    className="text-[10px] text-white/50 hover:text-[#d48a4e] underline text-center"
                   >
                     Simuleeri publik
                   </button>
@@ -821,18 +821,18 @@ Vasta AINULT puhta JSON massiivina:
                   disabled={!lifelines.phone_friend || phase !== 'question'}
                   className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs transition flex-1 ${
                     lifelines.phone_friend
-                      ? 'border-white/18 bg-[#08101e] text-white hover:border-[#dfba58]/60'
+                      ? 'border-white/18 bg-[#08101e] text-white hover:border-[#d48a4e]/60'
                       : 'border-white/5 bg-black/25 text-white/25 line-through'
                   }`}
                 >
-                  <Phone size={16} className={lifelines.phone_friend ? 'text-[#dfba58]' : ''} />
+                  <Phone size={16} className={lifelines.phone_friend ? 'text-[#d48a4e]' : ''} />
                   <span className="text-[11px]">{lifelines.phone_friend ? 'Kõne (30 s)' : 'Kasutatud'}</span>
                 </button>
                 {lifelines.phone_friend && phase === 'question' && (
                   <button
                     type="button"
                     onClick={() => handlePhoneFriend('advice')}
-                    className="text-[10px] text-white/50 hover:text-[#dfba58] underline text-center"
+                    className="text-[10px] text-white/50 hover:text-[#d48a4e] underline text-center"
                   >
                     Virtuaalne sõber
                   </button>
@@ -849,11 +849,11 @@ Vasta AINULT puhta JSON massiivina:
                     confirmSwitch
                       ? 'border-amber-400 bg-amber-500/20 text-amber-100 font-bold'
                       : lifelines.switch_question && backupQuestions.length > 0
-                        ? 'border-white/18 bg-[#08101e] text-white hover:border-[#dfba58]/60'
+                        ? 'border-white/18 bg-[#08101e] text-white hover:border-[#d48a4e]/60'
                         : 'border-white/5 bg-black/25 text-white/25 line-through'
                   }`}
                 >
-                  <Shuffle size={16} className={lifelines.switch_question ? 'text-[#dfba58]' : ''} />
+                  <Shuffle size={16} className={lifelines.switch_question ? 'text-[#d48a4e]' : ''} />
                   <span className="text-[11px]">
                     {confirmSwitch ? 'Kinnita vahetus' : lifelines.switch_question ? 'Vaheta küsimus' : 'Kasutatud'}
                   </span>
@@ -871,9 +871,9 @@ Vasta AINULT puhta JSON massiivina:
             </div>
 
             {phase === 'audience_poll' && (
-              <div className="mt-3 p-3 rounded-xl bg-black/30 border border-[#dfba58]/35 flex flex-wrap items-center justify-between gap-2">
+              <div className="mt-3 p-3 rounded-xl bg-black/30 border border-[#d48a4e]/35 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-white/85">
-                  Rahva hääl aktiivne · <strong className="text-[#dfba58]">{audienceStats?.total || 0}</strong> häält
+                  Rahva hääl aktiivne · <strong className="text-[#d48a4e]">{audienceStats?.total || 0}</strong> häält
                 </span>
                 <div className="flex items-center gap-2">
                   {(audienceStats?.total || 0) === 0 && (
@@ -889,9 +889,9 @@ Vasta AINULT puhta JSON massiivina:
             )}
 
             {phase === 'phone_calling' && (
-              <div className="mt-3 p-3 rounded-xl bg-black/30 border border-[#dfba58]/35 flex items-center justify-between gap-2">
+              <div className="mt-3 p-3 rounded-xl bg-black/30 border border-[#d48a4e]/35 flex items-center justify-between gap-2">
                 <span className="text-xs text-white/85">
-                  Kõne kestab: <strong className="text-[#dfba58]">{phoneSeconds} s</strong>
+                  Kõne kestab: <strong className="text-[#d48a4e]">{phoneSeconds} s</strong>
                 </span>
                 <button
                   type="button"
@@ -908,7 +908,7 @@ Vasta AINULT puhta JSON massiivina:
           </div>
 
           {/* Packs */}
-          <div className="rounded-2xl border border-white/10 bg-[#0b1526]/70 p-4">
+          <div className="rounded-2xl border border-white/10 bg-[#181513]/70 p-4">
             <h3 className="text-[11px] uppercase tracking-[0.16em] text-white/45 font-semibold mb-2.5">
               Valmiskomplektid
             </h3>
@@ -928,8 +928,8 @@ Vasta AINULT puhta JSON massiivina:
 
         {/* Right Sidebar: Ladder + Next Contestant + Leaderboard */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="rounded-2xl border border-white/12 bg-[#0b1526]/95 p-4">
-            <h3 className="text-[11px] uppercase tracking-[0.18em] text-[#dfba58] font-bold mb-2.5 text-center">
+          <div className="rounded-2xl border border-white/12 bg-[#181513]/95 p-4">
+            <h3 className="text-[11px] uppercase tracking-[0.18em] text-[#d48a4e] font-bold mb-2.5 text-center">
               Võiduredel
             </h3>
             <div className="space-y-0.5">
@@ -941,7 +941,7 @@ Vasta AINULT puhta JSON massiivina:
 
                 let cls = isSafe ? 'text-white font-semibold' : 'text-white/55'
                 if (isActive) {
-                  cls = 'bg-[#dfba58] text-[#1a1302] font-black'
+                  cls = 'bg-[#d48a4e] text-[#1a1302] font-black'
                 } else if (isPast) {
                   cls = 'text-emerald-300 bg-emerald-500/10'
                 }
@@ -960,7 +960,7 @@ Vasta AINULT puhta JSON massiivina:
           </div>
 
           {phase !== 'lobby' && (
-            <div className="rounded-2xl border border-white/10 bg-[#0b1526]/80 p-4">
+            <div className="rounded-2xl border border-white/10 bg-[#181513]/80 p-4">
               <h3 className="text-[11px] uppercase tracking-[0.14em] text-white/45 font-semibold mb-2">
                 Uus mängija kuumale toolile
               </h3>
@@ -981,8 +981,8 @@ Vasta AINULT puhta JSON massiivina:
           )}
 
           {sortedHistory.length > 0 && (
-            <div className="rounded-2xl border border-white/10 bg-[#0b1526]/80 p-4">
-              <h3 className="text-[11px] uppercase tracking-[0.16em] text-[#dfba58] font-bold mb-2.5 flex items-center gap-1.5">
+            <div className="rounded-2xl border border-white/10 bg-[#181513]/80 p-4">
+              <h3 className="text-[11px] uppercase tracking-[0.16em] text-[#d48a4e] font-bold mb-2.5 flex items-center gap-1.5">
                 <Trophy size={13} /> Tänased tulemused
               </h3>
               <div className="divide-y divide-white/8 max-h-52 overflow-y-auto">
@@ -992,7 +992,7 @@ Vasta AINULT puhta JSON massiivina:
                       <span className="text-white/40 w-4">{i + 1}.</span>
                       <span className="text-white font-medium truncate">{c.name}</span>
                     </span>
-                    <span className="font-mono font-bold text-[#dfba58] shrink-0">{formatPrize(c.score)}</span>
+                    <span className="font-mono font-bold text-[#d48a4e] shrink-0">{formatPrize(c.score)}</span>
                   </div>
                 ))}
               </div>
@@ -1004,8 +1004,8 @@ Vasta AINULT puhta JSON massiivina:
       {/* AI MODAL */}
       {aiModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="rounded-2xl border border-[#dfba58]/40 bg-[#0c1524] p-6 max-w-lg w-full shadow-2xl">
-            <div className="flex items-center gap-2 mb-2 text-[#dfba58]">
+          <div className="rounded-2xl border border-[#d48a4e]/40 bg-[#0c1524] p-6 max-w-lg w-full shadow-2xl">
+            <div className="flex items-center gap-2 mb-2 text-[#d48a4e]">
               <Sparkles size={19} />
               <h3 className="text-lg font-display font-bold">15-astmeline AI viktoriin</h3>
             </div>

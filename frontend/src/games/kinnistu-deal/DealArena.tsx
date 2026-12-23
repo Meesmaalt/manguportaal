@@ -27,7 +27,7 @@ function Seat({
   const sets = completeSets(player)
   const bank = bankTotal(player)
   const Tag = selectable ? 'button' : 'div'
-  const accentColors = ['#dfba58', '#38bdf8', '#34d399', '#f472b6', '#a78bfa']
+  const accentColors = ['#d48a4e', '#38bdf8', '#34d399', '#f472b6', '#a78bfa']
   const seatAccent = accentColors[index % accentColors.length]
 
   return (
@@ -63,7 +63,7 @@ function Seat({
           <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
             <Coins size={12} /> {bank}M
           </span>
-          <span className="inline-flex items-center gap-1 text-[#dfba58] font-semibold">
+          <span className="inline-flex items-center gap-1 text-[#d48a4e] font-semibold">
             {Array.from({ length: winSets }, (_, n) => (
               <i key={n} className={`arena-set-pip ${n < sets ? 'pip-filled' : ''}`} />
             ))}

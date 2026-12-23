@@ -498,7 +498,7 @@ export default function GameToolbar({
                           step={0.05}
                           value={vol}
                           onChange={(e) => onVol(Number(e.target.value))}
-                          className="w-28 accent-[#dfb342] h-1.5 cursor-pointer"
+                          className="w-28 accent-[#d48a4e] h-1.5 cursor-pointer"
                         />
                         <span className="text-gold text-xs font-mono tabular-nums w-10 text-right">
                           {Math.round(vol * 100)}%

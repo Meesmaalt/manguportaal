@@ -165,7 +165,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
 
       {/* Header */}
       <div className="text-center mb-5">
-        <div className="inline-flex items-center gap-2.5 text-[#dfba58] font-display text-2xl md:text-3xl font-black tracking-tight">
+        <div className="inline-flex items-center gap-2.5 text-[#d48a4e] font-display text-2xl md:text-3xl font-black tracking-tight">
           <Landmark size={26} /> Kinnistu Deal
         </div>
         <p className="text-white/50 text-sm mt-1 tabular-nums">
@@ -188,7 +188,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
                     href={appUrl(`/ekraan/${code}`)}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn-outline text-xs flex items-center gap-1 border-[#dfba58]/40 text-[#dfba58]"
+                    className="btn-outline text-xs flex items-center gap-1 border-[#d48a4e]/40 text-[#d48a4e]"
                   >
                     <Tv size={13} /> TV ekraan
                   </a>
@@ -234,7 +234,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
 
       {/* LOBBY PHASE: TV Panel + Player QR Cards */}
       {isHost && phase === 'lobby' && code && (
-        <div className="rounded-2xl border border-[#dfba58]/30 bg-[#0b1526]/90 p-4 mb-6 max-w-2xl mx-auto">
+        <div className="rounded-2xl border border-[#d48a4e]/30 bg-[#181513]/90 p-4 mb-6 max-w-2xl mx-auto">
           <div className="flex flex-wrap items-center gap-4">
             <div className="bg-white p-2 rounded-xl shrink-0">
               <img
@@ -247,7 +247,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
               />
             </div>
             <div className="flex-1 min-w-0 space-y-1.5">
-              <div className="flex items-center gap-2 text-sm text-[#dfba58] font-bold">
+              <div className="flex items-center gap-2 text-sm text-[#d48a4e] font-bold">
                 <Tv size={16} /> Suur TV ekraan / projektor
               </div>
               <p className="text-xs text-white/60 leading-snug">
@@ -285,12 +285,12 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
 
       {/* ACTIVE GAME: Clean Status Bar */}
       {phase !== 'lobby' && phase !== 'over' && (
-        <div className="mb-4 rounded-2xl border border-white/12 bg-[#0b1526]/90 px-4 py-3.5 text-center tabular-nums">
+        <div className="mb-4 rounded-2xl border border-white/12 bg-[#181513]/90 px-4 py-3.5 text-center tabular-nums">
           {phase === 'turn' && (
             <>
-              <div className="text-[11px] uppercase tracking-widest text-[#dfba58]/80 font-semibold mb-0.5">Aktiivne käik</div>
+              <div className="text-[11px] uppercase tracking-widest text-[#d48a4e]/80 font-semibold mb-0.5">Aktiivne käik</div>
               <p className="text-lg md:text-2xl font-display font-black text-white">
-                <span className="text-[#dfba58]">{players[current]?.name}</span>
+                <span className="text-[#d48a4e]">{players[current]?.name}</span>
                 <span className="text-white/50 text-xs md:text-sm font-sans font-medium ml-3">
                   {playsLeft} käiku jäänud · pakis {deck.length} kaarti
                 </span>
@@ -326,7 +326,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
             <>
               <div className="text-[11px] uppercase tracking-widest text-emerald-300/90 font-semibold mb-0.5">Maksmine</div>
               <p className="text-lg md:text-2xl font-display font-black text-emerald-100">
-                {players[state.payFrom]?.name} maksab <span className="text-[#dfba58]">{state.payAmount}M</span>
+                {players[state.payFrom]?.name} maksab <span className="text-[#d48a4e]">{state.payAmount}M</span>
                 {state.pending?.from != null && (
                   <span className="text-white/55 text-sm font-sans font-normal"> → {players[state.pending.from]?.name}</span>
                 )}
@@ -372,9 +372,9 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
           {players.map((p, i) => (
-            <div key={p.token || i} className="rounded-2xl border border-white/12 bg-[#0b1526]/85 p-4 flex flex-col gap-3">
+            <div key={p.token || i} className="rounded-2xl border border-white/12 bg-[#181513]/85 p-4 flex flex-col gap-3">
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-full bg-[#dfba58]/15 border border-[#dfba58]/40 text-[#dfba58] text-xs font-black flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#d48a4e]/15 border border-[#d48a4e]/40 text-[#d48a4e] text-xs font-black flex items-center justify-center shrink-0">
                   {i + 1}
                 </span>
                 <input
@@ -430,7 +430,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
             <button
               type="button"
               onClick={addPlayer}
-              className="rounded-2xl border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.05] hover:border-[#dfba58]/50 p-4 flex flex-col items-center justify-center gap-2 text-white/55 hover:text-[#dfba58] transition-colors min-h-[150px]"
+              className="rounded-2xl border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.05] hover:border-[#d48a4e]/50 p-4 flex flex-col items-center justify-center gap-2 text-white/55 hover:text-[#d48a4e] transition-colors min-h-[150px]"
             >
               <UserPlus size={24} />
               <span className="text-sm font-semibold">Lisa mängija ({players.length}/5)</span>
@@ -442,7 +442,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
       {phase === 'lobby' && isHost && (
         <div className="text-center space-y-3 mb-6">
           <p className="text-white/55 text-sm max-w-lg mx-auto leading-relaxed">
-            Lisa 2–5 mängijat. Igaüks avab <strong className="text-[#dfba58]">oma QR-lingi</strong> telefonis. Kui kõik on sees, alusta mängu.
+            Lisa 2–5 mängijat. Igaüks avab <strong className="text-[#d48a4e]">oma QR-lingi</strong> telefonis. Kui kõik on sees, alusta mängu.
           </p>
           <button
             type="button"
@@ -461,16 +461,16 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
 
       {/* WINNER PODIUM */}
       {phase === 'over' && winner != null && (
-        <div className="rounded-2xl border border-[#dfba58]/45 bg-[#0b1526]/95 p-6 md:p-8 text-center mt-5 mb-6 tabular-nums">
-          <Trophy className="inline text-[#dfba58] mb-2" size={38} />
-          <h2 className="font-display text-3xl text-[#dfba58] font-black">{players[winner]?.name} võitis!</h2>
+        <div className="rounded-2xl border border-[#d48a4e]/45 bg-[#181513]/95 p-6 md:p-8 text-center mt-5 mb-6 tabular-nums">
+          <Trophy className="inline text-[#d48a4e] mb-2" size={38} />
+          <h2 className="font-display text-3xl text-[#d48a4e] font-black">{players[winner]?.name} võitis!</h2>
           <p className="text-white/60 text-sm mt-1">Kogus {winSets} täiskomplekti</p>
 
           <div className="max-w-md mx-auto mt-5 divide-y divide-white/10 rounded-xl border border-white/10 bg-black/25 overflow-hidden">
             {rankedPlayers.map((entry, idx) => (
               <div
                 key={entry.p.token}
-                className={`flex items-center justify-between px-4 py-2.5 text-sm ${idx === 0 ? 'bg-[#dfba58]/10 text-[#dfba58] font-bold' : 'text-white/80'}`}
+                className={`flex items-center justify-between px-4 py-2.5 text-sm ${idx === 0 ? 'bg-[#d48a4e]/10 text-[#d48a4e] font-bold' : 'text-white/80'}`}
               >
                 <span className="flex items-center gap-2.5 truncate">
                   <span className="w-5 text-left text-xs opacity-70">{idx + 1}.</span>
@@ -506,7 +506,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
               : `Näita ${players[current].name} kätt (ainult host)`}
           </button>
           {showPeek && (
-            <div className="rounded-2xl border border-white/10 bg-[#0b1526]/90 p-3.5 mt-2">
+            <div className="rounded-2xl border border-white/10 bg-[#181513]/90 p-3.5 mt-2">
               <div className="flex flex-wrap gap-2 justify-center">
                 {players[current].hand.map((c) => (
                   <CardFace key={c.id} card={c} small />
@@ -530,7 +530,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
             {showRepair ? 'Sulge laua parandus' : 'Paranda laud (host)'}
           </button>
           {showRepair && (
-            <div className="rounded-2xl border border-white/12 bg-[#0b1526] p-3.5 mt-2 space-y-2.5">
+            <div className="rounded-2xl border border-white/12 bg-[#181513] p-3.5 mt-2 space-y-2.5">
               <p className="text-[11px] text-white/50">Liiguta kinnistu ühelt mängijalt teisele, kui midagi läks sassi.</p>
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-xs text-white/55">

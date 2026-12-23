@@ -157,7 +157,7 @@ export default function ViimanePustiGame({ state, update, isHost = true, session
         renderPreview={(list) => (
           <div className="space-y-2">
             <div className="text-xs text-white/60">Kokku {list.length} väidet:</div>
-            <div className="space-y-1 max-h-60 overflow-y-auto p-2 bg-slate-900/60 rounded-xl border border-white/5">
+            <div className="space-y-1 max-h-60 overflow-y-auto p-2 bg-[#1a1816]/60 rounded-xl border border-white/5">
               {list.map((item, idx) => (
                 <div
                   key={idx}

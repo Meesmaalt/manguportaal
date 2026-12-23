@@ -903,7 +903,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                     border relative overflow-hidden flex items-center justify-center transition
                     ${
                       disabled
-                        ? `bg-[#070d18]/90 border-white/[0.06] ${isHost ? 'cursor-pointer hover:border-white/25' : 'cursor-default'} opacity-45`
+                        ? `bg-[#121110]/90 border-white/[0.06] ${isHost ? 'cursor-pointer hover:border-white/25' : 'cursor-default'} opacity-45`
                         : `bg-[#0f2445] border-gold/45 text-gold hover:bg-[#142f59] hover:border-gold cursor-pointer ${
                             isOpening ? 'kuldvillak-tile-opening ring-2 ring-gold' : ''
                           }`
@@ -951,7 +951,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
             return (
               <div
                 key={i}
-                className={`relative card-panel p-4 flex flex-col items-center gap-1 border transition-colors duration-200 bg-[#0d1626] ${
+                className={`relative card-panel p-4 flex flex-col items-center gap-1 border transition-colors duration-200 bg-[#1a1816] ${
                   isLeading ? 'border-gold/70' : 'border-white/[0.08]'
                 }`}
               >
@@ -1022,7 +1022,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
       {showFinalPrompt && (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-black/75 backdrop-blur-md">
-          <div className="card-panel max-w-md w-full p-8 text-center border-white/15 bg-[#0d1626]">
+          <div className="card-panel max-w-md w-full p-8 text-center border-white/15 bg-[#1a1816]">
             <p className="font-display text-2xl text-gold mb-3">{t('boardClear')}</p>
             <p className="text-white/60 text-sm mb-6">{t('finalPrompt')}</p>
             <div className="flex flex-wrap gap-3 justify-center">
@@ -1188,7 +1188,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
       {finished && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/90 backdrop-blur-xl">
-          <div className="winner-stage text-center max-w-2xl w-full relative z-10 p-10 md:p-12 rounded-3xl bg-[#0d1626] border border-gold/40 shadow-2xl">
+          <div className="winner-stage text-center max-w-2xl w-full relative z-10 p-10 md:p-12 rounded-3xl bg-[#1a1816] border border-gold/40 shadow-2xl">
             <div className="text-gold/75 text-xs uppercase tracking-[0.35em] font-bold mb-5">
               {t('gameOver')}
             </div>
@@ -1376,7 +1376,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
           ) : (
             /* STANDARD QUESTION MODAL */
             <div
-              className="kuldvillak-card-modal card-panel max-w-3xl w-full p-5 sm:p-8 md:p-10 relative border border-gold/45 bg-[#0b1526] rounded-2xl shadow-2xl"
+              className="kuldvillak-card-modal card-panel max-w-3xl w-full p-5 sm:p-8 md:p-10 relative border border-gold/45 bg-[#181513] rounded-2xl shadow-2xl"
               onClick={(e) => e.stopPropagation()}
               role="dialog"
               aria-modal="true"
@@ -1863,7 +1863,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
               {data.categories?.map((cat: any, cIdx: number) => (
-                <div key={cIdx} className="p-3 rounded-xl bg-slate-900/80 border border-gold/30">
+                <div key={cIdx} className="p-3 rounded-xl bg-[#1a1816]/80 border border-gold/30">
                   <h4 className="font-display font-bold text-xs text-gold truncate mb-2">
                     {cat.name}
                   </h4>

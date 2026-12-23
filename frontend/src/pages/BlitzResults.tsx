@@ -165,7 +165,7 @@ export default function BlitzResults() {
           )}
 
           {teams && rows.length > 0 && (
-            <div className="grid grid-cols-2 divide-x divide-white/[0.08] rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+            <div className="grid grid-cols-2 divide-x divide-white/[0.08] rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden">
               <div className={`px-4 py-4 text-center ${teams.a >= teams.b ? 'bg-rose-500/10' : ''}`}>
                 <div className="text-xs text-rose-300 font-medium">Tiim A</div>
                 <div className="font-display font-bold text-2xl text-white tabular-nums mt-0.5">{teams.a}</div>
@@ -178,11 +178,11 @@ export default function BlitzResults() {
           )}
 
           {!rankedRows.length ? (
-            <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-8 text-center text-slate-400 text-sm">
+            <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-8 text-center text-slate-400 text-sm">
               Tulemusi ei leitud. Mäng võib olla alles pooleli või sessioon aegunud.
             </div>
           ) : (
-            <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.06]">
+            <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.06]">
               {rankedRows.map((r, i) => (
                 <div
                   key={`${r.name}-${i}`}
@@ -216,9 +216,9 @@ export default function BlitzResults() {
             </div>
           )}
 
-          <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-5 flex flex-col items-center gap-4">
+          <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-5 flex flex-col items-center gap-4">
             {qrFailed ? (
-              <div className="w-36 h-36 rounded-xl bg-[#070d18] border border-white/[0.08] flex flex-col items-center justify-center gap-2 text-slate-400">
+              <div className="w-36 h-36 rounded-xl bg-[#121110] border border-white/[0.08] flex flex-col items-center justify-center gap-2 text-slate-400">
                 <QrCode size={36} className="text-gold/70" />
                 <span className="text-xs font-mono tracking-widest text-white tabular-nums">{code}</span>
               </div>

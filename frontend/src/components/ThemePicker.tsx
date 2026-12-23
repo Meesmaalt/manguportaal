@@ -24,7 +24,7 @@ export default function ThemePicker() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/15 text-slate-300 hover:text-white hover:border-white/30 transition-colors text-xs"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-lg border border-cream/15 text-stone hover:text-cream hover:border-cream/30 transition-colors text-xs"
         title="Teema"
         aria-label="Teema"
       >
@@ -34,17 +34,22 @@ export default function ThemePicker() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 bottom-full mb-2 z-50 bg-[#0d1626] border border-white/15 rounded-xl p-1.5 min-w-[180px] shadow-xl">
+          <div className="absolute right-0 bottom-full mb-2 z-50 bg-surface border border-cream/15 rounded-xl p-1.5 min-w-[186px] shadow-2xl">
             {THEMES.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => pick(t.id)}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors ${
-                  theme === t.id ? 'bg-gold/15 text-gold font-semibold' : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                className={`w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-lg text-xs transition-colors ${
+                  theme === t.id ? 'bg-gold/15 text-cream font-semibold' : 'text-stone hover:bg-cream/5 hover:text-cream'
                 }`}
               >
-                {t.label[L]}
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0 border border-cream/20"
+                  style={{ backgroundColor: t.swatch }}
+                  aria-hidden="true"
+                />
+                <span>{t.label[L]}</span>
               </button>
             ))}
           </div>

@@ -135,7 +135,7 @@ export default function AdminAiSettingsCard() {
   }
 
   return (
-    <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+    <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden">
       {/* Header */}
       <div className="px-5 py-4 sm:px-6 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="space-y-0.5">
@@ -254,7 +254,7 @@ export default function AdminAiSettingsCard() {
                   className={`text-left p-3.5 rounded-lg border transition-colors min-h-[44px] ${
                     active
                       ? 'bg-gold/10 border-gold/70 text-white'
-                      : 'bg-[#070d18]/60 border-white/[0.08] text-slate-300 hover:border-white/20 hover:text-white'
+                      : 'bg-[#121110]/60 border-white/[0.08] text-slate-300 hover:border-white/20 hover:text-white'
                   }`}
                 >
                   <div className="flex items-baseline justify-between gap-2">
@@ -319,7 +319,7 @@ export default function AdminAiSettingsCard() {
                 <span className="tabular-nums">Leitud {availableModels.length} sobivat mudelit</span>
                 <span className="font-mono text-gold">{model}</span>
               </div>
-              <div className="max-h-52 overflow-y-auto divide-y divide-white/[0.06] border border-white/[0.08] rounded-lg bg-[#070d18]/60">
+              <div className="max-h-52 overflow-y-auto divide-y divide-white/[0.06] border border-white/[0.08] rounded-lg bg-[#121110]/60">
                 {availableModels.map((m) => {
                   const isSelected = model === m.name
                   const tierLabel = m.tier === 'flash' ? 'Kiire' : m.tier === 'pro' ? 'Pro' : 'Muu'

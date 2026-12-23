@@ -141,7 +141,7 @@ export default function AiTranslatePanel({
   }
 
   return (
-    <div className="rounded-2xl border border-white/[0.1] bg-[#0d1626] p-4 space-y-3">
+    <div className="rounded-2xl border border-white/[0.1] bg-[#1a1816] p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-400/25 flex items-center justify-center shrink-0">
@@ -221,7 +221,7 @@ export default function AiTranslatePanel({
                     className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold transition ${
                       active
                         ? 'bg-cyan-400/20 border-cyan-400 text-cyan-200'
-                        : 'bg-[#070d18] border-white/[0.08] text-white/70 hover:border-white/25 hover:text-white'
+                        : 'bg-[#121110] border-white/[0.08] text-white/70 hover:border-white/25 hover:text-white'
                     }`}
                   >
                     {lang}
@@ -237,7 +237,7 @@ export default function AiTranslatePanel({
                   setErrorMsg('')
                 }}
                 placeholder="Muu keel…"
-                className="min-h-[40px] px-3 rounded-xl border border-white/[0.1] bg-[#070d18] text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-cyan-400"
+                className="min-h-[40px] px-3 rounded-xl border border-white/[0.1] bg-[#121110] text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-cyan-400"
               />
             </div>
           </div>
@@ -247,7 +247,7 @@ export default function AiTranslatePanel({
               type="button"
               disabled={translating || disabled || !effectiveLang}
               onClick={handleTranslate}
-              className="min-h-[44px] flex-1 min-w-[200px] px-4 rounded-xl bg-[#dfba58] text-[#070d18] font-bold text-xs flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-50 transition"
+              className="min-h-[44px] flex-1 min-w-[200px] px-4 rounded-xl bg-[#d48a4e] text-[#121110] font-bold text-xs flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-50 transition"
             >
               {translating ? (
                 <>

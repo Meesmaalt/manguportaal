@@ -301,7 +301,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
       <div className="flex-1 flex flex-col items-center justify-center max-w-6xl mx-auto w-full p-4 md:p-8 gap-6">
         {duplicateOverlay}
 
-        <div className="w-full bg-[#0b1526] p-4 md:p-6 rounded-2xl border border-white/10 shadow-2xl space-y-2.5">
+        <div className="w-full bg-[#181513] p-4 md:p-6 rounded-2xl border border-white/10 shadow-2xl space-y-2.5">
           <div className="grid grid-cols-[28px_1fr_76px_1fr_76px] md:grid-cols-[36px_1fr_104px_1fr_104px] gap-2.5 md:gap-3 text-[11px] text-white/45 font-medium px-1">
             <span />
             <span>Mängija 1</span>
@@ -380,7 +380,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
         <div className="w-full flex flex-col items-center justify-center gap-4">
           <div className="flex flex-col items-center">
             <div className="text-gold/70 text-xs uppercase tracking-[0.28em] font-bold mb-1.5">Kokku</div>
-            <div className="bg-[#0d1626] border border-gold/50 rounded-2xl px-12 py-3.5 text-5xl md:text-7xl font-display font-black text-gold tabular-nums">
+            <div className="bg-[#1a1816] border border-gold/50 rounded-2xl px-12 py-3.5 text-5xl md:text-7xl font-display font-black text-gold tabular-nums">
               {grandTotal}
             </div>
           </div>
@@ -406,7 +406,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
     const pState = player === 'p1' ? p1 : p2
     const otherAnswers = player === 'p2' ? p1.answers : null
     return (
-      <div className="card-panel p-4 md:p-5 space-y-4 border-white/10 bg-[#0d1626]">
+      <div className="card-panel p-4 md:p-5 space-y-4 border-white/10 bg-[#1a1816]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
           <div>
             <h3 className="font-bold text-white text-base">
@@ -560,7 +560,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
         : 0)
 
     return (
-      <div className="card-panel p-6 flex flex-col items-center justify-center gap-4 border-white/10 bg-[#0d1626]">
+      <div className="card-panel p-6 flex flex-col items-center justify-center gap-4 border-white/10 bg-[#1a1816]">
         <p className="text-white/70 text-sm text-center">
           Ava teleris {player === 'p1' ? 'Mängija 1' : 'Mängija 2'} vastused ja punktid (kliki või vajuta Tühikut).
         </p>
@@ -610,7 +610,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
     const defaultSec = player === 'p1' ? 20 : 25
     const running = Boolean(state.finalTimerEndsAt)
     return (
-      <div className="card-panel p-6 flex flex-col items-center justify-center gap-5 border-white/10 bg-[#0d1626]">
+      <div className="card-panel p-6 flex flex-col items-center justify-center gap-5 border-white/10 bg-[#1a1816]">
         <div
           className={`text-6xl font-display font-black tabular-nums ${
             running && timeLeft <= 5 && timeLeft > 0 ? 'text-accent-red' : 'text-white'
@@ -679,8 +679,8 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
   }
 
   return (
-    <div className="flex flex-col min-h-[70vh] bg-[#070d18] overflow-y-auto max-w-3xl mx-auto rounded-2xl border border-white/[0.08]">
-      <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2 sticky top-0 bg-[#070d18]/95 backdrop-blur z-10">
+    <div className="flex flex-col min-h-[70vh] bg-[#121110] overflow-y-auto max-w-3xl mx-auto rounded-2xl border border-white/[0.08]">
+      <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2 sticky top-0 bg-[#121110]/95 backdrop-blur z-10">
         <div>
           <h2 className="text-gold font-display font-bold uppercase tracking-wide">Suur Finaal</h2>
           <div className="text-xs text-white/50">{PHASE_LABELS[finalPhase] || finalPhase}</div>
@@ -702,7 +702,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
 
       <div className="p-4 space-y-4">
         {finalPhase === 'intro' && (
-          <div className="card-panel p-6 flex flex-col items-center justify-center gap-4 border-white/10 bg-[#0d1626]">
+          <div className="card-panel p-6 flex flex-col items-center justify-center gap-4 border-white/10 bg-[#1a1816]">
             <p className="text-white/70 text-center max-w-md">
               Teleris kuvatakse „Suur Finaal“. Mängija 2 ootab väljaspool ruumi või ei vaata ekraani.
             </p>
@@ -721,7 +721,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
         {finalPhase === 'p1_reveal' && renderRevealControls('p1')}
 
         {finalPhase === 'p2_intro' && (
-          <div className="card-panel p-6 flex flex-col items-center justify-center gap-4 border-white/10 bg-[#0d1626]">
+          <div className="card-panel p-6 flex flex-col items-center justify-center gap-4 border-white/10 bg-[#1a1816]">
             <p className="text-white/70 text-center max-w-md">
               Mängija 2 on valmis. Tal on 25 sekundit ja korduvad vastused tähistatakse duplikaadi heliga (klahv D).
             </p>
@@ -740,7 +740,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
         {finalPhase === 'p2_reveal' && renderRevealControls('p2')}
 
         {finalPhase === 'end' && (
-          <div className="card-panel p-8 text-center space-y-5 border-gold/30 bg-[#0d1626]">
+          <div className="card-panel p-8 text-center space-y-5 border-gold/30 bg-[#1a1816]">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-gold/10 border border-gold/30 flex items-center justify-center text-gold">
               <Trophy size={28} />
             </div>

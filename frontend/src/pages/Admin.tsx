@@ -457,7 +457,7 @@ export default function Admin() {
             </button>
           </div>
         ) : (
-          <form onSubmit={login} className="rounded-xl bg-[#0d1626] border border-white/[0.08] p-6 sm:p-7 space-y-4">
+          <form onSubmit={login} className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-6 sm:p-7 space-y-4">
             {setupStatus?.error && (
               <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs leading-relaxed">
                 Andmebaasi oleku kontroll ebaõnnestus ({setupStatus.error}). Kontrollitav aadress:{' '}
@@ -556,7 +556,7 @@ export default function Admin() {
                   onClick={() => setActiveTab(id)}
                   className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[40px] rounded-lg text-sm transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[#0d1626] text-gold font-semibold border border-white/[0.08]'
+                      ? 'bg-[#1a1816] text-gold font-semibold border border-white/[0.08]'
                       : 'text-slate-400 hover:text-white hover:bg-white/[0.03] border border-transparent'
                   }`}
                 >
@@ -626,7 +626,7 @@ export default function Admin() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 bg-[#0d1626] border border-white/[0.08] rounded-lg">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 bg-[#1a1816] border border-white/[0.08] rounded-lg">
             {navItems.map(({ id, label, Icon }) => {
               const active = activeTab === id
               return (
@@ -635,7 +635,7 @@ export default function Admin() {
                   type="button"
                   onClick={() => setActiveTab(id)}
                   className={`flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    active ? 'bg-[#121e33] text-gold font-semibold' : 'text-slate-400 hover:text-white'
+                    active ? 'bg-[#23201d] text-gold font-semibold' : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   <Icon size={14} />
@@ -721,7 +721,7 @@ export default function Admin() {
           {activeTab === 'packs' && (
             <div className="space-y-6">
               {/* Quiet inline KPI row */}
-              <div className="grid grid-cols-3 divide-x divide-white/[0.08] rounded-xl bg-[#0d1626] border border-white/[0.08]">
+              <div className="grid grid-cols-3 divide-x divide-white/[0.08] rounded-xl bg-[#1a1816] border border-white/[0.08]">
                 <div className="px-4 py-3.5 sm:px-5 sm:py-4">
                   <div className="text-xs text-slate-400">Kokku pakke</div>
                   <div className="text-2xl font-display font-bold text-white tabular-nums mt-0.5">{stats.total}</div>
@@ -774,8 +774,8 @@ export default function Admin() {
                     onClick={() => setGameFilter('all')}
                     className={`text-xs px-3 py-1.5 min-h-[34px] rounded-md border transition-colors whitespace-nowrap tabular-nums ${
                       gameFilter === 'all'
-                        ? 'bg-gold text-[#070d18] border-gold font-semibold'
-                        : 'border-white/[0.08] bg-[#0d1626] text-slate-300 hover:border-white/20 hover:text-white'
+                        ? 'bg-gold text-[#121110] border-gold font-semibold'
+                        : 'border-white/[0.08] bg-[#1a1816] text-slate-300 hover:border-white/20 hover:text-white'
                     }`}
                   >
                     {t('adminAllGames')} ({packs.length})
@@ -790,8 +790,8 @@ export default function Admin() {
                         onClick={() => setGameFilter(g)}
                         className={`text-xs px-3 py-1.5 min-h-[34px] rounded-md border transition-colors whitespace-nowrap tabular-nums ${
                           isSelected
-                            ? 'bg-gold text-[#070d18] border-gold font-semibold'
-                            : 'border-white/[0.08] bg-[#0d1626] text-slate-300 hover:border-white/20 hover:text-white'
+                            ? 'bg-gold text-[#121110] border-gold font-semibold'
+                            : 'border-white/[0.08] bg-[#1a1816] text-slate-300 hover:border-white/20 hover:text-white'
                         }`}
                       >
                         {t(('game_' + g) as TranslationKey)} ({count})
@@ -802,7 +802,7 @@ export default function Admin() {
               </div>
 
               {/* Clean Hairline Pack Table / Rows */}
-              <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+              <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden">
                 {busy === 'list' && packs.length === 0 ? (
                   <div className="p-5 space-y-3">
                     {[0, 1, 2, 3, 4].map((i) => (
@@ -928,7 +928,7 @@ export default function Admin() {
               </div>
 
               {/* Missing built-in templates */}
-              <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+              <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowTemplates((v) => !v)}
@@ -964,7 +964,7 @@ export default function Admin() {
                       </div>
                     ) : (
                       <>
-                        <div className="px-5 py-3 bg-[#070d18]/40 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                        <div className="px-5 py-3 bg-[#121110]/40 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs text-slate-400 tabular-nums">
                             {missingTemplates.length} lisamata algkomplekti
                           </span>
@@ -1039,7 +1039,7 @@ export default function Admin() {
             <div className="space-y-6">
               <ChangePasswordCard warn={weakPassword} />
 
-              <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+              <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden">
                 <div className="px-5 py-4 sm:px-6 border-b border-white/[0.06]">
                   <h3 className="font-display text-base font-semibold text-white">Süsteemi ülevaade</h3>
                 </div>
@@ -1081,7 +1081,7 @@ export default function Admin() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#0d1626] border border-white/[0.08] overflow-hidden">
+              <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] overflow-hidden">
                 <div className="px-5 py-4 sm:px-6 border-b border-white/[0.06]">
                   <h3 className="font-display text-sm font-semibold text-white">Pakkide jaotus mängude kaupa</h3>
                 </div>
