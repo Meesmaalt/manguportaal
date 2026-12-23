@@ -338,95 +338,27 @@ export default function Admin() {
     }
   }
 
-  async function syncDatabaseSchema() {
+  async function checkDatabaseStatus() {
     if (!ensureStillAdmin()) return
     setBusy('sync-schema')
     setError('')
     setMsg('')
     try {
-      const requiredGameTypes = [
-        'kuldvillak',
-        'roosidesoda',
-        'sonaseletus',
-        'ma_ei_ole_kunagi',
-        'viimane_pusti',
-        'tode_voi_tegu',
-        'kinnistu_deal',
-        'uno_flex',
-        'blitz',
-        'miljonar',
-      ]
-
-      const updatedCols: string[] = []
-
-      for (const colName of ['packs', 'game_sessions']) {
-        try {
-          const col: any = await pb.collections.getOne(colName)
-          let modified = false
-
-          if (Array.isArray(col.fields)) {
-            const field = col.fields.find((f: any) => f.name === 'game_type')
-            if (field) {
-              const current: string[] = Array.isArray(field.values) ? field.values : []
-              const missing = requiredGameTypes.filter((g) => !current.includes(g))
-              if (missing.length > 0) {
-                field.values = Array.from(new Set([...current, ...requiredGameTypes]))
-                modified = true
-              }
-            }
-          }
-
-          if (Array.isArray(col.schema)) {
-            const field = col.schema.find((f: any) => f.name === 'game_type')
-            if (field) {
-              const current: string[] = (field.options && field.options.values) || field.values || []
-              const missing = requiredGameTypes.filter((g) => !current.includes(g))
-              if (missing.length > 0) {
-                const next = Array.from(new Set([...current, ...requiredGameTypes]))
-                if (field.options) field.options.values = next
-                field.values = next
-                modified = true
-              }
-            }
-          }
-
-          if (modified) {
-            await pb.collections.update(col.id, col)
-            updatedCols.push(colName)
-          }
-        } catch (err: any) {
-          console.warn(`[syncSchema] ${colName}:`, err)
-        }
-      }
-
-      const schemaMsg =
-        updatedCols.length > 0
-          ? `Andmebaasi skeem uuendatud (${updatedCols.join(', ')}).`
-          : 'Andmebaasi skeem on ajakohane.'
-      const hookRoutes: Array<[string, string]> = [
-        ['Kinnistu Deal', 'kinnistu-deal'],
-        ['UNO Flex', 'uno-flex'],
-      ]
-      const missing: string[] = []
-      for (const [label, route] of hookRoutes) {
-        try {
-          const res = await fetch(`${String(pb.baseUrl).replace(/\/$/, '')}/api/${route}/probe/action`, { method: 'GET' })
-          if (res.status === 404) missing.push(label)
-        } catch {
-          /* võrguviga ei tähenda puuduvat marsruuti */
-        }
-      }
-      if (missing.length) {
-        setError(
-          `${schemaMsg}\nServeriosa puudub: ${missing.join(', ')}. PocketBase'i konteiner ei näe pb_hooks kausta. ` +
-            'Käivita serveris: docker compose up -d --force-recreate pocketbase (kaust ./pb/pb_hooks peab olema konteineris /pb_hooks ja käivitus --hooksDir=/pb_hooks).'
-        )
-        setMsg('')
-      } else {
-        setMsg(`${schemaMsg} Mängude serveriosa töötab.`)
-      }
+      const token = pb.authStore.token || ''
+      const res = await fetch(`${String(pb.baseUrl).replace(/\/$/, '')}/api/sqlite/status`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        cache: 'no-store',
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const info = await res.json()
+      const sizeKb = Math.max(1, Math.round((Number(info?.sizeBytes) || 0) / 1024))
+      const c = info?.counts || {}
+      setMsg(
+        `SQLite andmebaas töötab (${info?.quickCheck || 'ok'}, ${sizeKb} KB): ` +
+          `${c.packs ?? 0} pakki, ${c.game_sessions ?? 0} sessiooni, ${c.game_sounds ?? 0} heli, ${c.users ?? 0} kasutajat.`
+      )
     } catch (err: any) {
-      setError('Skeemi uuendamine ebaõnnestus: ' + (err.message || String(err)))
+      setError('Andmebaasi kontroll ebaõnnestus: ' + (err.message || String(err)))
     } finally {
       setBusy(null)
     }
@@ -504,8 +436,8 @@ export default function Admin() {
             <h1 className="font-display text-2xl font-bold text-white tracking-tight">{t('adminTitle')}</h1>
           </div>
           <p className="text-slate-400 text-sm">
-            {setupStatus?.mode === 'embedded'
-              ? 'Sisseehitatud andmebaas (PocketBase-ühilduv) · ametlikud setid'
+            {setupStatus?.mode === 'sqlite' || setupStatus?.mode === 'embedded'
+              ? 'Sisseehitatud SQLite andmebaas · ametlikud setid'
               : t('adminSub')}
           </p>
         </div>
@@ -569,13 +501,9 @@ export default function Admin() {
               {busy === 'login' ? 'Logib sisse…' : t('adminLogin')}
             </button>
             <div className="flex flex-col gap-2 pt-1">
-              {setupStatus?.mode === 'embedded' ? (
-                <p className="text-slate-500 text-xs leading-relaxed">
-                  Andmed salvestuvad serveri sisseehitatud andmebaasi (<code className="text-slate-400">data/store.json</code>). Eraldi PocketBase’i kontot pole vaja.
-                </p>
-              ) : (
-                <p className="text-slate-500 text-xs leading-relaxed">{t('adminHint')}</p>
-              )}
+              <p className="text-slate-500 text-xs leading-relaxed">
+                Andmed salvestuvad rakenduse sisseehitatud SQLite andmebaasi (<code className="text-slate-400">data/app.db</code>). Eraldi PocketBase’i serverit pole vaja.
+              </p>
               <button
                 type="button"
                 onClick={() => {
@@ -736,13 +664,13 @@ export default function Admin() {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={syncDatabaseSchema}
+                  onClick={checkDatabaseStatus}
                   disabled={!!busy}
                   className="btn-outline text-xs !py-2 !px-3.5 min-h-[38px] inline-flex items-center gap-1.5"
-                  title="Lisa puuduvad mängutüübid andmebaasi ning kontrolli PocketBase'i serveriosa"
+                  title="Kontrolli SQLite andmebaasi terviklust ja kirjete arvu"
                 >
                   <Database size={14} />
-                  <span>{busy === 'sync-schema' ? 'Kontrollin…' : 'Kontrolli skeemi'}</span>
+                  <span>{busy === 'sync-schema' ? 'Kontrollin…' : 'Kontrolli andmebaasi'}</span>
                 </button>
                 <Link
                   to="/packs/create"
@@ -1128,26 +1056,26 @@ export default function Admin() {
                     </span>
                   </div>
                   <div className="px-5 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-sm">
-                    <span className="text-slate-400 shrink-0">Null-ENV režiim</span>
+                    <span className="text-slate-400 shrink-0">Andmebaas (SQLite)</span>
                     <span className="text-slate-300 text-xs leading-relaxed sm:text-right max-w-md">
-                      Andmed salvestuvad kausta <code className="text-slate-200">/app/data</code>, alamkaust tuvastatakse automaatselt ning turva- ja AI-seaded hallatakse siin paneelis.
+                      Sisseehitatud SQLite (<code className="text-slate-200">data/app.db</code>, WAL-režiim). Eraldi PocketBase’i konteinerit ega keskkonnamuutujaid pole vaja.
                     </span>
                   </div>
                   <div className="px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <div className="text-sm font-medium text-white">Andmebaasi skeemi kontroll</div>
+                      <div className="text-sm font-medium text-white">SQLite tervikluse kontroll</div>
                       <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
-                        Lisab puuduvad mängutüübid (<code className="text-slate-300">blitz</code>, <code className="text-slate-300">miljonar</code>, <code className="text-slate-300">kinnistu_deal</code>) ja kontrollib PocketBase’i serveriosa.
+                        Käivita kiirkontroll (<code className="text-slate-300">PRAGMA quick_check</code>) ning vaata faili suurust ja kirjete arvu.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={syncDatabaseSchema}
+                      onClick={checkDatabaseStatus}
                       disabled={!!busy}
                       className="btn-gold text-xs !py-2.5 !px-4 min-h-[40px] inline-flex items-center gap-1.5 shrink-0"
                     >
                       <Database size={14} />
-                      <span>{busy === 'sync-schema' ? 'Kontrollin…' : 'Paranda skeem'}</span>
+                      <span>{busy === 'sync-schema' ? 'Kontrollin…' : 'Kontrolli SQLite'}</span>
                     </button>
                   </div>
                 </div>

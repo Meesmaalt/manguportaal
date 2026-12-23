@@ -7,30 +7,10 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
-    # Null-ENV seadistus: kõik andmed, võtmed, admin-konto ja alamkaust töötavad automaatselt
-    # ning seadistatakse otse veebis (/admin). Valikulised override'id vaata .env.example failist.
+    # Null-ENV seadistus: sisseehitatud SQLite andmebaas (/app/data/app.db),
+    # admin-konto, AI võti ja alamkaust töötavad automaatselt ja seadistatakse veebis (/admin).
     volumes:
       - app_data:/app/data
 
-  # Valikuline: käivita ainult kui soovid eraldi PocketBase'i (docker compose --profile pocketbase up -d)
-  pocketbase:
-    profiles: ["pocketbase"]
-    build:
-      context: .
-      dockerfile: pb/Dockerfile
-    container_name: ohtu-pb
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8090:8090"
-    volumes:
-      - pb_data:/pb_data
-    command:
-      - --migrationsDir=/pb_migrations
-      - --hooksDir=/pb_hooks
-    environment:
-      - PB_ADMIN_EMAIL
-      - PB_ADMIN_PASSWORD
-
 volumes:
   app_data:
-  pb_data:

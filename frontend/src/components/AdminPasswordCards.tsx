@@ -11,7 +11,7 @@ function pbBase() {
 
 export type AdminSetupStatus = {
   needsSetup: boolean
-  mode?: 'embedded' | 'pocketbase'
+  mode?: 'sqlite' | 'embedded' | 'pocketbase'
   url: string
   status?: number
   error?: string
@@ -33,9 +33,10 @@ export async function checkAdminSetupStatus(): Promise<AdminSetupStatus> {
       return { needsSetup: false, url, status: res.status, error: `Ootamatu vastus (${ct || 'puudub Content-Type'})` }
     }
     const data = await res.json()
+    const mode = data?.mode === 'sqlite' ? 'sqlite' : data?.mode === 'embedded' ? 'embedded' : 'pocketbase'
     return {
       needsSetup: Boolean(data?.needsSetup),
-      mode: data?.mode === 'embedded' ? 'embedded' : 'pocketbase',
+      mode,
       url,
       status: res.status,
     }

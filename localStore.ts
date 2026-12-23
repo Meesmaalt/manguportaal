@@ -4,28 +4,42 @@ import crypto from 'node:crypto'
 import type http from 'node:http'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const require = createRequire(import.meta.url)
 
 const DATA_DIR = process.env.DATA_DIR || process.env.AI_SETTINGS_DIR || path.join(__dirname, 'data')
-const STORE_FILE = path.join(DATA_DIR, 'store.json')
+const DB_FILE = path.join(DATA_DIR, 'app.db')
+const LEGACY_STORE_FILE = path.join(DATA_DIR, 'store.json')
 const SOUNDS_DIR = path.join(DATA_DIR, 'sounds')
 const SECRET_FILE = path.join(DATA_DIR, 'auth.secret')
 
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024 // 15 MB
+const MAX_SESSIONS = 500
 
 type AuthRecord = {
   id: string
   collectionId: string
   collectionName: 'users' | '_superusers'
   email: string
-  name?: string
-  avatar?: string
-  passwordHash: string
-  passwordSalt: string
+  name: string
+  avatar: string
+  password_hash: string
+  password_salt: string
+  created: string
+  updated: string
+}
+
+type PublicAuthRecord = {
+  id: string
+  collectionId: string
+  collectionName: 'users' | '_superusers'
+  email: string
+  name: string
+  avatar: string
   created: string
   updated: string
 }
@@ -39,16 +53,6 @@ type BaseRecord = {
   [key: string]: any
 }
 
-type StoreData = {
-  version: number
-  users: AuthRecord[]
-  superusers: AuthRecord[]
-  packs: BaseRecord[]
-  game_sessions: BaseRecord[]
-  game_sounds: BaseRecord[]
-  seededOfficial: boolean
-}
-
 type SseClient = {
   id: string
   res: http.ServerResponse
@@ -60,7 +64,7 @@ type AuthInfo = {
   role: 'superuser' | 'user'
   id: string
   email: string
-  record: AuthRecord
+  record: PublicAuthRecord
 }
 
 const COLLECTION_IDS: Record<string, string> = {
@@ -71,9 +75,15 @@ const COLLECTION_IDS: Record<string, string> = {
   game_sounds: 'pbc_sounds0001',
 }
 
+const ALLOWED_SORT_FIELDS: Record<string, Set<string>> = {
+  packs: new Set(['id', 'name', 'description', 'game_type', 'is_official', 'is_public', 'owner', 'created', 'updated']),
+  game_sessions: new Set(['id', 'code', 'game_type', 'pack', 'host', 'status', 'created', 'updated']),
+  game_sounds: new Set(['id', 'key', 'file', 'created', 'updated']),
+}
+
 const sseClients = new Map<string, SseClient>()
 let cachedSecret: string | null = null
-let store: StoreData | null = null
+let dbInstance: DatabaseSync | null = null
 let unoRulesCache: any = null
 let dealRulesCache: any = null
 
@@ -118,10 +128,426 @@ function hashPassword(password: string, salt?: string): { hash: string; salt: st
 }
 
 function verifyPassword(password: string, hash: string, salt: string): boolean {
-  const derived = crypto.scryptSync(password, salt, 64)
-  const stored = Buffer.from(hash, 'hex')
-  if (derived.length !== stored.length) return false
-  return crypto.timingSafeEqual(derived, stored)
+  if (!hash || !salt) return false
+  try {
+    const derived = crypto.scryptSync(password, salt, 64)
+    const stored = Buffer.from(hash, 'hex')
+    if (derived.length !== stored.length) return false
+    return crypto.timingSafeEqual(derived, stored)
+  } catch {
+    return false
+  }
+}
+
+function safeJsonParse(raw: unknown, fallback: any = {}): any {
+  if (typeof raw !== 'string' || !raw) return fallback
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return fallback
+  }
+}
+
+function toPublicAuth(rec: AuthRecord, collectionName: 'users' | '_superusers'): PublicAuthRecord {
+  return {
+    id: String(rec.id),
+    collectionId: COLLECTION_IDS[collectionName],
+    collectionName,
+    email: String(rec.email),
+    name: String(rec.name || ''),
+    avatar: String(rec.avatar || ''),
+    created: String(rec.created),
+    updated: String(rec.updated),
+  }
+}
+
+function rowToPack(row: any): BaseRecord {
+  return {
+    id: String(row.id),
+    collectionId: COLLECTION_IDS.packs,
+    collectionName: 'packs',
+    name: String(row.name),
+    description: String(row.description || ''),
+    game_type: String(row.game_type),
+    data: safeJsonParse(row.data, {}),
+    is_official: Boolean(row.is_official),
+    is_public: Boolean(row.is_public),
+    owner: String(row.owner || ''),
+    created: String(row.created),
+    updated: String(row.updated),
+  }
+}
+
+function rowToSession(row: any): BaseRecord {
+  return {
+    id: String(row.id),
+    collectionId: COLLECTION_IDS.game_sessions,
+    collectionName: 'game_sessions',
+    code: String(row.code),
+    game_type: String(row.game_type),
+    pack: String(row.pack || ''),
+    host: String(row.host || ''),
+    state: safeJsonParse(row.state, {}),
+    status: String(row.status || 'playing'),
+    created: String(row.created),
+    updated: String(row.updated),
+  }
+}
+
+function rowToSound(row: any): BaseRecord {
+  return {
+    id: String(row.id),
+    collectionId: COLLECTION_IDS.game_sounds,
+    collectionName: 'game_sounds',
+    key: String(row.key),
+    file: String(row.file),
+    created: String(row.created),
+    updated: String(row.updated),
+  }
+}
+
+function loadOfficialPacks(): any[] {
+  const candidates = [
+    path.join(__dirname, 'scripts', 'generated', 'official-packs.cjs'),
+    path.join(process.cwd(), 'scripts', 'generated', 'official-packs.cjs'),
+  ]
+  for (const file of candidates) {
+    if (fs.existsSync(file)) {
+      try {
+        const mod = require(file)
+        if (Array.isArray(mod?.OFFICIAL_PACKS)) return mod.OFFICIAL_PACKS
+      } catch (e) {
+        console.warn('[sqlite] Failed loading official packs bundle:', e)
+      }
+    }
+  }
+  return []
+}
+
+function loadUnoRules() {
+  if (unoRulesCache) return unoRulesCache
+  const file = path.join(__dirname, 'pb', 'pb_hooks', 'uno-flex-rules.cjs')
+  if (fs.existsSync(file)) unoRulesCache = require(file)
+  return unoRulesCache
+}
+
+function loadDealRules() {
+  if (dealRulesCache) return dealRulesCache
+  const file = path.join(__dirname, 'pb', 'pb_hooks', 'kinnistu-deal-rules.cjs')
+  if (fs.existsSync(file)) dealRulesCache = require(file)
+  return dealRulesCache
+}
+
+function getMeta(db: DatabaseSync, key: string): string | null {
+  const row = db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as { value?: string } | undefined
+  return row?.value ?? null
+}
+
+function setMeta(db: DatabaseSync, key: string, value: string) {
+  db.prepare(
+    'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+  ).run(key, value)
+}
+
+function runInTransaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = fn()
+    db.exec('COMMIT')
+    return result
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK')
+    } catch {
+      /* ignore rollback errors */
+    }
+    throw err
+  }
+}
+
+function countTable(db: DatabaseSync, table: 'users' | 'superusers' | 'packs' | 'game_sessions' | 'game_sounds'): number {
+  const row = db.prepare(`SELECT COUNT(*) AS cnt FROM ${table}`).get() as { cnt?: number } | undefined
+  return Number(row?.cnt || 0)
+}
+
+function initSchema(db: DatabaseSync) {
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+    PRAGMA busy_timeout = 5000;
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      name TEXT NOT NULL DEFAULT '',
+      avatar TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL,
+      password_salt TEXT NOT NULL,
+      created TEXT NOT NULL,
+      updated TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS superusers (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      name TEXT NOT NULL DEFAULT 'Admin',
+      avatar TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL,
+      password_salt TEXT NOT NULL,
+      created TEXT NOT NULL,
+      updated TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS packs (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      game_type TEXT NOT NULL,
+      data TEXT NOT NULL DEFAULT '{}',
+      is_official INTEGER NOT NULL DEFAULT 0,
+      is_public INTEGER NOT NULL DEFAULT 0,
+      owner TEXT NOT NULL DEFAULT '',
+      created TEXT NOT NULL,
+      updated TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_packs_game_type ON packs (game_type);
+    CREATE INDEX IF NOT EXISTS idx_packs_owner ON packs (owner);
+    CREATE INDEX IF NOT EXISTS idx_packs_visibility ON packs (is_official, is_public);
+
+    CREATE TABLE IF NOT EXISTS game_sessions (
+      id TEXT PRIMARY KEY,
+      code TEXT NOT NULL,
+      game_type TEXT NOT NULL,
+      pack TEXT NOT NULL DEFAULT '',
+      host TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'playing',
+      created TEXT NOT NULL,
+      updated TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessions_code ON game_sessions (code);
+    CREATE INDEX IF NOT EXISTS idx_sessions_game_type ON game_sessions (game_type);
+    CREATE INDEX IF NOT EXISTS idx_sessions_updated ON game_sessions (updated DESC);
+
+    CREATE TABLE IF NOT EXISTS game_sounds (
+      id TEXT PRIMARY KEY,
+      key TEXT NOT NULL,
+      file TEXT NOT NULL,
+      created TEXT NOT NULL,
+      updated TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sounds_key ON game_sounds (key);
+  `)
+}
+
+function migrateLegacyStoreJson(db: DatabaseSync) {
+  if (getMeta(db, 'migrated_store_json') === '1') return
+  if (!fs.existsSync(LEGACY_STORE_FILE)) {
+    setMeta(db, 'migrated_store_json', '1')
+    return
+  }
+
+  const hasExistingData =
+    countTable(db, 'users') > 0 ||
+    countTable(db, 'superusers') > 0 ||
+    countTable(db, 'packs') > 0 ||
+    countTable(db, 'game_sessions') > 0 ||
+    countTable(db, 'game_sounds') > 0
+
+  if (hasExistingData) {
+    setMeta(db, 'migrated_store_json', '1')
+    return
+  }
+
+  try {
+    const parsed = JSON.parse(fs.readFileSync(LEGACY_STORE_FILE, 'utf8'))
+    const ts = nowIso()
+
+    runInTransaction(db, () => {
+      const insertUser = db.prepare(
+        `INSERT OR IGNORE INTO users (id, email, name, avatar, password_hash, password_salt, created, updated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      for (const u of Array.isArray(parsed?.users) ? parsed.users : []) {
+        if (!u?.id || !u?.email) continue
+        insertUser.run(
+          String(u.id),
+          String(u.email).trim().toLowerCase(),
+          String(u.name || ''),
+          String(u.avatar || ''),
+          String(u.passwordHash || u.password_hash || ''),
+          String(u.passwordSalt || u.password_salt || ''),
+          String(u.created || ts),
+          String(u.updated || ts)
+        )
+      }
+
+      const insertSuper = db.prepare(
+        `INSERT OR IGNORE INTO superusers (id, email, name, avatar, password_hash, password_salt, created, updated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      for (const u of Array.isArray(parsed?.superusers) ? parsed.superusers : []) {
+        if (!u?.id || !u?.email) continue
+        insertSuper.run(
+          String(u.id),
+          String(u.email).trim().toLowerCase(),
+          String(u.name || 'Admin'),
+          String(u.avatar || ''),
+          String(u.passwordHash || u.password_hash || ''),
+          String(u.passwordSalt || u.password_salt || ''),
+          String(u.created || ts),
+          String(u.updated || ts)
+        )
+      }
+
+      const insertPack = db.prepare(
+        `INSERT OR IGNORE INTO packs (id, name, description, game_type, data, is_official, is_public, owner, created, updated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      for (const p of Array.isArray(parsed?.packs) ? parsed.packs : []) {
+        if (!p?.id || !p?.name || !p?.game_type) continue
+        insertPack.run(
+          String(p.id),
+          String(p.name).slice(0, 120),
+          String(p.description || '').slice(0, 500),
+          String(p.game_type),
+          JSON.stringify(p.data ?? {}),
+          p.is_official ? 1 : 0,
+          p.is_public ? 1 : 0,
+          String(p.owner || ''),
+          String(p.created || ts),
+          String(p.updated || ts)
+        )
+      }
+
+      const insertSession = db.prepare(
+        `INSERT OR IGNORE INTO game_sessions (id, code, game_type, pack, host, state, status, created, updated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      for (const s of Array.isArray(parsed?.game_sessions) ? parsed.game_sessions : []) {
+        if (!s?.id || !s?.game_type) continue
+        insertSession.run(
+          String(s.id),
+          String(s.code || '').toUpperCase().slice(0, 16),
+          String(s.game_type),
+          String(s.pack || ''),
+          String(s.host || ''),
+          JSON.stringify(s.state && typeof s.state === 'object' ? s.state : {}),
+          String(s.status || 'playing'),
+          String(s.created || ts),
+          String(s.updated || ts)
+        )
+      }
+
+      const insertSound = db.prepare(
+        `INSERT OR IGNORE INTO game_sounds (id, key, file, created, updated)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      for (const snd of Array.isArray(parsed?.game_sounds) ? parsed.game_sounds : []) {
+        if (!snd?.id || !snd?.key || !snd?.file) continue
+        insertSound.run(
+          String(snd.id),
+          String(snd.key),
+          path.basename(String(snd.file)),
+          String(snd.created || ts),
+          String(snd.updated || ts)
+        )
+      }
+
+      if (parsed?.seededOfficial || (Array.isArray(parsed?.packs) && parsed.packs.length > 0)) {
+        setMeta(db, 'seeded_official', '1')
+      }
+      setMeta(db, 'migrated_store_json', '1')
+    })
+
+    console.log('[sqlite] Migrated existing data/store.json into data/app.db')
+  } catch (err) {
+    console.warn('[sqlite] Could not migrate store.json, continuing with fresh DB:', err)
+    setMeta(db, 'migrated_store_json', '1')
+  }
+}
+
+function seedDefaults(db: DatabaseSync) {
+  // Optional env-configured initial superuser for automated Docker deployments
+  const envEmail = String(process.env.ADMIN_EMAIL || process.env.PB_ADMIN_EMAIL || '').trim().toLowerCase()
+  const envPassword = String(process.env.ADMIN_PASSWORD || process.env.PB_ADMIN_PASSWORD || '')
+  if (countTable(db, 'superusers') === 0 && envEmail && envPassword.length >= 10) {
+    const { hash, salt } = hashPassword(envPassword)
+    const ts = nowIso()
+    db.prepare(
+      `INSERT OR IGNORE INTO superusers (id, email, name, avatar, password_hash, password_salt, created, updated)
+       VALUES (?, ?, 'Admin', '', ?, ?, ?, ?)`
+    ).run(genId(), envEmail, hash, salt, ts, ts)
+  }
+
+  // Auto-seed official packs once on first boot
+  if (getMeta(db, 'seeded_official') !== '1' && countTable(db, 'packs') === 0) {
+    const official = loadOfficialPacks()
+    if (official.length > 0) {
+      const ts = nowIso()
+      runInTransaction(db, () => {
+        const insertPack = db.prepare(
+          `INSERT OR IGNORE INTO packs (id, name, description, game_type, data, is_official, is_public, owner, created, updated)
+           VALUES (?, ?, ?, ?, ?, 1, 1, '', ?, ?)`
+        )
+        for (const p of official) {
+          insertPack.run(
+            genId(),
+            String(p.name || 'Pack').slice(0, 120),
+            String(p.description || '').slice(0, 500),
+            String(p.game_type || ''),
+            JSON.stringify(p.data ?? {}),
+            ts,
+            ts
+          )
+        }
+        setMeta(db, 'seeded_official', '1')
+      })
+    }
+  }
+}
+
+export function getDb(): DatabaseSync {
+  if (dbInstance) return dbInstance
+  ensureDataDirs()
+  const db = new DatabaseSync(DB_FILE)
+  initSchema(db)
+  migrateLegacyStoreJson(db)
+  seedDefaults(db)
+  dbInstance = db
+  return db
+}
+
+export function getSqliteStatus() {
+  const db = getDb()
+  const checkRow = db.prepare('PRAGMA quick_check').get() as Record<string, any> | undefined
+  const quickCheck = checkRow ? String(Object.values(checkRow)[0] || 'ok') : 'ok'
+  let sizeBytes = 0
+  try {
+    sizeBytes = fs.statSync(DB_FILE).size
+  } catch {
+    sizeBytes = 0
+  }
+  return {
+    mode: 'sqlite',
+    engine: 'node:sqlite',
+    file: path.basename(DB_FILE),
+    quickCheck,
+    sizeBytes,
+    counts: {
+      users: countTable(db, 'users'),
+      superusers: countTable(db, 'superusers'),
+      packs: countTable(db, 'packs'),
+      game_sessions: countTable(db, 'game_sessions'),
+      game_sounds: countTable(db, 'game_sounds'),
+    },
+  }
 }
 
 function signToken(payload: { id: string; role: 'user' | 'superuser'; email: string }): string {
@@ -146,15 +572,15 @@ function verifyToken(tokenRaw: string): AuthInfo | null {
   try {
     const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'))
     if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null
-    const s = getStore()
+    const db = getDb()
     if (parsed.role === 'superuser') {
-      const rec = s.superusers.find((u) => u.id === parsed.id)
+      const rec = db.prepare('SELECT * FROM superusers WHERE id = ?').get(String(parsed.id)) as AuthRecord | undefined
       if (!rec) return null
-      return { role: 'superuser', id: rec.id, email: rec.email, record: rec }
+      return { role: 'superuser', id: rec.id, email: rec.email, record: toPublicAuth(rec, '_superusers') }
     }
-    const rec = s.users.find((u) => u.id === parsed.id)
+    const rec = db.prepare('SELECT * FROM users WHERE id = ?').get(String(parsed.id)) as AuthRecord | undefined
     if (!rec) return null
-    return { role: 'user', id: rec.id, email: rec.email, record: rec }
+    return { role: 'user', id: rec.id, email: rec.email, record: toPublicAuth(rec, 'users') }
   } catch {
     return null
   }
@@ -162,130 +588,6 @@ function verifyToken(tokenRaw: string): AuthInfo | null {
 
 export function verifyLocalAuthToken(token: string): 'superuser' | 'user' | null {
   return verifyToken(token)?.role ?? null
-}
-
-function stripSecrets(rec: AuthRecord): Record<string, any> {
-  const { passwordHash: _h, passwordSalt: _s, ...safe } = rec
-  return safe
-}
-
-function loadOfficialPacks(): any[] {
-  const candidates = [
-    path.join(__dirname, 'scripts', 'generated', 'official-packs.cjs'),
-    path.join(process.cwd(), 'scripts', 'generated', 'official-packs.cjs'),
-  ]
-  for (const file of candidates) {
-    if (fs.existsSync(file)) {
-      try {
-        const mod = require(file)
-        if (Array.isArray(mod?.OFFICIAL_PACKS)) return mod.OFFICIAL_PACKS
-      } catch (e) {
-        console.warn('[store] Failed loading official packs bundle:', e)
-      }
-    }
-  }
-  return []
-}
-
-function loadUnoRules() {
-  if (unoRulesCache) return unoRulesCache
-  const file = path.join(__dirname, 'pb', 'pb_hooks', 'uno-flex-rules.cjs')
-  if (fs.existsSync(file)) unoRulesCache = require(file)
-  return unoRulesCache
-}
-
-function loadDealRules() {
-  if (dealRulesCache) return dealRulesCache
-  const file = path.join(__dirname, 'pb', 'pb_hooks', 'kinnistu-deal-rules.cjs')
-  if (fs.existsSync(file)) dealRulesCache = require(file)
-  return dealRulesCache
-}
-
-function persistStore(s: StoreData) {
-  ensureDataDirs()
-  const tmp = `${STORE_FILE}.${process.pid}.tmp`
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2), 'utf8')
-  fs.renameSync(tmp, STORE_FILE)
-}
-
-function getStore(): StoreData {
-  if (store) return store
-  ensureDataDirs()
-  if (fs.existsSync(STORE_FILE)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'))
-      store = {
-        version: 1,
-        users: Array.isArray(parsed.users) ? parsed.users : [],
-        superusers: Array.isArray(parsed.superusers) ? parsed.superusers : [],
-        packs: Array.isArray(parsed.packs) ? parsed.packs : [],
-        game_sessions: Array.isArray(parsed.game_sessions) ? parsed.game_sessions : [],
-        game_sounds: Array.isArray(parsed.game_sounds) ? parsed.game_sounds : [],
-        seededOfficial: Boolean(parsed.seededOfficial),
-      }
-    } catch (e) {
-      console.warn('[store] Could not parse store.json, starting fresh:', e)
-      store = null
-    }
-  }
-  if (!store) {
-    store = {
-      version: 1,
-      users: [],
-      superusers: [],
-      packs: [],
-      game_sessions: [],
-      game_sounds: [],
-      seededOfficial: false,
-    }
-  }
-
-  // Optional env-configured initial superuser for automated Docker deployments
-  const envEmail = String(process.env.PB_ADMIN_EMAIL || '').trim().toLowerCase()
-  const envPassword = String(process.env.PB_ADMIN_PASSWORD || '')
-  if (store.superusers.length === 0 && envEmail && envPassword.length >= 10) {
-    const { hash, salt } = hashPassword(envPassword)
-    const ts = nowIso()
-    store.superusers.push({
-      id: genId(),
-      collectionId: COLLECTION_IDS._superusers,
-      collectionName: '_superusers',
-      email: envEmail,
-      name: 'Admin',
-      passwordHash: hash,
-      passwordSalt: salt,
-      created: ts,
-      updated: ts,
-    })
-  }
-
-  // Auto-seed official packs once on first boot
-  if (!store.seededOfficial && store.packs.length === 0) {
-    const official = loadOfficialPacks()
-    if (official.length > 0) {
-      const ts = nowIso()
-      for (const p of official) {
-        store.packs.push({
-          id: genId(),
-          collectionId: COLLECTION_IDS.packs,
-          collectionName: 'packs',
-          name: String(p.name || 'Pack').slice(0, 120),
-          description: String(p.description || '').slice(0, 500),
-          game_type: String(p.game_type || ''),
-          data: p.data ?? {},
-          is_official: true,
-          is_public: true,
-          owner: '',
-          created: ts,
-          updated: ts,
-        })
-      }
-      store.seededOfficial = true
-    }
-  }
-
-  persistStore(store)
-  return store
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown) {
@@ -320,7 +622,6 @@ async function readRawBody(req: http.IncomingMessage, maxBytes = MAX_UPLOAD_BYTE
 
 async function readJsonBody(req: http.IncomingMessage): Promise<any> {
   if ((req as any).body && typeof (req as any).body === 'object' && Object.keys((req as any).body).length >= 0) {
-    // Express json middleware may already have parsed the body
     if ((req as any).readableEnded || (req as any)._body) return (req as any).body
   }
   const raw = await readRawBody(req, 10 * 1024 * 1024)
@@ -328,7 +629,10 @@ async function readJsonBody(req: http.IncomingMessage): Promise<any> {
   return JSON.parse(raw.toString('utf8'))
 }
 
-function parseMultipart(body: Buffer, contentType: string): { fields: Record<string, string>; files: Record<string, { filename: string; contentType: string; data: Buffer }> } {
+function parseMultipart(
+  body: Buffer,
+  contentType: string
+): { fields: Record<string, string>; files: Record<string, { filename: string; contentType: string; data: Buffer }> } {
   const fields: Record<string, string> = {}
   const files: Record<string, { filename: string; contentType: string; data: Buffer }> = {}
   const m = contentType.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i)
@@ -392,16 +696,26 @@ function broadcastEvent(collection: string, action: 'create' | 'update' | 'delet
 function applySimpleFilter(items: BaseRecord[], filterStr: string): BaseRecord[] {
   const f = filterStr.trim()
   if (!f) return items
-  // Support basic PocketBase equality filters joined by && or ||
   const orGroups = f.split(/\s*\|\|\s*/)
   return items.filter((item) =>
     orGroups.some((group) => {
       const andParts = group.split(/\s*&&\s*/)
       return andParts.every((expr) => {
-        const eqMatch = expr.trim().match(/^([a-zA-Z0-9_]+)\s*(=|!=)\s*(?:"([^"]*)"|'([^']*)'|(true|false|\d+(?:\.\d+)?))$/)
+        const eqMatch = expr
+          .trim()
+          .match(/^([a-zA-Z0-9_]+)\s*(=|!=)\s*(?:"([^"]*)"|'([^']*)'|(true|false|\d+(?:\.\d+)?))$/)
         if (!eqMatch) return true
         const [, field, op, dq, sq, rawLit] = eqMatch
-        const target = dq !== undefined ? dq : sq !== undefined ? sq : rawLit === 'true' ? true : rawLit === 'false' ? false : Number(rawLit)
+        const target =
+          dq !== undefined
+            ? dq
+            : sq !== undefined
+            ? sq
+            : rawLit === 'true'
+            ? true
+            : rawLit === 'false'
+            ? false
+            : Number(rawLit)
         const val = item[field]
         if (op === '=') {
           return String(val ?? '') === String(target) || val === target
@@ -412,20 +726,19 @@ function applySimpleFilter(items: BaseRecord[], filterStr: string): BaseRecord[]
   )
 }
 
-function applySort(items: BaseRecord[], sortStr: string): BaseRecord[] {
-  const s = sortStr.trim()
-  if (!s) return items
-  const fields = s.split(',').map((f) => f.trim()).filter(Boolean)
-  return [...items].sort((a, b) => {
-    for (const f of fields) {
-      const desc = f.startsWith('-')
-      const key = desc ? f.slice(1) : f
-      const av = String(a[key] ?? '')
-      const bv = String(b[key] ?? '')
-      if (av !== bv) return desc ? bv.localeCompare(av) : av.localeCompare(bv)
-    }
-    return 0
-  })
+function buildOrderBySql(collection: string, sortStr: string): string {
+  const allowed = ALLOWED_SORT_FIELDS[collection]
+  if (!allowed || !sortStr.trim()) return ''
+  const clauses: string[] = []
+  for (const raw of sortStr.split(',')) {
+    const f = raw.trim()
+    if (!f) continue
+    const desc = f.startsWith('-')
+    const key = desc ? f.slice(1) : f
+    if (!allowed.has(key)) continue
+    clauses.push(`${key} ${desc ? 'DESC' : 'ASC'}`)
+  }
+  return clauses.length ? ` ORDER BY ${clauses.join(', ')}` : ''
 }
 
 function canReadPack(pack: BaseRecord, auth: AuthInfo | null): boolean {
@@ -458,12 +771,56 @@ function audioMime(filename: string): string {
   return 'application/octet-stream'
 }
 
-function pruneOldSessions(s: StoreData) {
-  // Keep latest 500 sessions so store.json stays compact over long deployments
-  if (s.game_sessions.length > 500) {
-    s.game_sessions.sort((a, b) => String(b.updated).localeCompare(String(a.updated)))
-    s.game_sessions = s.game_sessions.slice(0, 500)
+function resolveSoundPath(rawName: string): string | null {
+  const baseDir = path.resolve(SOUNDS_DIR)
+  let decoded = rawName
+  try {
+    decoded = decodeURIComponent(rawName)
+  } catch {
+    return null
   }
+  const safeName = path.basename(decoded)
+  if (!safeName || safeName === '.' || safeName === '..') return null
+  const fullPath = path.resolve(baseDir, safeName)
+  if (!fullPath.startsWith(baseDir + path.sep)) return null
+  return fullPath
+}
+
+function pruneOldSessions(db: DatabaseSync) {
+  const cnt = countTable(db, 'game_sessions')
+  if (cnt <= MAX_SESSIONS) return
+  db.prepare(
+    `DELETE FROM game_sessions
+     WHERE id NOT IN (SELECT id FROM game_sessions ORDER BY updated DESC LIMIT ?)`
+  ).run(MAX_SESSIONS)
+}
+
+function fetchCollectionRows(
+  db: DatabaseSync,
+  collection: 'packs' | 'game_sessions' | 'game_sounds',
+  sortStr: string,
+  auth: AuthInfo | null
+): BaseRecord[] {
+  const orderSql = buildOrderBySql(collection, sortStr)
+  if (collection === 'packs') {
+    if (auth?.role === 'superuser') {
+      return db.prepare(`SELECT * FROM packs${orderSql}`).all().map(rowToPack)
+    }
+    if (auth) {
+      return db
+        .prepare(`SELECT * FROM packs WHERE is_official = 1 OR is_public = 1 OR owner = ?${orderSql}`)
+        .all(auth.id)
+        .map(rowToPack)
+    }
+    return db
+      .prepare(`SELECT * FROM packs WHERE is_official = 1 OR is_public = 1${orderSql}`)
+      .all()
+      .map(rowToPack)
+  }
+  if (collection === 'game_sessions') {
+    return db.prepare(`SELECT * FROM game_sessions${orderSql}`).all().map(rowToSession)
+  }
+  return db.prepare(`SELECT * FROM game_sounds${orderSql}`).all().map(rowToSound)
 }
 
 export async function handleLocalPbRequest(
@@ -473,24 +830,27 @@ export async function handleLocalPbRequest(
 ): Promise<void> {
   const method = (req.method || 'GET').toUpperCase()
   const fullUrl = new URL(rawUrl || req.url || '/', 'http://localhost')
-  // Strip optional /pb prefix
   let pathname = fullUrl.pathname
   const pbIdx = pathname.indexOf('/pb/')
   if (pbIdx !== -1) pathname = pathname.slice(pbIdx + 3)
   else if (pathname === '/pb') pathname = '/'
 
   const auth = verifyToken(String(req.headers.authorization || ''))
-  const s = getStore()
+  const db = getDb()
 
   try {
-    // Health
+    // Health & SQLite status
     if (pathname === '/api/health') {
-      return sendJson(res, 200, { code: 200, message: 'API is healthy.', data: { mode: 'embedded' } })
+      return sendJson(res, 200, { code: 200, message: 'API is healthy.', data: { mode: 'sqlite', engine: 'node:sqlite' } })
+    }
+    if (pathname === '/api/sqlite/status' && method === 'GET') {
+      if (!auth || auth.role !== 'superuser') return sendError(res, 403, 'Ainult administraatorile')
+      return sendJson(res, 200, getSqliteStatus())
     }
 
-    // First-run admin setup
+    // First-run admin setup (atomic transaction)
     if (pathname === '/api/admin-setup/status' && method === 'GET') {
-      return sendJson(res, 200, { needsSetup: s.superusers.length === 0, mode: 'embedded' })
+      return sendJson(res, 200, { needsSetup: countTable(db, 'superusers') === 0, mode: 'sqlite' })
     }
     if (pathname === '/api/admin-setup' && method === 'POST') {
       const body = await readJsonBody(req)
@@ -502,27 +862,21 @@ export async function handleLocalPbRequest(
       if (password.length < 10) {
         return sendError(res, 400, 'Parool peab olema vähemalt 10 märki')
       }
-      if (s.superusers.length > 0) {
-        return sendError(res, 403, 'Administraator on juba loodud')
-      }
       const { hash, salt } = hashPassword(password)
       const ts = nowIso()
-      s.superusers.push({
-        id: genId(),
-        collectionId: COLLECTION_IDS._superusers,
-        collectionName: '_superusers',
-        email,
-        name: 'Admin',
-        passwordHash: hash,
-        passwordSalt: salt,
-        created: ts,
-        updated: ts,
+      const created = runInTransaction(db, () => {
+        if (countTable(db, 'superusers') > 0) return false
+        db.prepare(
+          `INSERT INTO superusers (id, email, name, avatar, password_hash, password_salt, created, updated)
+           VALUES (?, ?, 'Admin', '', ?, ?, ?, ?)`
+        ).run(genId(), email, hash, salt, ts, ts)
+        return true
       })
-      persistStore(s)
+      if (!created) return sendError(res, 403, 'Administraator on juba loodud')
       return sendJson(res, 200, { ok: true })
     }
 
-    // Realtime SSE (PocketBase protocol)
+    // Realtime SSE
     if (pathname === '/api/realtime' && method === 'GET') {
       const clientId = genId(20)
       res.writeHead(200, {
@@ -533,7 +887,11 @@ export async function handleLocalPbRequest(
       })
       res.write(`event:PB_CONNECT\ndata:${JSON.stringify({ clientId })}\n\n`)
       const heartbeat = setInterval(() => {
-        try { res.write(': ping\n\n') } catch { /* ignore */ }
+        try {
+          res.write(': ping\n\n')
+        } catch {
+          /* ignore */
+        }
       }, 25000)
       sseClients.set(clientId, { id: clientId, res, topics: new Set(), heartbeat })
       req.on('close', () => {
@@ -555,106 +913,170 @@ export async function handleLocalPbRequest(
       return
     }
 
-    // Server-authoritative Kinnistu Deal endpoints
+    // Server-authoritative Kinnistu Deal endpoints (atomic SQLite transactions)
     const dealMatch = pathname.match(/^\/api\/kinnistu-deal\/([^/]+)\/(tick|action|heartbeat)$/)
     if (dealMatch && method === 'POST') {
       const [, sessionId, action] = dealMatch
-      const rec = s.game_sessions.find((r) => r.id === sessionId)
-      if (!rec || rec.game_type !== 'kinnistu_deal' || (action !== 'heartbeat' && rec.status === 'finished')) {
-        return sendError(res, 400, 'Vale või lõpetatud sessioon')
-      }
       if (action === 'heartbeat') {
-        rec.state = { ...(rec.state || {}), hostBeat: Date.now() }
-        rec.updated = nowIso()
-        persistStore(s)
+        const updated = runInTransaction(db, () => {
+          const row = db.prepare('SELECT * FROM game_sessions WHERE id = ?').get(sessionId) as any
+          if (!row || row.game_type !== 'kinnistu_deal') return false
+          const state = { ...safeJsonParse(row.state, {}), hostBeat: Date.now() }
+          db.prepare('UPDATE game_sessions SET state = ?, updated = ? WHERE id = ?').run(
+            JSON.stringify(state),
+            nowIso(),
+            sessionId
+          )
+          return true
+        })
+        if (!updated) return sendError(res, 400, 'Vale või lõpetatud sessioon')
         return sendJson(res, 200, { ok: true })
       }
       const rules = loadDealRules()
       if (!rules) return sendError(res, 500, 'Kinnistu Deal reeglimoodul puudub (käivita npm run build:rules)')
       if (action === 'tick') {
-        const current = rec.state || {}
-        const next = rules.tickTurnEnd(current, Date.now())
-        const changed = next !== current
-        if (changed) {
-          next.hostBeat = Date.now()
-          rec.state = next
-          rec.updated = nowIso()
-          persistStore(s)
-          broadcastEvent('game_sessions', 'update', rec)
-        }
-        return sendJson(res, 200, { changed, state: changed ? next : null })
+        const outcome = runInTransaction(db, () => {
+          const row = db.prepare('SELECT * FROM game_sessions WHERE id = ?').get(sessionId) as any
+          if (!row || row.game_type !== 'kinnistu_deal' || row.status === 'finished') return { error: true as const }
+          const rec = rowToSession(row)
+          const current = rec.state || {}
+          const next = rules.tickTurnEnd(current, Date.now())
+          const changed = next !== current
+          if (changed) {
+            next.hostBeat = Date.now()
+            rec.state = next
+            rec.updated = nowIso()
+            db.prepare('UPDATE game_sessions SET state = ?, updated = ? WHERE id = ?').run(
+              JSON.stringify(next),
+              rec.updated,
+              sessionId
+            )
+          }
+          return { error: false as const, changed, next: changed ? next : null, rec }
+        })
+        if (outcome.error) return sendError(res, 400, 'Vale või lõpetatud sessioon')
+        if (outcome.changed) broadcastEvent('game_sessions', 'update', outcome.rec)
+        return sendJson(res, 200, { changed: outcome.changed, state: outcome.next })
       }
       const body = await readJsonBody(req)
-      if (!body || typeof body.token !== 'string' || typeof body.requestId !== 'string' || !body.requestId.length || body.requestId.length > 100 || !body.command) {
+      if (
+        !body ||
+        typeof body.token !== 'string' ||
+        typeof body.requestId !== 'string' ||
+        !body.requestId.length ||
+        body.requestId.length > 100 ||
+        !body.command
+      ) {
         return sendError(res, 400, 'Puudulik mängukäik')
       }
-      const current = rec.state || {}
-      let next: any
-      try {
-        next = rules.applyDealCommand(current, body.token, body.command, body.requestId)
-      } catch (err: any) {
-        return sendError(res, 400, String(err?.message || err))
-      }
-      if (next !== current) {
-        rec.state = next
-        rec.updated = nowIso()
-        persistStore(s)
-        broadcastEvent('game_sessions', 'update', rec)
-      }
-      return sendJson(res, 200, { state: next })
+      let ruleError: string | null = null
+      const outcome = runInTransaction(db, () => {
+        const row = db.prepare('SELECT * FROM game_sessions WHERE id = ?').get(sessionId) as any
+        if (!row || row.game_type !== 'kinnistu_deal' || row.status === 'finished') return { invalid: true as const }
+        const rec = rowToSession(row)
+        const current = rec.state || {}
+        let next: any
+        try {
+          next = rules.applyDealCommand(current, body.token, body.command, body.requestId)
+        } catch (err: any) {
+          ruleError = String(err?.message || err)
+          return { invalid: false as const, changed: false, rec, next: null }
+        }
+        const changed = next !== current
+        if (changed) {
+          rec.state = next
+          rec.updated = nowIso()
+          db.prepare('UPDATE game_sessions SET state = ?, updated = ? WHERE id = ?').run(
+            JSON.stringify(next),
+            rec.updated,
+            sessionId
+          )
+        }
+        return { invalid: false as const, changed, rec, next }
+      })
+      if (outcome.invalid) return sendError(res, 400, 'Vale või lõpetatud sessioon')
+      if (ruleError) return sendError(res, 400, ruleError)
+      if (outcome.changed) broadcastEvent('game_sessions', 'update', outcome.rec)
+      return sendJson(res, 200, { state: outcome.next })
     }
 
-    // Server-authoritative Uno Flex endpoints
+    // Server-authoritative Uno Flex endpoints (atomic SQLite transactions)
     const unoMatch = pathname.match(/^\/api\/uno-flex\/([^/]+)\/(action|heartbeat)$/)
     if (unoMatch && method === 'POST') {
       const [, sessionId, action] = unoMatch
-      const rec = s.game_sessions.find((r) => r.id === sessionId)
-      if (!rec || rec.game_type !== 'uno_flex') {
-        return sendError(res, 400, 'Vale mängutüüp või sessioon')
-      }
       const body = await readJsonBody(req)
       if (action === 'heartbeat') {
-        if (!body || body.token !== rec.state?.hostToken) {
-          return sendError(res, 400, 'Vale mängujuhi link')
-        }
-        rec.state = { ...(rec.state || {}), hostBeat: Date.now() }
-        rec.updated = nowIso()
-        persistStore(s)
+        const resBeat = runInTransaction(db, () => {
+          const row = db.prepare('SELECT * FROM game_sessions WHERE id = ?').get(sessionId) as any
+          if (!row || row.game_type !== 'uno_flex') return 'invalid' as const
+          const state = safeJsonParse(row.state, {})
+          if (!body || body.token !== state?.hostToken) return 'bad_token' as const
+          state.hostBeat = Date.now()
+          db.prepare('UPDATE game_sessions SET state = ?, updated = ? WHERE id = ?').run(
+            JSON.stringify(state),
+            nowIso(),
+            sessionId
+          )
+          return 'ok' as const
+        })
+        if (resBeat === 'invalid') return sendError(res, 400, 'Vale mängutüüp või sessioon')
+        if (resBeat === 'bad_token') return sendError(res, 400, 'Vale mängujuhi link')
         return sendJson(res, 200, { ok: true })
       }
-      if (rec.status === 'finished') return sendError(res, 400, 'Sessioon on lõpetatud')
       const rules = loadUnoRules()
       if (!rules) return sendError(res, 500, 'UNO Flex reeglimoodul puudub (käivita npm run build:rules)')
-      if (!body || typeof body.token !== 'string' || typeof body.requestId !== 'string' || !body.requestId.length || body.requestId.length > 100 || !body.command) {
+      if (
+        !body ||
+        typeof body.token !== 'string' ||
+        typeof body.requestId !== 'string' ||
+        !body.requestId.length ||
+        body.requestId.length > 100 ||
+        !body.command
+      ) {
         return sendError(res, 400, 'Puudulik mängukäik')
       }
-      const current = rec.state || {}
-      let next: any
-      try {
-        next = rules.applyFlex(current, body.token, body.command, body.requestId)
-      } catch (err: any) {
-        return sendError(res, 400, String(err?.message || err))
-      }
-      if (next.revision !== current.revision) {
-        rec.state = next
-        rec.updated = nowIso()
-        persistStore(s)
-        broadcastEvent('game_sessions', 'update', rec)
-      }
-      return sendJson(res, 200, { ok: true, revision: next.revision })
+      let ruleError: string | null = null
+      const outcome = runInTransaction(db, () => {
+        const row = db.prepare('SELECT * FROM game_sessions WHERE id = ?').get(sessionId) as any
+        if (!row || row.game_type !== 'uno_flex') return { status: 'invalid' as const }
+        if (row.status === 'finished') return { status: 'finished' as const }
+        const rec = rowToSession(row)
+        const current = rec.state || {}
+        let next: any
+        try {
+          next = rules.applyFlex(current, body.token, body.command, body.requestId)
+        } catch (err: any) {
+          ruleError = String(err?.message || err)
+          return { status: 'err' as const }
+        }
+        const changed = next.revision !== current.revision
+        if (changed) {
+          rec.state = next
+          rec.updated = nowIso()
+          db.prepare('UPDATE game_sessions SET state = ?, updated = ? WHERE id = ?').run(
+            JSON.stringify(next),
+            rec.updated,
+            sessionId
+          )
+        }
+        return { status: 'ok' as const, changed, rec, revision: next.revision }
+      })
+      if (outcome.status === 'invalid') return sendError(res, 400, 'Vale mängutüüp või sessioon')
+      if (outcome.status === 'finished') return sendError(res, 400, 'Sessioon on lõpetatud')
+      if (ruleError) return sendError(res, 400, ruleError)
+      if (outcome.status === 'ok' && outcome.changed) broadcastEvent('game_sessions', 'update', outcome.rec)
+      return sendJson(res, 200, { ok: true, revision: outcome.status === 'ok' ? outcome.revision : undefined })
     }
 
-    // Serve uploaded sound files
+    // Serve uploaded sound files (strict path confinement)
     const fileMatch = pathname.match(/^\/api\/files\/game_sounds\/([^/]+)\/([^/]+)$/)
     if (fileMatch && method === 'GET') {
-      const [, _recId, rawName] = fileMatch
-      const safeName = path.basename(decodeURIComponent(rawName))
-      const fullPath = path.join(SOUNDS_DIR, safeName)
-      if (!fullPath.startsWith(SOUNDS_DIR) || !fs.existsSync(fullPath)) {
+      const fullPath = resolveSoundPath(fileMatch[2])
+      if (!fullPath || !fs.existsSync(fullPath)) {
         return sendError(res, 404, 'Faili ei leitud')
       }
       res.statusCode = 200
-      res.setHeader('Content-Type', audioMime(safeName))
+      res.setHeader('Content-Type', audioMime(fullPath))
       res.setHeader('Cache-Control', 'public, max-age=86400')
       fs.createReadStream(fullPath).pipe(res)
       return
@@ -664,29 +1086,30 @@ export async function handleLocalPbRequest(
     const authMatch = pathname.match(/^\/api\/collections\/(users|_superusers|superusers)\/(auth-with-password|auth-refresh)$/)
     if (authMatch && method === 'POST') {
       const isSuper = authMatch[1] !== 'users'
+      const table = isSuper ? 'superusers' : 'users'
+      const colName: 'users' | '_superusers' = isSuper ? '_superusers' : 'users'
       const op = authMatch[2]
-      const list = isSuper ? s.superusers : s.users
 
       if (op === 'auth-refresh') {
         if (!auth || (isSuper ? auth.role !== 'superuser' : auth.role !== 'user')) {
           return sendError(res, 401, 'Sessioon ei kehti')
         }
         const token = signToken({ id: auth.id, role: auth.role, email: auth.email })
-        return sendJson(res, 200, { token, record: stripSecrets(auth.record) })
+        return sendJson(res, 200, { token, record: auth.record })
       }
 
       const body = await readJsonBody(req)
       const identity = String(body?.identity || body?.email || '').trim().toLowerCase()
       const password = String(body?.password || '')
-      if (isSuper && s.superusers.length === 0) {
+      if (isSuper && countTable(db, 'superusers') === 0) {
         return sendError(res, 400, 'Administraatori kontot pole veel loodud', { needsSetup: true })
       }
-      const rec = list.find((u) => u.email.toLowerCase() === identity)
-      if (!rec || !verifyPassword(password, rec.passwordHash, rec.passwordSalt)) {
+      const rec = db.prepare(`SELECT * FROM ${table} WHERE email = ?`).get(identity) as AuthRecord | undefined
+      if (!rec || !verifyPassword(password, rec.password_hash, rec.password_salt)) {
         return sendError(res, 400, 'Vale e-post või parool')
       }
       const token = signToken({ id: rec.id, role: isSuper ? 'superuser' : 'user', email: rec.email })
-      return sendJson(res, 200, { token, record: stripSecrets(rec) })
+      return sendJson(res, 200, { token, record: toPublicAuth(rec, colName) })
     }
 
     // User registration
@@ -705,25 +1128,28 @@ export async function handleLocalPbRequest(
       if (password !== passwordConfirm) {
         return sendError(res, 400, 'Paroolid ei kattu')
       }
-      if (s.users.some((u) => u.email.toLowerCase() === email)) {
+      const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email)
+      if (exists) {
         return sendError(res, 400, 'See e-post on juba registreeritud')
       }
       const { hash, salt } = hashPassword(password)
       const ts = nowIso()
-      const rec: AuthRecord = {
-        id: genId(),
+      const id = genId()
+      const finalName = name || email.split('@')[0]
+      db.prepare(
+        `INSERT INTO users (id, email, name, avatar, password_hash, password_salt, created, updated)
+         VALUES (?, ?, ?, '', ?, ?, ?, ?)`
+      ).run(id, email, finalName, hash, salt, ts, ts)
+      return sendJson(res, 200, {
+        id,
         collectionId: COLLECTION_IDS.users,
         collectionName: 'users',
         email,
-        name: name || email.split('@')[0],
-        passwordHash: hash,
-        passwordSalt: salt,
+        name: finalName,
+        avatar: '',
         created: ts,
         updated: ts,
-      }
-      s.users.push(rec)
-      persistStore(s)
-      return sendJson(res, 200, stripSecrets(rec))
+      })
     }
 
     // Superuser password change
@@ -734,51 +1160,50 @@ export async function handleLocalPbRequest(
         return sendError(res, 403, 'Õigused puuduvad')
       }
       const body = await readJsonBody(req)
-      const rec = s.superusers.find((u) => u.id === targetId)
+      const rec = db.prepare('SELECT * FROM superusers WHERE id = ?').get(targetId) as AuthRecord | undefined
       if (!rec) return sendError(res, 404, 'Kasutajat ei leitud')
       const oldPw = String(body?.oldPassword || '')
       const newPw = String(body?.password || '')
-      if (!verifyPassword(oldPw, rec.passwordHash, rec.passwordSalt)) {
+      if (!verifyPassword(oldPw, rec.password_hash, rec.password_salt)) {
         return sendError(res, 400, 'Praegune parool on vale')
       }
       if (newPw.length < 10) {
         return sendError(res, 400, 'Uus parool peab olema vähemalt 10 märki')
       }
       const { hash, salt } = hashPassword(newPw)
-      rec.passwordHash = hash
-      rec.passwordSalt = salt
-      rec.updated = nowIso()
-      persistStore(s)
-      return sendJson(res, 200, stripSecrets(rec))
+      const ts = nowIso()
+      db.prepare('UPDATE superusers SET password_hash = ?, password_salt = ?, updated = ? WHERE id = ?').run(
+        hash,
+        salt,
+        ts,
+        targetId
+      )
+      return sendJson(res, 200, toPublicAuth({ ...rec, updated: ts }, '_superusers'))
     }
 
     // Collection CRUD: packs, game_sessions, game_sounds
     const colMatch = pathname.match(/^\/api\/collections\/(packs|game_sessions|game_sounds)\/records(?:\/([^/]+))?$/)
     if (colMatch) {
-      const [, collection, recordId] = colMatch
-      const list = s[collection as 'packs' | 'game_sessions' | 'game_sounds']
+      const [, collectionRaw, recordId] = colMatch
+      const collection = collectionRaw as 'packs' | 'game_sessions' | 'game_sounds'
 
       if (method === 'GET' && !recordId) {
-        let items = [...list]
-        if (collection === 'packs') {
-          items = items.filter((p) => canReadPack(p, auth))
-        }
+        const sort = fullUrl.searchParams.get('sort') || ''
+        let items = fetchCollectionRows(db, collection, sort, auth)
         const filter = fullUrl.searchParams.get('filter') || ''
         if (filter) items = applySimpleFilter(items, filter)
-        const sort = fullUrl.searchParams.get('sort') || ''
-        if (sort) items = applySort(items, sort)
         const page = Math.max(1, Number(fullUrl.searchParams.get('page') || 1))
         const perPage = Math.max(1, Math.min(500, Number(fullUrl.searchParams.get('perPage') || 30)))
         const totalItems = items.length
         const totalPages = Math.max(1, Math.ceil(totalItems / perPage))
         const start = (page - 1) * perPage
-        const slice = items.slice(start, start + perPage)
-        return sendJson(res, 200, { page, perPage, totalItems, totalPages, items: slice })
+        return sendJson(res, 200, { page, perPage, totalItems, totalPages, items: items.slice(start, start + perPage) })
       }
 
       if (method === 'GET' && recordId) {
-        const rec = list.find((r) => r.id === recordId)
-        if (!rec) return sendError(res, 404, 'Kirjet ei leitud')
+        const row = db.prepare(`SELECT * FROM ${collection} WHERE id = ?`).get(recordId) as any
+        if (!row) return sendError(res, 404, 'Kirjet ei leitud')
+        const rec = collection === 'packs' ? rowToPack(row) : collection === 'game_sessions' ? rowToSession(row) : rowToSound(row)
         if (collection === 'packs' && !canReadPack(rec, auth)) return sendError(res, 404, 'Kirjet ei leitud')
         return sendJson(res, 200, rec)
       }
@@ -789,44 +1214,64 @@ export async function handleLocalPbRequest(
           if (!auth) return sendError(res, 401, 'Logi sisse, et pakki luua')
           const body = await readJsonBody(req)
           const isSuper = auth.role === 'superuser'
-          const rec: BaseRecord = {
-            id: genId(),
+          const name = String(body?.name || '').slice(0, 120)
+          const description = String(body?.description || '').slice(0, 500)
+          const gameType = String(body?.game_type || '')
+          if (!name || !gameType) return sendError(res, 400, 'Nimi ja mängutüüp on kohustuslikud')
+          const isOfficial = isSuper ? Boolean(body?.is_official) : false
+          const isPublic = Boolean(body?.is_public)
+          const owner = isSuper ? String(body?.owner || '') : auth.id
+          const id = genId()
+          const dataObj = body?.data ?? {}
+          db.prepare(
+            `INSERT INTO packs (id, name, description, game_type, data, is_official, is_public, owner, created, updated)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(id, name, description, gameType, JSON.stringify(dataObj), isOfficial ? 1 : 0, isPublic ? 1 : 0, owner, ts, ts)
+          return sendJson(res, 200, {
+            id,
             collectionId: COLLECTION_IDS.packs,
             collectionName: 'packs',
-            name: String(body?.name || '').slice(0, 120),
-            description: String(body?.description || '').slice(0, 500),
-            game_type: String(body?.game_type || ''),
-            data: body?.data ?? {},
-            is_official: isSuper ? Boolean(body?.is_official) : false,
-            is_public: isSuper ? Boolean(body?.is_public) : Boolean(body?.is_public),
-            owner: isSuper ? String(body?.owner || '') : auth.id,
+            name,
+            description,
+            game_type: gameType,
+            data: dataObj,
+            is_official: isOfficial,
+            is_public: isPublic,
+            owner,
             created: ts,
             updated: ts,
-          }
-          if (!rec.name || !rec.game_type) return sendError(res, 400, 'Nimi ja mängutüüp on kohustuslikud')
-          list.push(rec)
-          persistStore(s)
-          return sendJson(res, 200, rec)
+          })
         }
 
         if (collection === 'game_sessions') {
           const body = await readJsonBody(req)
+          const id = genId()
+          const code = String(body?.code || '').toUpperCase().slice(0, 16)
+          const gameType = String(body?.game_type || '')
+          const pack = body?.pack ? String(body.pack) : ''
+          const host = body?.host ? String(body.host) : ''
+          const stateObj = body?.state && typeof body.state === 'object' ? body.state : {}
+          const status = String(body?.status || 'playing')
+          runInTransaction(db, () => {
+            db.prepare(
+              `INSERT INTO game_sessions (id, code, game_type, pack, host, state, status, created, updated)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ).run(id, code, gameType, pack, host, JSON.stringify(stateObj), status, ts, ts)
+            pruneOldSessions(db)
+          })
           const rec: BaseRecord = {
-            id: genId(),
+            id,
             collectionId: COLLECTION_IDS.game_sessions,
             collectionName: 'game_sessions',
-            code: String(body?.code || '').toUpperCase().slice(0, 16),
-            game_type: String(body?.game_type || ''),
-            pack: body?.pack ? String(body.pack) : '',
-            host: body?.host ? String(body.host) : '',
-            state: body?.state && typeof body.state === 'object' ? body.state : {},
-            status: body?.status || 'playing',
+            code,
+            game_type: gameType,
+            pack,
+            host,
+            state: stateObj,
+            status,
             created: ts,
             updated: ts,
           }
-          list.push(rec)
-          pruneOldSessions(s)
-          persistStore(s)
           broadcastEvent('game_sessions', 'create', rec)
           return sendJson(res, 200, rec)
         }
@@ -841,30 +1286,33 @@ export async function handleLocalPbRequest(
             const file = files.file
             if (!key || !file) return sendError(res, 400, 'Puudub võti või fail')
             const safeName = `${key}_${Date.now()}${safeAudioExt(file.filename)}`
-            fs.writeFileSync(path.join(SOUNDS_DIR, safeName), file.data)
-            const rec: BaseRecord = {
-              id: genId(),
+            const dest = resolveSoundPath(safeName)
+            if (!dest) return sendError(res, 400, 'Vigane failinimi')
+            fs.writeFileSync(dest, file.data)
+            const id = genId()
+            db.prepare(
+              `INSERT INTO game_sounds (id, key, file, created, updated) VALUES (?, ?, ?, ?, ?)`
+            ).run(id, key, safeName, ts, ts)
+            return sendJson(res, 200, {
+              id,
               collectionId: COLLECTION_IDS.game_sounds,
               collectionName: 'game_sounds',
               key,
               file: safeName,
               created: ts,
               updated: ts,
-            }
-            list.push(rec)
-            persistStore(s)
-            return sendJson(res, 200, rec)
+            })
           }
           return sendError(res, 400, 'Oodati multipart/form-data faili')
         }
       }
 
       if (method === 'PATCH' && recordId) {
-        const idx = list.findIndex((r) => r.id === recordId)
-        if (idx === -1) return sendError(res, 404, 'Kirjet ei leitud')
-        const rec = list[idx]
+        const existingRow = db.prepare(`SELECT * FROM ${collection} WHERE id = ?`).get(recordId) as any
+        if (!existingRow) return sendError(res, 404, 'Kirjet ei leitud')
 
         if (collection === 'packs') {
+          const rec = rowToPack(existingRow)
           if (!canMutatePack(rec, auth)) return sendError(res, 403, 'Õigused puuduvad')
           const body = await readJsonBody(req)
           const isSuper = auth!.role === 'superuser'
@@ -875,29 +1323,56 @@ export async function handleLocalPbRequest(
           if (body.is_public !== undefined) rec.is_public = Boolean(body.is_public)
           if (isSuper && body.is_official !== undefined) rec.is_official = Boolean(body.is_official)
           rec.updated = nowIso()
-          persistStore(s)
+          db.prepare(
+            `UPDATE packs SET name = ?, description = ?, game_type = ?, data = ?, is_official = ?, is_public = ?, updated = ? WHERE id = ?`
+          ).run(
+            rec.name,
+            rec.description,
+            rec.game_type,
+            JSON.stringify(rec.data ?? {}),
+            rec.is_official ? 1 : 0,
+            rec.is_public ? 1 : 0,
+            rec.updated,
+            recordId
+          )
           return sendJson(res, 200, rec)
         }
 
         if (collection === 'game_sessions') {
           const body = await readJsonBody(req)
-          if (
-            (rec.game_type === 'uno_flex' || body?.game_type === 'uno_flex') &&
-            (body?.state != null || (body?.game_type != null && body.game_type !== 'uno_flex')) &&
-            auth?.role !== 'superuser'
-          ) {
-            return sendError(res, 400, 'Uno Flexi käigud tuleb saata mängu käiguteenusele')
-          }
-          if (body.state !== undefined && typeof body.state === 'object') rec.state = body.state
-          if (body.status !== undefined) rec.status = String(body.status)
-          rec.updated = nowIso()
-          persistStore(s)
+          let blockedUno = false
+          const rec = runInTransaction(db, () => {
+            const row = db.prepare('SELECT * FROM game_sessions WHERE id = ?').get(recordId) as any
+            if (!row) return null
+            const cur = rowToSession(row)
+            if (
+              (cur.game_type === 'uno_flex' || body?.game_type === 'uno_flex') &&
+              (body?.state != null || (body?.game_type != null && body.game_type !== 'uno_flex')) &&
+              auth?.role !== 'superuser'
+            ) {
+              blockedUno = true
+              return null
+            }
+            if (body.state !== undefined && typeof body.state === 'object') cur.state = body.state
+            if (body.status !== undefined) cur.status = String(body.status)
+            cur.updated = nowIso()
+            db.prepare('UPDATE game_sessions SET state = ?, status = ?, updated = ? WHERE id = ?').run(
+              JSON.stringify(cur.state ?? {}),
+              cur.status,
+              cur.updated,
+              recordId
+            )
+            return cur
+          })
+          if (blockedUno) return sendError(res, 400, 'Uno Flexi käigud tuleb saata mängu käiguteenusele')
+          if (!rec) return sendError(res, 404, 'Kirjet ei leitud')
           broadcastEvent('game_sessions', 'update', rec)
           return sendJson(res, 200, rec)
         }
 
         if (collection === 'game_sounds') {
           if (!auth || auth.role !== 'superuser') return sendError(res, 403, 'Ainult administraatorile')
+          const rec = rowToSound(existingRow)
           const ct = String(req.headers['content-type'] || '')
           if (ct.includes('multipart/form-data')) {
             const raw = await readRawBody(req, MAX_UPLOAD_BYTES)
@@ -905,17 +1380,24 @@ export async function handleLocalPbRequest(
             const key = String(fields.key || rec.key || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
             const file = files.file
             if (file) {
-              const oldFile = rec.file ? path.join(SOUNDS_DIR, path.basename(rec.file)) : ''
-              if (oldFile && oldFile.startsWith(SOUNDS_DIR) && fs.existsSync(oldFile)) {
-                try { fs.unlinkSync(oldFile) } catch { /* ignore */ }
+              const oldPath = rec.file ? resolveSoundPath(rec.file) : null
+              if (oldPath && fs.existsSync(oldPath)) {
+                try { fs.unlinkSync(oldPath) } catch { /* ignore */ }
               }
               const safeName = `${key}_${Date.now()}${safeAudioExt(file.filename)}`
-              fs.writeFileSync(path.join(SOUNDS_DIR, safeName), file.data)
+              const dest = resolveSoundPath(safeName)
+              if (!dest) return sendError(res, 400, 'Vigane failinimi')
+              fs.writeFileSync(dest, file.data)
               rec.file = safeName
             }
             rec.key = key
             rec.updated = nowIso()
-            persistStore(s)
+            db.prepare('UPDATE game_sounds SET key = ?, file = ?, updated = ? WHERE id = ?').run(
+              rec.key,
+              rec.file,
+              rec.updated,
+              recordId
+            )
             return sendJson(res, 200, rec)
           }
           return sendError(res, 400, 'Oodati multipart/form-data faili')
@@ -923,21 +1405,20 @@ export async function handleLocalPbRequest(
       }
 
       if (method === 'DELETE' && recordId) {
-        const idx = list.findIndex((r) => r.id === recordId)
-        if (idx === -1) return sendError(res, 404, 'Kirjet ei leitud')
-        const rec = list[idx]
+        const existingRow = db.prepare(`SELECT * FROM ${collection} WHERE id = ?`).get(recordId) as any
+        if (!existingRow) return sendError(res, 404, 'Kirjet ei leitud')
+        const rec = collection === 'packs' ? rowToPack(existingRow) : collection === 'game_sessions' ? rowToSession(existingRow) : rowToSound(existingRow)
 
         if (collection === 'packs') {
           if (!canMutatePack(rec, auth)) return sendError(res, 403, 'Õigused puuduvad')
         } else if (collection === 'game_sounds') {
           if (!auth || auth.role !== 'superuser') return sendError(res, 403, 'Ainult administraatorile')
-          const oldFile = rec.file ? path.join(SOUNDS_DIR, path.basename(rec.file)) : ''
-          if (oldFile && oldFile.startsWith(SOUNDS_DIR) && fs.existsSync(oldFile)) {
-            try { fs.unlinkSync(oldFile) } catch { /* ignore */ }
+          const oldPath = rec.file ? resolveSoundPath(rec.file) : null
+          if (oldPath && fs.existsSync(oldPath)) {
+            try { fs.unlinkSync(oldPath) } catch { /* ignore */ }
           }
         }
-        list.splice(idx, 1)
-        persistStore(s)
+        db.prepare(`DELETE FROM ${collection} WHERE id = ?`).run(recordId)
         if (collection === 'game_sessions') broadcastEvent('game_sessions', 'delete', rec)
         res.statusCode = 204
         res.end()
@@ -950,7 +1431,7 @@ export async function handleLocalPbRequest(
     if (err?.message === 'PAYLOAD_TOO_LARGE') {
       return sendError(res, 413, 'Fail on liiga suur (max 15 MB)')
     }
-    console.error('[store] Error handling request:', pathname, err)
+    console.error('[sqlite] Error handling request:', pathname, err)
     return sendError(res, 500, 'Sisemine andmebaasi viga')
   }
 }

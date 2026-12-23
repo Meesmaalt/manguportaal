@@ -2,7 +2,6 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { createProxyMiddleware } from 'http-proxy-middleware';
 import { generateQuizWithGemini } from './frontend/src/server/aiQuizHandler.ts';
 import { translatePackWithGemini } from './frontend/src/server/aiTranslateHandler.ts';
 import { listAvailableGeminiModels } from './frontend/src/server/aiModelsHandler.ts';
@@ -20,7 +19,6 @@ const envBasePath =
   !rawBasePath || rawBasePath === '/' || rawBasePath === './'
     ? ''
     : ('/' + rawBasePath).replace(/\/+/g, '/').replace(/\/$/, '');
-const externalPbUrl = process.env.PB_INTERNAL_URL || '';
 const explicitPbPublicUrl = (process.env.PB_PUBLIC_URL || '').trim();
 const distDir = path.join(__dirname, 'dist');
 const distDirPrefix = distDir + path.sep;
@@ -110,38 +108,15 @@ function resolveDistFile(relPath: string): string | null {
 
 const KNOWN_ASSET_ROOTS = ['/assets/', '/images/', '/sounds/'];
 
-// Use built-in self-hosted store by default; proxy to external PocketBase only when PB_INTERNAL_URL is set.
-const pbHandler: express.RequestHandler = externalPbUrl
-  ? createProxyMiddleware({
-      target: externalPbUrl,
-      changeOrigin: true,
-      ws: true,
-      pathRewrite: (p) => {
-        if (envBasePath && p.startsWith(`${envBasePath}/pb`)) {
-          return p.replace(`${envBasePath}/pb`, '');
-        }
-        if (p.startsWith('/pb')) {
-          return p.replace('/pb', '');
-        }
-        return p;
-      },
-      on: {
-        error: (_err, _req, res) => {
-          if (res && 'writeHead' in res && !res.headersSent) {
-            res.writeHead(503, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ code: 503, message: 'PocketBase service unavailable', data: {} }));
-          }
-        },
-      },
-    })
-  : (req, res) => {
-      handleLocalPbRequest(req, res, req.url).catch((err) => {
-        console.error('[store]', err);
-        if (!res.headersSent) {
-          res.status(500).json({ code: 500, message: 'Internal store error', data: {} });
-        }
-      });
-    };
+// Embedded SQLite backend (zero external proxy or PocketBase container needed).
+const pbHandler: express.RequestHandler = (req, res) => {
+  handleLocalPbRequest(req, res, req.url).catch((err) => {
+    console.error('[sqlite]', err);
+    if (!res.headersSent) {
+      res.status(500).json({ code: 500, message: 'Internal database error', data: {} });
+    }
+  });
+};
 
 // Match "/pb", "/pb/...", or any subpath like "/mangud/pb/..." automatically.
 app.use((req, res, next) => {
@@ -150,11 +125,7 @@ app.use((req, res, next) => {
   const suffix = pbMatch[2] || '/';
   const qIdx = req.originalUrl.indexOf('?');
   const qs = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
-  if (externalPbUrl) {
-    req.url = suffix + qs;
-  } else {
-    req.url = '/pb' + suffix + qs;
-  }
+  req.url = '/pb' + suffix + qs;
   pbHandler(req, res, next);
 });
 
@@ -165,27 +136,9 @@ import { getAiKeyStatus, getGlobalModel, setGlobalSettings } from './aiSettings.
 const apiRouter = express.Router();
 
 // --- /api/ai/* kaitse: nõua sisselogitud kasutajat; võtmehaldus ainult superkasutajale ---
-const authCache = new Map<string, { role: 'superuser' | 'user' | null; exp: number }>();
 async function resolveAuthRole(token: string): Promise<'superuser' | 'user' | null> {
   if (!token) return null;
-  if (!externalPbUrl) {
-    return verifyLocalAuthToken(token);
-  }
-  const hit = authCache.get(token);
-  if (hit && hit.exp > Date.now()) return hit.role;
-  let role: 'superuser' | 'user' | null = null;
-  for (const [collection, r] of [['_superusers', 'superuser'], ['users', 'user']] as const) {
-    try {
-      const resp = await fetch(`${externalPbUrl}/api/collections/${collection}/auth-refresh`, {
-        method: 'POST',
-        headers: { Authorization: token },
-      });
-      if (resp.ok) { role = r; break; }
-    } catch { /* PocketBase ei vasta: käsitle kui sisselogimata */ }
-  }
-  if (authCache.size > 500) authCache.clear();
-  authCache.set(token, { role, exp: Date.now() + (role ? 60_000 : 5_000) });
-  return role;
+  return verifyLocalAuthToken(token);
 }
 const bearer = (req: express.Request) => String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
 apiRouter.use('/api/ai', async (req, res, next) => {
