@@ -74,9 +74,9 @@ export default function Home() {
 
     const aspectCls =
       variant === 'hero'
-        ? 'aspect-[16/9] sm:aspect-[16/10]'
+        ? 'aspect-[16/9] sm:aspect-[21/10]'
         : variant === 'wide'
-          ? 'aspect-[4/3]'
+          ? 'aspect-[16/10]'
           : 'aspect-[16/10]'
 
     return (
@@ -94,7 +94,7 @@ export default function Home() {
               className="h-full w-full"
             />
             <span
-              className="absolute right-3.5 top-3 font-mono tabular-nums text-[11px] font-medium text-cream/75 bg-[#121110]/65 backdrop-blur-sm px-2 py-0.5 rounded-md border border-cream/10"
+              className="absolute right-3 top-2.5 font-mono tabular-nums text-[11px] font-medium text-cream/75 bg-[#121110]/65 backdrop-blur-sm px-2 py-0.5 rounded-md border border-cream/10"
               aria-hidden="true"
             >
               {String(idx + 1).padStart(2, '0')}
@@ -152,20 +152,20 @@ export default function Home() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-5 py-7 sm:py-11">
-      {/* Framed Editorial Studio Hero */}
-      <section className="relative rounded-2xl overflow-hidden border border-hairline bg-[#161412] mb-12 sm:mb-16">
+    <div className="max-w-6xl mx-auto px-5 py-4 sm:py-6">
+      {/* Compact Framed Editorial Studio Hero */}
+      <section className="relative rounded-2xl overflow-hidden border border-hairline bg-[#161412] mb-7 sm:mb-9">
         <img
           src={assetUrl('images/hero-warm-studio.jpg')}
           alt="Soe seltskonnamängude stuudio"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-80"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(95deg, rgba(18,17,16,0.95) 0%, rgba(18,17,16,0.82) 48%, rgba(18,17,16,0.38) 100%)',
+              'linear-gradient(95deg, rgba(18,17,16,0.95) 0%, rgba(18,17,16,0.84) 48%, rgba(18,17,16,0.42) 100%)',
           }}
           aria-hidden="true"
         />
@@ -173,27 +173,27 @@ export default function Home() {
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(18,17,16,0.18) 0%, transparent 45%, rgba(18,17,16,0.72) 100%)',
+              'linear-gradient(180deg, rgba(18,17,16,0.16) 0%, transparent 45%, rgba(18,17,16,0.72) 100%)',
           }}
           aria-hidden="true"
         />
 
-        <div className="relative z-10 px-6 py-11 sm:px-11 sm:py-16 lg:py-20 grid lg:grid-cols-12 gap-8 lg:gap-10 items-end">
+        <div className="relative z-10 px-5 py-6 sm:px-8 sm:py-7 lg:py-8 grid lg:grid-cols-12 gap-5 lg:gap-8 items-center">
           <div className="lg:col-span-7">
-            <p className="text-xs font-semibold tracking-[0.14em] uppercase text-gold mb-3">
+            <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-gold mb-2">
               {counts.all} seltskonnamängu · TV ja telefonid
             </p>
             <h1
-              className="font-display font-semibold text-cream leading-[1.06] tracking-tight mb-4 max-w-xl"
-              style={{ fontSize: 'clamp(2.25rem, 4.2vw, 3.75rem)', textWrap: 'balance' }}
+              className="font-display font-semibold text-cream leading-[1.08] tracking-tight mb-2.5 max-w-xl"
+              style={{ fontSize: 'clamp(1.75rem, 3.2vw, 2.5rem)', textWrap: 'balance' }}
             >
               {t('homeTitle')}
             </h1>
-            <p className="text-sm sm:text-base text-cream/75 leading-relaxed max-w-lg mb-7">
+            <p className="text-sm text-cream/75 leading-relaxed max-w-lg mb-4 line-clamp-2">
               {t('homeSubtitle')}
             </p>
             <div className="flex flex-wrap items-center gap-4">
-              <a href="#mangud" className="btn-gold text-sm">
+              <a href="#mangud" className="btn-gold text-sm !py-2 !px-4 min-h-[40px]">
                 <span>{t('homePlay')}</span>
                 <ArrowRight size={15} />
               </a>
@@ -222,8 +222,8 @@ export default function Home() {
       </section>
 
       {/* Bento Game Catalog */}
-      <section id="mangud" className="scroll-mt-24">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-hairline mb-7">
+      <section id="mangud" className="scroll-mt-20">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-hairline mb-5">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-cream tracking-tight mb-1">
               {t('homeGamesFeatured')}

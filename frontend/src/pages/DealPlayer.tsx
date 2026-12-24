@@ -398,7 +398,7 @@ export default function DealPlayer() {
           aria-live="polite"
           className={`rounded-xl px-4 py-3 mb-3 text-center text-sm font-semibold border ${isMyTurn || needDefend || needPay ? 'deal-attention ' : ''}${
             isMyTurn
-              ? 'bg-cyan-500/12 border-cyan-400/40 text-cyan-100'
+              ? 'bg-gold/15 border-gold/40 text-cream'
               : needDefend
                 ? 'bg-rose-500/15 border-rose-400/45 text-rose-100'
                 : needPay

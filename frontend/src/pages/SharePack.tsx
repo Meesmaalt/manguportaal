@@ -3,11 +3,18 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { pb, formatPbError, type Pack } from '@/lib/pocketbase'
 import { createOwnedPack } from '@/lib/sessions'
 import { useAuth } from '@/hooks/useAuth'
-import { Copy, Check, Layers } from 'lucide-react'
+import { useI18n } from '@/i18n/I18nContext'
+import type { TranslationKey } from '@/i18n/translations'
+import { getGameVisual } from '@/lib/gameVisuals'
+import { GameCoverArt } from '@/components/GameCoverArt'
+import { useFeedback } from '@/components/FeedbackProvider'
+import { ArrowLeft, Copy, Check, Play } from 'lucide-react'
 
 export default function SharePack() {
   const { id } = useParams<{ id: string }>()
   const { isLoggedIn } = useAuth()
+  const { t } = useI18n()
+  const { toast } = useFeedback()
   const navigate = useNavigate()
   const [pack, setPack] = useState<Pack | null>(null)
   const [error, setError] = useState('')
@@ -19,7 +26,7 @@ export default function SharePack() {
     pb.collection('packs')
       .getOne<Pack>(id)
       .then(setPack)
-      .catch((e) => setError(formatPbError(e) || 'Packi ei leitud või pole avalik'))
+      .catch((e) => setError(formatPbError(e) || 'Pakki ei leitud või see pole avalik.'))
   }, [id])
 
   async function clonePack() {
@@ -36,9 +43,12 @@ export default function SharePack() {
         game_type: pack.game_type,
         data: pack.data,
       })
+      toast('Pakk kopeeriti sinu kontole.', 'success')
       navigate(`/packs/${created.id}/edit`)
     } catch (e: any) {
-      setError(formatPbError(e) || 'Kloonimine ebaõnnestus')
+      const msg = formatPbError(e) || 'Kloonimine ebaõnnestus.'
+      setError(msg)
+      toast(msg, 'error')
     } finally {
       setBusy(false)
     }
@@ -47,8 +57,11 @@ export default function SharePack() {
   function copyLink() {
     navigator.clipboard.writeText(window.location.href).then(() => {
       setCopied(true)
+      toast('Jagamislink kopeeriti lõikelauale.', 'success')
       setTimeout(() => setCopied(false), 2000)
-    }).catch(() => {})
+    }).catch(() => {
+      toast('Lingi kopeerimine ebaõnnestus.', 'error')
+    })
   }
 
   const qCount =
@@ -57,40 +70,80 @@ export default function SharePack() {
       : null
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-12">
-      <h1 className="font-display text-3xl text-gold mb-2 flex items-center gap-2">
-        <Layers size={28} /> Pack
-      </h1>
-      {error && <p className="text-accent-red text-sm mb-4">{error}</p>}
-      {!pack && !error && <p className="text-white/40">Laadin…</p>}
-      {pack && (
-        <div className="card-panel border-gold/30 p-5 space-y-3">
-          <p className="font-display text-2xl text-gold font-black">{pack.name}</p>
-          {pack.description && <p className="text-white/60 text-sm">{pack.description}</p>}
-          <p className="text-xs text-white/40 uppercase tracking-wide">
-            {pack.game_type}
-            {qCount != null && ` · ${qCount} küsimust`}
-          </p>
-          <div className="flex flex-wrap gap-2 pt-2">
-            <button type="button" className="btn-outline text-xs flex items-center gap-1" onClick={copyLink}>
-              {copied ? <Check size={12} /> : <Copy size={12} />}
-              {copied ? 'Link kopeeritud' : 'Kopeeri jagamislink'}
-            </button>
-            <button
-              type="button"
-              className="btn-gold text-xs flex items-center gap-1"
-              disabled={busy}
-              onClick={clonePack}
-            >
-              Klooni endale
-            </button>
-            <Link to={`/play/${pack.game_type}`} className="btn-outline text-xs">
-              Mängi
-            </Link>
+    <div className="max-w-xl mx-auto px-5 py-10 sm:py-14">
+      <Link to="/gallery" className="inline-flex items-center gap-1.5 text-stone hover:text-cream text-xs mb-6 transition-colors">
+        <ArrowLeft size={14} /> Tagasi galeriisse
+      </Link>
+
+      {error && !pack && (
+        <div className="card-panel border-rose-500/35 bg-rose-500/10 p-6 text-sm text-rose-200">
+          {error}
+        </div>
+      )}
+
+      {!pack && !error && (
+        <div className="rounded-2xl bg-surface border border-hairline overflow-hidden" aria-busy="true">
+          <div className="h-36 bg-elevated/60" />
+          <div className="p-6 space-y-3">
+            <div className="h-4 w-24 bg-elevated rounded" />
+            <div className="h-7 w-2/3 bg-elevated rounded" />
+            <div className="h-4 w-full bg-elevated/70 rounded" />
           </div>
-          {!isLoggedIn && (
-            <p className="text-[11px] text-white/35">Kloonimiseks logi sisse.</p>
-          )}
+        </div>
+      )}
+
+      {pack && (
+        <div className="rounded-2xl bg-surface border border-hairline overflow-hidden shadow-xl">
+          <div className="relative h-36 w-full">
+            <GameCoverArt
+              gameId={pack.game_type}
+              title={t(('game_' + pack.game_type) as TranslationKey)}
+              className="h-full w-full"
+            />
+          </div>
+          <div className="p-6 sm:p-7 space-y-4">
+            <div>
+              <p
+                className="text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                style={{ color: getGameVisual(pack.game_type).accent }}
+              >
+                {t(('game_' + pack.game_type) as TranslationKey)}
+                {qCount != null ? ` · ${qCount} küsimust` : ''}
+              </p>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-cream leading-tight">
+                {pack.name}
+              </h1>
+              {pack.description && (
+                <p className="text-stone text-sm mt-2 leading-relaxed">{pack.description}</p>
+              )}
+            </div>
+
+            {error && <p className="text-rose-300 text-sm">{error}</p>}
+
+            <div className="flex flex-wrap gap-2.5 pt-3 border-t border-hairline">
+              <Link to={`/play/${pack.game_type}`} className="btn-gold text-sm">
+                <Play size={14} className="fill-current" /> Mängi
+              </Link>
+              <button
+                type="button"
+                className="btn-outline text-sm"
+                disabled={busy}
+                onClick={clonePack}
+              >
+                {busy ? 'Kopeerin…' : 'Klooni endale'}
+              </button>
+              <button type="button" className="btn-outline text-sm" onClick={copyLink}>
+                {copied ? <Check size={14} /> : <Copy size={14} />}
+                <span>{copied ? 'Kopeeritud' : 'Kopeeri link'}</span>
+              </button>
+            </div>
+
+            {!isLoggedIn && (
+              <p className="text-xs text-stone">
+                Kloonimiseks <Link to="/login" className="text-gold hover:underline">logi sisse</Link>.
+              </p>
+            )}
+          </div>
         </div>
       )}
     </div>

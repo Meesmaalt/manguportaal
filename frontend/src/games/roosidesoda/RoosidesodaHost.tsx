@@ -1107,7 +1107,7 @@ export default function RoosidesodaHost({
                         <button
                           type="button"
                           onClick={() => chooseFaceoffAction(false)}
-                          className="btn-outline text-xs !py-2 !px-4 flex items-center gap-1.5 border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/10 font-bold whitespace-nowrap"
+                          className="btn-outline text-xs !py-2 !px-4 flex items-center gap-1.5 border-gold/50 text-gold hover:bg-gold/10 font-bold whitespace-nowrap"
                         >
                           <SkipForward size={14} />
                           <span>
@@ -1558,7 +1558,7 @@ export default function RoosidesodaHost({
                   <button
                     type="button"
                     onClick={() => triggerSoundFx('ding')}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-accent-cyan hover:text-accent-cyan whitespace-nowrap"
+                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
                   >
                     <Bell size={12} />
                     <span>Kell</span>

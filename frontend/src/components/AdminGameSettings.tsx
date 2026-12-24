@@ -116,7 +116,7 @@ export default function AdminGameSettings() {
             <h2 className="font-display text-base font-semibold text-white">
               Mängu ja ekraani seaded
             </h2>
-            <p className="text-slate-400 text-xs">
+            <p className="text-stone text-xs">
               Määra lugemis- ja mõtlemisajad, suure ekraani font ning heliefektid.
             </p>
           </div>
@@ -143,7 +143,7 @@ export default function AdminGameSettings() {
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="px-3 py-2 min-h-[38px] rounded-lg border border-white/15 text-slate-300 hover:text-white whitespace-nowrap"
+                  className="px-3 py-2 min-h-[38px] rounded-lg border border-hairline text-cream/80 hover:text-cream whitespace-nowrap"
                 >
                   Tühista
                 </button>
@@ -171,7 +171,7 @@ export default function AdminGameSettings() {
                 className={`px-3.5 py-2 min-h-[36px] text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   gameType === g.id
                     ? 'bg-[#23201d] text-gold font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-stone hover:text-cream'
                 }`}
               >
                 {g.name}
@@ -194,7 +194,7 @@ export default function AdminGameSettings() {
             <Type size={16} className="text-gold shrink-0" />
             <span>Avaliku ekraani font</span>
           </h3>
-          <span className="text-xs text-slate-400">Suure ekraani ja mängulaua pealkirjad</span>
+          <span className="text-xs text-stone">Suure ekraani ja mängulaua pealkirjad</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -208,7 +208,7 @@ export default function AdminGameSettings() {
                 className={`text-left p-4 rounded-xl border transition-colors flex flex-col justify-between gap-3 ${
                   isSelected
                     ? 'bg-gold/10 border-gold/75'
-                    : 'bg-[#121110]/60 border-white/[0.08] hover:border-white/20'
+                    : 'bg-bg border-white/[0.08] hover:border-white/20'
                 }`}
               >
                 <div className="space-y-1">
@@ -217,20 +217,20 @@ export default function AdminGameSettings() {
                     {isSelected ? (
                       <Check size={15} className="text-gold shrink-0" />
                     ) : (
-                      <span className="text-[11px] text-slate-500">{font.category}</span>
+                      <span className="text-[11px] text-stone/80">{font.category}</span>
                     )}
                   </div>
-                  <p className="text-slate-400 text-xs leading-relaxed">{font.description}</p>
+                  <p className="text-stone text-xs leading-relaxed">{font.description}</p>
                 </div>
 
                 <div
                   className="px-3 py-2.5 rounded-lg bg-[#1a1816] border border-white/[0.06] text-center"
                   style={{ fontFamily: font.cssFamily }}
                 >
-                  <div className={`text-base font-bold truncate ${isSelected ? 'text-gold' : 'text-slate-100'}`}>
+                  <div className={`text-base font-bold truncate ${isSelected ? 'text-gold' : 'text-cream'}`}>
                     {font.previewText}
                   </div>
-                  <div className="text-slate-400 text-xs mt-0.5 truncate tabular-nums">
+                  <div className="text-stone text-xs mt-0.5 truncate tabular-nums">
                     Õige vastus toob 500p
                   </div>
                 </div>
@@ -247,7 +247,7 @@ export default function AdminGameSettings() {
             <Clock size={16} className="text-gold shrink-0" />
             <span>Kahefaasiline taimer</span>
           </h3>
-          <span className="text-xs text-slate-400 tabular-nums">
+          <span className="text-xs text-stone tabular-nums">
             Lugemine {settings.readingTimeSec}s · Mõtlemine {settings.thinkingTimeSec}s
           </span>
         </div>
@@ -264,7 +264,7 @@ export default function AdminGameSettings() {
                 {settings.readingTimeSec}s
               </span>
             </div>
-            <p className="text-slate-400 text-xs leading-relaxed">
+            <p className="text-stone text-xs leading-relaxed">
               Aeg küsimuse ettelugemiseks enne mõtlemisaja käivitumist.
             </p>
             <input
@@ -286,7 +286,7 @@ export default function AdminGameSettings() {
                   className={`px-3 py-1.5 min-h-[34px] rounded-md text-xs font-medium tabular-nums transition-colors ${
                     settings.readingTimeSec === sec
                       ? 'bg-amber-400 text-[#121110] font-semibold'
-                      : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white'
+                      : 'bg-white/[0.05] text-cream/80 hover:bg-white/[0.1] hover:text-cream'
                   }`}
                 >
                   {sec === 0 ? 'Väljas' : `${sec}s`}
@@ -299,14 +299,14 @@ export default function AdminGameSettings() {
           <div className="space-y-3 md:pl-6 md:border-l md:border-white/[0.06]">
             <div className="flex items-baseline justify-between gap-2">
               <label htmlFor="thinking-slider" className="text-sm font-medium text-white flex items-center gap-2">
-                <Brain size={15} className="text-cyan-400 shrink-0" />
+                <Brain size={15} className="text-gold shrink-0" />
                 <span>2. Mõtlemisaeg</span>
               </label>
-              <span className="font-mono text-lg font-semibold text-cyan-300 tabular-nums">
+              <span className="font-mono text-lg font-semibold text-gold tabular-nums">
                 {settings.thinkingTimeSec}s
               </span>
             </div>
-            <p className="text-slate-400 text-xs leading-relaxed">
+            <p className="text-stone text-xs leading-relaxed">
               Aeg arutamiseks ja vastuse lukustamiseks pärast ettelugemist.
             </p>
             <input
@@ -317,7 +317,7 @@ export default function AdminGameSettings() {
               step={5}
               value={settings.thinkingTimeSec}
               onChange={(e) => setSettings((s) => ({ ...s, thinkingTimeSec: Number(e.target.value) }))}
-              className="w-full accent-cyan-400 cursor-pointer"
+              className="w-full accent-gold cursor-pointer"
             />
             <div className="flex flex-wrap gap-1.5">
               {[15, 20, 25, 30, 45].map((sec) => (
@@ -327,8 +327,8 @@ export default function AdminGameSettings() {
                   onClick={() => setSettings((s) => ({ ...s, thinkingTimeSec: sec }))}
                   className={`px-3 py-1.5 min-h-[34px] rounded-md text-xs font-medium tabular-nums transition-colors ${
                     settings.thinkingTimeSec === sec
-                      ? 'bg-cyan-400 text-[#121110] font-semibold'
-                      : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white'
+                      ? 'bg-gold text-[#121110] font-semibold'
+                      : 'bg-white/[0.05] text-cream/80 hover:bg-white/[0.1] hover:text-cream'
                   }`}
                 >
                   {sec}s
@@ -349,7 +349,7 @@ export default function AdminGameSettings() {
             />
             <div>
               <div className="text-sm font-medium text-white">Automaatne taimer</div>
-              <div className="text-xs text-slate-400">Käivita taimer kohe küsimuse avamisel</div>
+              <div className="text-xs text-stone">Käivita taimer kohe küsimuse avamisel</div>
             </div>
           </label>
 
@@ -362,7 +362,7 @@ export default function AdminGameSettings() {
             />
             <div>
               <div className="text-sm font-medium text-white">Taimeri heliefektid</div>
-              <div className="text-xs text-slate-400">Faasivahetuse signaal, tiksumine ja buzzer</div>
+              <div className="text-xs text-stone">Faasivahetuse signaal, tiksumine ja buzzer</div>
             </div>
           </label>
         </div>
@@ -396,13 +396,13 @@ export default function AdminGameSettings() {
               key={fx}
               type="button"
               onClick={() => playFx(fx)}
-              className="p-3.5 rounded-lg bg-[#121110]/60 hover:bg-white/[0.05] border border-white/[0.08] hover:border-gold/40 text-left transition-colors space-y-1 min-h-[44px]"
+              className="p-3.5 rounded-lg bg-bg hover:bg-white/[0.05] border border-white/[0.08] hover:border-gold/40 text-left transition-colors space-y-1 min-h-[44px]"
             >
               <div className="flex items-center gap-1.5 text-sm font-medium text-white">
                 <Icon size={14} className="text-gold shrink-0" />
                 <span>{label}</span>
               </div>
-              <div className="text-xs text-slate-400">{sub}</div>
+              <div className="text-xs text-stone">{sub}</div>
             </button>
           ))}
         </div>
@@ -411,7 +411,7 @@ export default function AdminGameSettings() {
         <div className="space-y-3 pt-2">
           <div>
             <div className="flex justify-between items-center text-xs mb-1.5">
-              <span className="text-slate-300 font-medium">
+              <span className="text-cream/80 font-medium">
                 Lugemisaeg
               </span>
               <span className="text-amber-300 font-mono tabular-nums">
@@ -428,17 +428,17 @@ export default function AdminGameSettings() {
 
           <div>
             <div className="flex justify-between items-center text-xs mb-1.5">
-              <span className="text-slate-300 font-medium">
+              <span className="text-cream/80 font-medium">
                 Mõtlemisaeg
               </span>
-              <span className={`font-mono tabular-nums ${simPhase === 'thinking' && simRemaining <= 5 ? 'text-rose-400' : 'text-cyan-300'}`}>
+              <span className={`font-mono tabular-nums ${simPhase === 'thinking' && simRemaining <= 5 ? 'text-rose-400' : 'text-gold'}`}>
                 {simPhase === 'thinking' ? `${simRemaining}s` : 'Ootel'}
               </span>
             </div>
             <div className="w-full h-2 bg-white/[0.08] rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-transform duration-300 origin-left ${
-                  simPhase === 'thinking' && simRemaining <= 5 ? 'bg-rose-500' : 'bg-cyan-400'
+                  simPhase === 'thinking' && simRemaining <= 5 ? 'bg-rose-500' : 'bg-gold'
                 }`}
                 style={{ transform: `scaleX(${Math.max(0, Math.min(1, thinkPct / 100))})` }}
               />

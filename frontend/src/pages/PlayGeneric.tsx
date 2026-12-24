@@ -25,6 +25,7 @@ import GameHelpModal from '@/components/GameHelpModal'
 import ThemeStudio, { SessionBgLayer } from '@/components/ThemeStudio'
 import { endGameSession } from '@/lib/sessions'
 import { onGameEndedNavigate, playlistStatus } from '@/lib/playlist'
+import { appConfirm } from '@/components/FeedbackProvider'
 import { recordGameEnd } from '@/lib/stats'
 
 export default function PlayGeneric() {
@@ -42,7 +43,7 @@ export default function PlayGeneric() {
       nextPath && pl.next
         ? `${t('endSessionConfirm')}\n\n${t('playlistNextWillBe')}: ${t(('game_' + pl.next) as TranslationKey)}`
         : t('endSessionConfirm')
-    if (!confirm(msg)) return
+    if (!(await appConfirm({ title: 'Lõpeta sessioon', message: msg, confirmLabel: 'Lõpeta', cancelLabel: 'Jätka mängu', danger: true }))) return
     try {
       if (gameType === 'kinnistu_deal' && state?.phase === 'over' && state.winner != null) {
         recordGameEnd('kinnistu_deal', state.players?.[state.winner]?.name)
@@ -59,7 +60,7 @@ export default function PlayGeneric() {
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-gold font-display text-2xl animate-pulse">{t('loadingGame')}</div>
+        <div className="text-stone text-sm">{t('loadingGame')}</div>
       </div>
     )
   }

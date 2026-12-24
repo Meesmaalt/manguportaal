@@ -28,7 +28,7 @@ export default function SmartBuzzerPanel({ state, update }: Props) {
       <div className="bg-bg-card/90 backdrop-blur-md border border-gold/30 rounded-xl px-3 py-2 shadow-lg flex items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2">
           {inputMode === 'buzz' ? (
-            <span className="flex items-center gap-1 text-accent-cyan font-semibold">
+            <span className="flex items-center gap-1 text-gold font-semibold">
               <Zap size={13} />
               {buzz ? `Vajutas: ${buzz.name}` : 'Nupp aktiivne'}
             </span>
@@ -42,7 +42,7 @@ export default function SmartBuzzerPanel({ state, update }: Props) {
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="text-white/60 hover:text-white p-1 rounded hover:bg-white/10"
+          className="text-white/60 hover:text-cream p-1 rounded hover:bg-white/10"
           title="Ava paneel"
         >
           <ChevronDown size={15} />
@@ -59,7 +59,7 @@ export default function SmartBuzzerPanel({ state, update }: Props) {
           <button
             type="button"
             onClick={() => setCollapsed(true)}
-            className="text-white/40 hover:text-white p-0.5 rounded"
+            className="text-white/40 hover:text-cream p-0.5 rounded"
             title="Peida paneel"
           >
             <ChevronUp size={14} />
@@ -70,14 +70,14 @@ export default function SmartBuzzerPanel({ state, update }: Props) {
           <button
             type="button"
             onClick={() => update({ inputMode: 'buzz', buzzEnabled: true })}
-            className={`px-2 py-1 text-xs rounded-md transition-colors flex items-center gap-1 ${inputMode === 'buzz' ? 'bg-gold text-bg font-bold' : 'text-white/50 hover:text-white'}`}
+            className={`px-2 py-1 text-xs rounded-md transition-colors flex items-center gap-1 ${inputMode === 'buzz' ? 'bg-gold text-bg font-bold' : 'text-white/50 hover:text-cream'}`}
           >
             <Zap size={12} /> Nupp
           </button>
           <button
             type="button"
             onClick={() => update({ inputMode: 'text', buzzEnabled: true })}
-            className={`px-2 py-1 text-xs rounded-md transition-colors flex items-center gap-1 ${inputMode === 'text' ? 'bg-gold text-bg font-bold' : 'text-white/50 hover:text-white'}`}
+            className={`px-2 py-1 text-xs rounded-md transition-colors flex items-center gap-1 ${inputMode === 'text' ? 'bg-gold text-bg font-bold' : 'text-white/50 hover:text-cream'}`}
           >
             <MessageSquare size={12} /> Tekst
           </button>
@@ -87,10 +87,10 @@ export default function SmartBuzzerPanel({ state, update }: Props) {
       {inputMode === 'buzz' ? (
         <div className="py-2">
           {buzz ? (
-            <div className="flex items-center justify-between bg-accent-cyan/15 border border-accent-cyan/40 px-3 py-1.5 rounded-lg">
+            <div className="flex items-center justify-between bg-gold/15 border border-gold/40 px-3 py-1.5 rounded-lg">
               <div className="flex items-center gap-2 min-w-0">
-                <Zap size={14} className="text-accent-cyan shrink-0" />
-                <span className="text-accent-cyan font-bold truncate">{buzz.name}</span>
+                <Zap size={14} className="text-gold shrink-0" />
+                <span className="text-gold font-bold truncate">{buzz.name}</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
@@ -145,7 +145,7 @@ export default function SmartBuzzerPanel({ state, update }: Props) {
               type="button"
               onClick={clear}
               disabled={inputsList.length === 0}
-              className="btn-outline border-accent-red/50 text-accent-red hover:bg-accent-red hover:text-white text-[10px] !py-1 px-2"
+              className="btn-outline border-accent-red/50 text-accent-red hover:bg-accent-red hover:text-cream text-[10px] !py-1 px-2"
               title="Tühjenda"
             >
               <Trash2 size={12} />

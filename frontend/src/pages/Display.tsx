@@ -181,7 +181,7 @@ export default function Display() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-bg gap-3">
-        <div className="text-gold font-display text-3xl animate-pulse">{t('connecting')}</div>
+        <div className="text-gold font-display text-3xl">{t('connecting')}</div>
         <ConnectionChip connection="reconnecting" />
       </div>
     )

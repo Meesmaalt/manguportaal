@@ -84,14 +84,14 @@ export function FirstSetupForm({ onDone }: { onDone: (email: string, password: s
     <form onSubmit={submit} className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-6 sm:p-7 space-y-5">
       <div className="space-y-1.5">
         <h2 className="font-display text-xl font-semibold text-white tracking-tight">Esmakordne seadistus</h2>
-        <p className="text-slate-400 text-sm leading-relaxed">
+        <p className="text-stone text-sm leading-relaxed">
           Määra administraatori e-post ja parool. Seda sammu näed ainult üks kord — pärast seda on sisselogimine tavaline.
         </p>
       </div>
 
       <div className="space-y-3.5">
         <div>
-          <label htmlFor="setup-email" className="text-slate-300 text-xs font-medium block mb-1.5">
+          <label htmlFor="setup-email" className="text-cream/80 text-xs font-medium block mb-1.5">
             E-post
           </label>
           <input
@@ -106,7 +106,7 @@ export function FirstSetupForm({ onDone }: { onDone: (email: string, password: s
           />
         </div>
         <div>
-          <label htmlFor="setup-pw" className="text-slate-300 text-xs font-medium block mb-1.5">
+          <label htmlFor="setup-pw" className="text-cream/80 text-xs font-medium block mb-1.5">
             Parool (vähemalt 10 märki)
           </label>
           <input
@@ -121,7 +121,7 @@ export function FirstSetupForm({ onDone }: { onDone: (email: string, password: s
           />
         </div>
         <div>
-          <label htmlFor="setup-pw2" className="text-slate-300 text-xs font-medium block mb-1.5">
+          <label htmlFor="setup-pw2" className="text-cream/80 text-xs font-medium block mb-1.5">
             Korda parooli
           </label>
           <input
@@ -196,7 +196,7 @@ export function ChangePasswordCard({ warn }: { warn?: boolean }) {
             <KeyRound size={17} className="text-gold shrink-0" />
             <span>Administraatori parool</span>
           </h2>
-          <p className="text-slate-400 text-xs">
+          <p className="text-stone text-xs">
             Soovitame kasutada vähemalt 10-märgilist unikaalset parooli.
           </p>
         </div>
@@ -211,7 +211,7 @@ export function ChangePasswordCard({ warn }: { warn?: boolean }) {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div>
-          <label htmlFor="pw-old" className="text-xs text-slate-400 block mb-1.5">
+          <label htmlFor="pw-old" className="text-xs text-stone block mb-1.5">
             Praegune parool
           </label>
           <input
@@ -226,7 +226,7 @@ export function ChangePasswordCard({ warn }: { warn?: boolean }) {
           />
         </div>
         <div>
-          <label htmlFor="pw-new" className="text-xs text-slate-400 block mb-1.5">
+          <label htmlFor="pw-new" className="text-xs text-stone block mb-1.5">
             Uus parool
           </label>
           <input
@@ -242,7 +242,7 @@ export function ChangePasswordCard({ warn }: { warn?: boolean }) {
           />
         </div>
         <div>
-          <label htmlFor="pw-confirm" className="text-xs text-slate-400 block mb-1.5">
+          <label htmlFor="pw-confirm" className="text-xs text-stone block mb-1.5">
             Korda uut parooli
           </label>
           <input

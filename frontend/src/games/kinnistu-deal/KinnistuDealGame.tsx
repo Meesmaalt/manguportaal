@@ -307,7 +307,7 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
           )}
           {phase === 'pick_target' && state.pending && (
             <>
-              <div className="text-[11px] uppercase tracking-widest text-cyan-300/90 font-semibold mb-0.5">Sihtmärgi valik</div>
+              <div className="text-[11px] uppercase tracking-widest text-gold/90 font-semibold mb-0.5">Sihtmärgi valik</div>
               <p className="text-lg md:text-xl font-display font-black text-white">
                 {players[state.pending.from]?.name} · {actionLabel(state.pending.action)}
                 <span className="text-white/50 text-sm font-sans font-normal"> · valib vastast</span>
@@ -346,8 +346,8 @@ export default function KinnistuDealGame({ state, update, isHost = true, session
 
       {/* First-turn coach reminder */}
       {isHost && phase === 'turn' && !state.coachDismissed && (state.turnCount || 0) < 2 && (
-        <div className="rounded-2xl border border-cyan-400/25 bg-[#0a1a28]/90 p-3.5 mb-4 max-w-xl mx-auto text-sm">
-          <p className="text-cyan-200 font-bold text-xs uppercase tracking-wider mb-1.5">Kiire meeldetuletus</p>
+        <div className="rounded-2xl border border-gold/30 bg-surface/95 p-3.5 mb-4 max-w-xl mx-auto text-sm">
+          <p className="text-gold font-bold text-xs uppercase tracking-wider mb-1.5">Kiire meeldetuletus</p>
           <ol className="text-white/75 text-xs space-y-0.5 list-decimal list-inside">
             <li>Käigu alguses võetakse automaatselt 2 kaarti pakist.</li>
             <li>Mängi kuni 3 kaarti: raha → pank, kinnistu → rida, tegevus → vastasele.</li>

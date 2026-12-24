@@ -185,7 +185,7 @@ export default function PackSelect() {
   if (!isValid) {
     return (
       <div className="text-center py-20 px-5">
-        <p className="text-slate-400">{t('packUnknown')}</p>
+        <p className="text-stone">{t('packUnknown')}</p>
         <Link to="/dashboard" className="text-gold mt-4 inline-block text-sm hover:underline">
           ← {t('packBack')}
         </Link>
@@ -197,7 +197,7 @@ export default function PackSelect() {
     <div className="max-w-4xl mx-auto px-5 py-10 sm:py-12">
       <Link
         to="/dashboard"
-        className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white mb-6 text-xs transition-colors"
+        className="inline-flex items-center gap-1.5 text-stone hover:text-cream mb-6 text-xs transition-colors"
       >
         <ArrowLeft size={14} /> {t('packBack')}
       </Link>
@@ -264,7 +264,7 @@ export default function PackSelect() {
               className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
                 packFilter === id
                   ? 'bg-gold text-[#121110] font-semibold'
-                  : 'text-slate-300 hover:text-white'
+                  : 'text-cream/80 hover:text-cream'
               }`}
             >
               {label}
@@ -286,10 +286,10 @@ export default function PackSelect() {
       )}
 
       {loading ? (
-        <div className="text-center text-slate-400 text-sm py-16">{t('packLoading')}</div>
+        <div className="text-center text-stone text-sm py-16">{t('packLoading')}</div>
       ) : visiblePacks.length === 0 ? (
         <div className="card-panel p-8 text-center space-y-3">
-          <p className="text-slate-300 text-sm">{t('packEmptyDb')}</p>
+          <p className="text-cream/80 text-sm">{t('packEmptyDb')}</p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
             <Link to="/gallery" className="btn-outline text-xs !py-2 !px-3.5">
               {t('galleryTitle')}
@@ -315,7 +315,7 @@ export default function PackSelect() {
                 className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#23201d] transition-colors first:rounded-t-xl last:rounded-b-xl"
               >
                 <div className="min-w-0">
-                  <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 mb-1">
+                  <div className="text-xs text-stone flex flex-wrap items-center gap-x-2 mb-1">
                     {pack.is_official && <span className="text-gold/90 font-medium">{t('packOfficial')}</span>}
                     {pack.is_official && diff && <span aria-hidden="true">·</span>}
                     {diff && <span className="tabular-nums">{diff}</span>}
@@ -324,7 +324,7 @@ export default function PackSelect() {
                     {packTitle(pack, lang)}
                   </h3>
                   {packDescription(pack, lang) && (
-                    <p className="text-slate-400 text-sm mt-1">{packDescription(pack, lang)}</p>
+                    <p className="text-stone text-sm mt-1">{packDescription(pack, lang)}</p>
                   )}
                 </div>
 
@@ -347,7 +347,7 @@ export default function PackSelect() {
                     <button
                       type="button"
                       onClick={() => setOpenMenuId(openMenuId === pack.id ? null : pack.id)}
-                      className="btn-outline !p-2 text-slate-300"
+                      className="btn-outline !p-2 text-cream/80"
                       title="Rohkem valikuid"
                       aria-label="Rohkem valikuid"
                     >
@@ -357,7 +357,7 @@ export default function PackSelect() {
                       <div className="absolute right-0 top-full mt-1.5 z-40 bg-[#1a1816] border border-white/15 rounded-xl shadow-xl p-1.5 min-w-[175px] flex flex-col gap-0.5">
                         <button
                           type="button"
-                          className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 text-xs flex items-center gap-2 transition-colors"
+                          className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-cream/90 text-xs flex items-center gap-2 transition-colors"
                           onClick={() => {
                             setOpenMenuId(null)
                             downloadJson(
@@ -366,30 +366,30 @@ export default function PackSelect() {
                             )
                           }}
                         >
-                          <Download size={14} className="text-slate-400" />
+                          <Download size={14} className="text-stone" />
                           {t('exportPack')}
                         </button>
                         {isLoggedIn && (
                           <button
                             type="button"
-                            className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 text-xs flex items-center gap-2 transition-colors"
+                            className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-cream/90 text-xs flex items-center gap-2 transition-colors"
                             disabled={!!starting}
                             onClick={() => {
                               setOpenMenuId(null)
                               duplicatePack(pack)
                             }}
                           >
-                            <Copy size={14} className="text-slate-400" />
+                            <Copy size={14} className="text-stone" />
                             {t('duplicatePack')}
                           </button>
                         )}
                         {pack.game_type === 'kuldvillak' && (
                           <Link
                             to={`/print?name=${encodeURIComponent(pack.name)}${!pack.id.startsWith('local-') ? `&id=${pack.id}` : ''}`}
-                            className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 text-xs flex items-center gap-2 transition-colors"
+                            className="text-left px-3 py-2 rounded-lg hover:bg-white/5 text-cream/90 text-xs flex items-center gap-2 transition-colors"
                             onClick={() => setOpenMenuId(null)}
                           >
-                            <Printer size={14} className="text-slate-400" />
+                            <Printer size={14} className="text-stone" />
                             {t('printPdf')}
                           </Link>
                         )}

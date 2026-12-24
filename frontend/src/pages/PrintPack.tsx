@@ -68,7 +68,11 @@ export default function PrintPack() {
   }, [id, name, gameTypeParam])
 
   if (loading) {
-    return <div className="p-8 text-center text-gold animate-pulse">Laadin väljatrüki andmeid...</div>
+    return (
+      <div className="min-h-screen bg-bg flex items-center justify-center p-8">
+        <div className="text-center text-stone text-sm">Laadin väljatrüki andmeid...</div>
+      </div>
+    )
   }
 
   if (!pack) {
@@ -105,23 +109,23 @@ export default function PrintPack() {
       `}</style>
 
       {/* Screen Toolbar */}
-      <div className="no-print mb-8 p-4 rounded-2xl bg-neutral-900 border border-neutral-700 text-white flex flex-wrap gap-4 items-center justify-between shadow-xl">
+      <div className="no-print mb-8 p-4 rounded-2xl bg-[#1A1816] border border-[#322E2A] text-[#F5ECDD] flex flex-wrap gap-4 items-center justify-between shadow-xl">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => window.print()}
-            className="btn-gold !py-2 px-5 flex items-center gap-2 font-bold shadow-md active:scale-95 transition"
+            className="min-h-[42px] px-5 rounded-xl bg-[#D48A4E] hover:bg-[#E5A46A] text-[#121110] flex items-center gap-2 font-semibold text-sm active:scale-95 transition"
           >
             <Printer size={16} /> {t('printPdf')}
           </button>
-          <span className="text-white/60 text-xs hidden sm:inline">
+          <span className="text-[#A89F91] text-xs hidden sm:inline">
             Saatejuhi spikker paberil või PDF-ina (Ctrl+P / Cmd+P)
           </span>
         </div>
 
         <Link
           to={`/play/${gt}`}
-          className="text-xs text-white/70 hover:text-gold flex items-center gap-1 transition"
+          className="text-xs text-[#A89F91] hover:text-[#D48A4E] flex items-center gap-1.5 transition"
         >
           <ArrowLeft size={14} /> Tagasi mängu juurde
         </Link>

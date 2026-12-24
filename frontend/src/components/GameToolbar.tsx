@@ -29,6 +29,8 @@ import {
   QrCode,
   Radio,
   SlidersHorizontal,
+  Keyboard,
+  X,
 } from 'lucide-react'
 import { useFontScale } from '@/hooks/useFontScale'
 import { getMasterVolume, setMasterVolume, playFx } from '@/lib/audio'
@@ -38,7 +40,7 @@ import type { ConnectionStatus } from '@/hooks/useGameSession'
 import { motion, AnimatePresence } from 'framer-motion'
 
 export type GameToolbarProps = {
-  onReset?: () => void
+  onReset?: () => void | Promise<void>
   gameTitle?: string
   gameActions?: ReactNode
   teamsControl?: {
@@ -91,11 +93,29 @@ export default function GameToolbar({
   const [copiedKind, setCopiedKind] = useState<'tv' | 'buzz' | null>(null)
 
   const [fullscreen, setFullscreen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   useEffect(() => {
     const sync = () => setFullscreen(Boolean(document.fullscreenElement))
     document.addEventListener('fullscreenchange', sync)
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const inField = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      if (e.key === 'Escape' && shortcutsOpen) {
+        setShortcutsOpen(false)
+        return
+      }
+      if (!inField && e.key === '?') {
+        e.preventDefault()
+        setShortcutsOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [shortcutsOpen])
 
   async function toggleFullscreen() {
     try {
@@ -151,17 +171,17 @@ export default function GameToolbar({
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: -8 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          className="mb-3 bg-gradient-to-r from-accent-cyan/25 via-accent-cyan/15 to-accent-cyan/25 border-2 border-accent-cyan rounded-2xl p-3 shadow-[0_0_25px_rgba(34,211,238,0.3)] flex items-center justify-between gap-4 flex-wrap"
+          className="mb-3 bg-gradient-to-r from-gold/20 via-gold/10 to-gold/20 border-2 border-gold rounded-2xl p-3 shadow-[0_0_25px_rgba(212,138,78,0.28)] flex items-center justify-between gap-4 flex-wrap"
         >
           <div className="flex items-center gap-3">
-            <span className="p-2 rounded-xl bg-accent-cyan/20 text-accent-cyan animate-bounce">
+            <span className="p-2 rounded-xl bg-gold/20 text-gold">
               <Zap size={22} />
             </span>
             <div>
-              <div className="text-[10px] uppercase font-bold tracking-widest text-accent-cyan/80">
+              <div className="text-[10px] uppercase font-bold tracking-widest text-gold/85">
                 Buzzer vajutatud!
               </div>
-              <div className="font-display font-black text-2xl text-white drop-shadow">
+              <div className="font-display font-bold text-2xl text-cream drop-shadow">
                 {buzzerControl.buzz.name}
               </div>
             </div>
@@ -229,10 +249,10 @@ export default function GameToolbar({
                 onClick={() => toggleTab('buzzer')}
                 className={`text-xs !py-1.5 !px-3 rounded-xl border transition-all flex items-center gap-1.5 font-medium ${
                   activeTab === 'buzzer'
-                    ? 'bg-accent-cyan text-bg border-accent-cyan shadow-md font-bold'
+                    ? 'bg-gold text-bg border-gold shadow-md font-bold'
                     : buzzerControl.buzzEnabled
-                      ? 'border-accent-cyan/40 text-accent-cyan hover:border-accent-cyan bg-accent-cyan/10'
-                      : 'border-white/15 text-white/80 hover:border-gold/60 hover:text-white bg-white/5'
+                      ? 'border-gold/50 text-gold hover:border-gold bg-gold/10'
+                      : 'border-hairline text-cream/80 hover:border-gold/60 hover:text-cream bg-elevated'
                 }`}
                 title="TV ekraan ja buzzeri ühendused"
               >
@@ -364,10 +384,10 @@ export default function GameToolbar({
 
               {/* TV & BUZZER DRAWER */}
               {activeTab === 'buzzer' && buzzerControl && (
-                <div className="p-3 bg-bg/80 rounded-xl border border-accent-cyan/20 flex flex-col gap-3">
+                <div className="p-3 bg-bg/80 rounded-xl border border-gold/25 flex flex-col gap-3">
                   <div className="grid md:grid-cols-2 gap-4">
                     {/* TV Ekraan Section */}
-                    <div className="space-y-2 border-b md:border-b-0 md:border-r border-white/10 pb-3 md:pb-0 md:pr-4">
+                    <div className="space-y-2 border-b md:border-b-0 md:border-r border-hairline pb-3 md:pb-0 md:pr-4">
                       <div className="flex items-center justify-between">
                         <span className="text-gold text-xs uppercase tracking-wider font-bold flex items-center gap-1.5">
                           <Tv size={14} /> TV Mänguekraan
@@ -420,7 +440,7 @@ export default function GameToolbar({
                     {/* Buzzer Section */}
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-accent-cyan text-xs uppercase tracking-wider font-bold flex items-center gap-1.5">
+                        <span className="text-gold text-xs uppercase tracking-wider font-bold flex items-center gap-1.5">
                           <Zap size={14} /> Mängijate Buzzer
                         </span>
                         {buzzerControl.onToggleBuzz && (
@@ -429,11 +449,11 @@ export default function GameToolbar({
                             onClick={buzzerControl.onToggleBuzz}
                             className={`text-xs px-2.5 py-1 rounded-lg border font-bold transition flex items-center gap-1 ${
                               buzzerControl.buzzEnabled
-                                ? 'bg-accent-cyan/20 border-accent-cyan text-accent-cyan'
-                                : 'border-white/20 text-white/50 hover:text-white'
+                                ? 'bg-gold/15 border-gold text-gold'
+                                : 'border-hairline text-stone hover:text-cream'
                             }`}
                           >
-                            <Radio size={12} className={buzzerControl.buzzEnabled ? 'animate-pulse' : ''} />
+                            <Radio size={12} />
                             {buzzerControl.buzzEnabled ? 'Buzzer sees' : 'Buzzer väljas'}
                           </button>
                         )}
@@ -444,7 +464,7 @@ export default function GameToolbar({
                           <button
                             type="button"
                             onClick={() => copyText(buzzUrl, 'buzz')}
-                            className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:text-accent-cyan"
+                            className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:text-gold"
                           >
                             {copiedKind === 'buzz' ? <Check size={13} className="text-accent-green" /> : <Copy size={13} />}
                             {copiedKind === 'buzz' ? 'Kopeeritud!' : 'Kopeeri Buzzeri link'}
@@ -536,6 +556,15 @@ export default function GameToolbar({
                           {audioControl.sfxOn ? 'Heliefektid SEES' : 'Heliefektid VÄLJAS'}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => triggerSound('jingle')}
+                        className="btn-outline text-xs !py-1.5 !px-3 rounded-xl flex items-center gap-1.5 border-gold/40 text-gold hover:bg-gold/10"
+                        title="Testi heli enne mängu algust"
+                      >
+                        <Volume2 size={14} />
+                        <span>Testi heli</span>
+                      </button>
                     </div>
 
                     {/* Soundboard Buttons */}
@@ -645,6 +674,17 @@ export default function GameToolbar({
                       {fullscreen ? <Minimize size={14} /> : <Maximize size={14} />}
                       {fullscreen ? 'Välju täisekraanilt' : 'Täisekraan'}
                     </button>
+
+                    {/* Host Shortcuts Guide */}
+                    <button
+                      type="button"
+                      onClick={() => setShortcutsOpen(true)}
+                      className="btn-outline text-xs !py-1.5 !px-3 rounded-xl flex items-center gap-1.5 hover:text-gold"
+                      title="Saatejuhi kiirklahvid (?)"
+                    >
+                      <Keyboard size={14} />
+                      <span>Kiirklahvid</span>
+                    </button>
                   </div>
 
                   {/* Reset Game Button */}
@@ -665,6 +705,72 @@ export default function GameToolbar({
           )}
         </AnimatePresence>
       </div>
+
+      {shortcutsOpen && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          onClick={() => setShortcutsOpen(false)}
+          role="presentation"
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-surface border border-gold/30 p-6 shadow-2xl space-y-4 relative"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Saatejuhi kiirklahvid"
+          >
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(false)}
+              aria-label="Sulge"
+              className="absolute top-3.5 right-3.5 text-stone hover:text-cream min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-elevated transition"
+            >
+              <X size={18} />
+            </button>
+            <div className="flex items-center gap-2.5 pr-8">
+              <span className="w-9 h-9 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold shrink-0">
+                <Keyboard size={18} />
+              </span>
+              <div>
+                <h3 className="font-display text-lg font-bold text-cream">Saatejuhi kiirklahvid</h3>
+                <p className="text-xs text-stone">Ava igal ajal klahviga ?</p>
+              </div>
+            </div>
+            <div className="divide-y divide-hairline text-sm">
+              {[
+                { key: 'Space', label: 'Käivita / peata taimer või mäng' },
+                { key: 'Enter', label: 'Näita vastust / liigu edasi' },
+                { key: 'Esc', label: 'Sulge avatud küsimus või dialoog' },
+                { key: '?', label: 'Ava või sulge kiirklahvide spikker' },
+              ].map((item) => (
+                <div key={item.key} className="flex items-center justify-between gap-4 py-2.5">
+                  <span className="text-cream/90 text-xs sm:text-sm">{item.label}</span>
+                  <kbd className="font-mono text-xs px-2 py-1 rounded-md bg-elevated border border-hairline text-gold shrink-0">
+                    {item.key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+            <div className="pt-2 border-t border-hairline flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => triggerSound('jingle')}
+                className="btn-outline text-xs min-h-[40px] px-3.5 flex items-center gap-1.5"
+              >
+                <Volume2 size={14} className="text-gold" />
+                <span>Testi heli</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                className="btn-gold text-xs min-h-[40px] px-5 font-semibold"
+              >
+                Sulge
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

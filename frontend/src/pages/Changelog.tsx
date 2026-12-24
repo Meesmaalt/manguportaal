@@ -135,22 +135,35 @@ const ENTRIES: { v: string; items: string[] }[] = [
 export default function Changelog() {
   const { t } = useI18n()
   return (
-    <div className="max-w-xl mx-auto px-4 py-10">
-      <Link to="/" className="inline-flex items-center gap-2 text-white/50 hover:text-gold text-sm mb-6">
-        <ArrowLeft size={16} /> {t('packBack')}
+    <div className="max-w-2xl mx-auto px-5 py-10 sm:py-12">
+      <Link to="/" className="inline-flex items-center gap-1.5 text-stone hover:text-cream text-xs mb-6 transition-colors">
+        <ArrowLeft size={14} /> {t('packBack')}
       </Link>
-      <h1 className="font-display text-2xl text-gold mb-1">{t('changelogTitle')}</h1>
-      <p className="text-white/40 text-sm mb-8">v{APP_VERSION}</p>
-      <div className="space-y-6">
-        {ENTRIES.map((e) => (
-          <div key={e.v} className="card-panel p-4">
-            <div className="font-display text-gold text-lg mb-2">v{e.v}</div>
-            <ul className="text-sm text-white/70 space-y-1 list-disc list-inside">
+      <div className="pb-6 border-b border-hairline mb-8">
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-cream mb-1.5">
+          {t('changelogTitle')}
+        </h1>
+        <p className="font-mono tabular-nums text-gold text-xs">Praegune versioon · v{APP_VERSION}</p>
+      </div>
+      <div className="space-y-4 border-l border-hairline pl-5">
+        {ENTRIES.map((e, idx) => (
+          <section key={e.v} className="relative rounded-xl bg-surface border border-hairline p-5">
+            <span
+              className={`absolute -left-[25px] top-6 w-2 h-2 rounded-full ${
+                idx === 0 ? 'bg-gold' : 'bg-stone/50'
+              }`}
+              aria-hidden="true"
+            />
+            <div className="flex items-baseline gap-2.5 mb-2.5">
+              <h2 className="font-mono tabular-nums text-sm font-semibold text-gold">v{e.v}</h2>
+              {idx === 0 && <span className="text-[11px] text-stone">Uusim</span>}
+            </div>
+            <ul className="text-sm text-cream/80 space-y-1.5 leading-relaxed list-disc pl-4 marker:text-stone/60">
               {e.items.map((it) => (
                 <li key={it}>{it}</li>
               ))}
             </ul>
-          </div>
+          </section>
         ))}
       </div>
     </div>

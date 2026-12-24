@@ -6,6 +6,7 @@ import SessionCodeBadge from '@/components/SessionCodeBadge'
 import GameToolbar from '@/components/GameToolbar'
 import { useI18n } from '@/i18n/I18nContext'
 import GameAiModal from '@/components/GameAiModal'
+import { appConfirm } from '@/components/FeedbackProvider'
 import { generateSonaseletusAi } from '@/lib/aiGameGenerators'
 
 type Team = { name: string; score: number }
@@ -74,9 +75,16 @@ export default function SonaseletusGame({ state, update, isHost = true, sessionC
     })
   }
 
-  function resetGame() {
+  async function resetGame() {
     if (!isHost) return
-    if (!confirm(t('resetScoresConfirm'))) return
+    const ok = await appConfirm({
+      title: 'Taasta skoorid',
+      message: t('resetScoresConfirm'),
+      confirmLabel: 'Taasta',
+      cancelLabel: 'Loobu',
+      danger: true,
+    })
+    if (!ok) return
     update({
       teams: teams.map((t) => ({ ...t, score: 0 })),
       wordIndex: 0,

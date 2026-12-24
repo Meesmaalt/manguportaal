@@ -111,11 +111,11 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-[#121110] text-slate-100 flex flex-col justify-between px-4 py-5 max-w-md mx-auto font-sans select-none tabular-nums">
+    <div className="min-h-screen bg-[#121110] text-cream flex flex-col justify-between px-4 py-5 max-w-md mx-auto font-sans select-none tabular-nums">
       {/* Header */}
       <header className="pb-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xs text-slate-400">
+          <div className="text-xs text-stone">
             Miljonimäng <span aria-hidden="true">·</span>{' '}
             <span className="font-mono text-gold tracking-wider">{sessionCode}</span>
           </div>
@@ -125,7 +125,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
         </div>
         {phase !== 'lobby' && (
           <div className="text-right shrink-0">
-            <div className="text-xs text-slate-400">Aste {currentTierIndex + 1}/15</div>
+            <div className="text-xs text-stone">Aste {currentTierIndex + 1}/15</div>
             <div className="font-display font-bold text-gold text-base">{currentLadderStep.label}</div>
           </div>
         )}
@@ -144,7 +144,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
             >
               <Sparkles className="mx-auto text-gold" size={28} />
               <h2 className="font-display text-2xl font-bold text-white">Stuudio on valmis</h2>
-              <p className="text-sm text-slate-400 leading-relaxed">
+              <p className="text-sm text-stone leading-relaxed">
                 Kui algab „Rahva hääl“, saad siin kohe hääletada ja mängijat aidata.
               </p>
             </motion.div>
@@ -160,7 +160,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
             >
               <Trophy className="mx-auto text-gold" size={42} strokeWidth={1.75} />
               <h2 className="font-display text-3xl font-bold text-gold">Miljonär!</h2>
-              <p className="text-slate-200 text-base">
+              <p className="text-cream/90 text-base">
                 <strong>{contestant?.name}</strong> võitis <strong>1 000 000 €</strong>!
               </p>
             </motion.div>
@@ -174,7 +174,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               exit={{ opacity: 0 }}
               className="rounded-xl border border-white/[0.08] bg-[#1a1816] p-7 text-center space-y-2"
             >
-              <div className="text-xs text-slate-400">Lahkus rahaga</div>
+              <div className="text-xs text-stone">Lahkus rahaga</div>
               <h2 className="font-display text-2xl font-bold text-white">{contestant?.name}</h2>
               <div className="font-display text-3xl font-bold text-gold pt-1">
                 {formatPrize(wonAmount || accumulatedBank || 0)}
@@ -195,7 +195,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               <div className="text-5xl font-display font-bold text-gold tabular-nums">
                 {phoneTimer?.secondsLeft ?? 30}
               </div>
-              <p className="text-xs text-slate-400">Sõbraga konsulteerimine käib…</p>
+              <p className="text-xs text-stone">Sõbraga konsulteerimine käib…</p>
             </motion.div>
           )}
 
@@ -212,17 +212,17 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
                   <Users size={20} />
                   <span>Rahva hääl</span>
                 </div>
-                <p className="text-sm text-slate-300 leading-relaxed">{currentQ?.q}</p>
+                <p className="text-sm text-cream/80 leading-relaxed">{currentQ?.q}</p>
               </div>
 
               {hasVoted !== null ? (
                 <div className="py-6 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-1.5">
                   <CheckCircle2 className="mx-auto text-emerald-400" size={32} />
                   <div className="font-display font-bold text-lg text-white">Hääl on antud</div>
-                  <div className="text-sm text-slate-300">
+                  <div className="text-sm text-cream/80">
                     Valisid: <strong className="text-gold">{LETTERS[hasVoted]}</strong>
                   </div>
-                  <div className="text-xs text-slate-400 pt-1">
+                  <div className="text-xs text-stone pt-1">
                     Tulemus uueneb otse teleril
                   </div>
                 </div>
@@ -256,7 +256,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
               exit={{ opacity: 0 }}
               className="rounded-xl border border-white/[0.08] bg-[#1a1816] p-5 space-y-4"
             >
-              <div className="text-center text-xs text-slate-400">
+              <div className="text-center text-xs text-stone">
                 Küsimus {currentTierIndex + 1}
                 {currentLadderStep.isMilestone && (
                   <>
@@ -300,7 +300,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
                   const isRevealedCorrect = phase === 'revealed_correct'
                   const isRevealedWrong = phase === 'revealed_wrong'
 
-                  let cls = 'bg-[#121110] border-white/[0.08] text-slate-200'
+                  let cls = 'bg-[#121110] border-white/[0.08] text-cream/90'
                   let badge = 'text-gold'
 
                   if ((isRevealedCorrect || isRevealedWrong) && isCorrect) {
@@ -337,7 +337,7 @@ export default function MiljonarPlayer({ state, update, sessionCode }: Props) {
         {reactionSent ? (
           <div className="text-xs text-center text-gold">Reaktsioon saadetud: {reactionSent}</div>
         ) : (
-          <div className="text-xs text-center text-slate-500">Saada reaktsioon telerile</div>
+          <div className="text-xs text-center text-stone/80">Saada reaktsioon telerile</div>
         )}
         <div className="flex items-center justify-between gap-2">
           {['👏', '🔥', '😱', '💰', '🏆', '🎉'].map((emoji) => (

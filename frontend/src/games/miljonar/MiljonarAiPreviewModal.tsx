@@ -89,7 +89,7 @@ export default function MiljonarAiPreviewModal({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className={`w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
-                        step.isMilestone ? 'bg-amber-500 text-black font-bold' : 'bg-blue-900/60 text-cyan-300'
+                        step.isMilestone ? 'bg-amber-500 text-black font-bold' : 'bg-elevated text-gold'
                       }`}
                     >
                       {idx + 1}
@@ -140,7 +140,7 @@ export default function MiljonarAiPreviewModal({
                       })}
                     </div>
                     {q.hostNote && (
-                      <div className="text-[11px] text-cyan-200/80 bg-blue-950/30 p-2 rounded border border-blue-900/40">
+                      <div className="text-[11px] text-stone bg-elevated p-2 rounded border border-hairline">
                         <strong className="text-amber-300">Saatejuhi selgitus:</strong> {q.hostNote}
                       </div>
                     )}
@@ -165,7 +165,7 @@ export default function MiljonarAiPreviewModal({
               <button
                 type="button"
                 onClick={onRegenerate}
-                className="btn-outline text-xs flex items-center gap-1.5 px-3 border-cyan-500/30 text-cyan-300 hover:bg-cyan-950/30"
+                className="btn-outline text-xs flex items-center gap-1.5 px-3 border-gold/30 text-gold hover:bg-gold/10"
               >
                 <RefreshCw size={13} /> Genereeri uuesti
               </button>

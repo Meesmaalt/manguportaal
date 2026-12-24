@@ -143,11 +143,11 @@ export default function AdminAiSettingsCard() {
             <Sparkles size={17} className="text-gold shrink-0" />
             <span>Google Gemini AI</span>
           </h2>
-          <p className="text-xs text-slate-400">
-            Võti salvestub serverisse (<code className="text-slate-300">/app/data</code>) · ühtegi .env muutujat pole vaja
+          <p className="text-xs text-stone">
+            Võti salvestub serverisse (<code className="text-cream/80">/app/data</code>) · ühtegi .env muutujat pole vaja
           </p>
         </div>
-        <div className="text-xs text-slate-400 shrink-0">
+        <div className="text-xs text-stone shrink-0">
           {hasKey ? (
             <span className="text-emerald-400 font-medium">
               Aktiivne · {source === 'admin' ? 'Admin-paneel' : 'Keskkond'}
@@ -167,7 +167,7 @@ export default function AdminAiSettingsCard() {
               <span>API võti</span>
             </label>
             {hasKey && maskedKey && (
-              <span className="text-xs text-slate-400 font-mono tabular-nums">
+              <span className="text-xs text-stone font-mono tabular-nums">
                 Salvestatud: <span className="text-emerald-400">{maskedKey}</span>
               </span>
             )}
@@ -215,7 +215,7 @@ export default function AdminAiSettingsCard() {
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className="px-3 py-2.5 min-h-[42px] rounded-lg border border-white/15 text-slate-300 hover:text-white text-xs whitespace-nowrap"
+                  className="px-3 py-2.5 min-h-[42px] rounded-lg border border-hairline text-cream/80 hover:text-cream text-xs whitespace-nowrap"
                 >
                   Tühista
                 </button>
@@ -235,7 +235,7 @@ export default function AdminAiSettingsCard() {
               type="button"
               onClick={fetchModels}
               disabled={loadingModels || (!apiKey && !hasKey)}
-              className="text-xs text-slate-300 hover:text-gold inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-white/10 hover:border-gold/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+              className="text-xs text-cream/80 hover:text-gold inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-hairline hover:border-gold/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
               title="Päri Google API-st sinu võtmega ligipääsetavad mudelid"
             >
               <RefreshCw size={12} className={loadingModels ? 'animate-spin' : ''} />
@@ -254,16 +254,16 @@ export default function AdminAiSettingsCard() {
                   className={`text-left p-3.5 rounded-lg border transition-colors min-h-[44px] ${
                     active
                       ? 'bg-gold/10 border-gold/70 text-white'
-                      : 'bg-[#121110]/60 border-white/[0.08] text-slate-300 hover:border-white/20 hover:text-white'
+                      : 'bg-bg border-white/[0.08] text-cream/80 hover:border-white/20 hover:text-cream'
                   }`}
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className={`font-mono text-xs font-semibold ${active ? 'text-gold' : 'text-white'}`}>
                       {m.id}
                     </span>
-                    <span className="text-[11px] text-slate-400 shrink-0">{m.label}</span>
+                    <span className="text-[11px] text-stone shrink-0">{m.label}</span>
                   </div>
-                  <div className="text-xs text-slate-400 mt-1 leading-snug">{m.note}</div>
+                  <div className="text-xs text-stone mt-1 leading-snug">{m.note}</div>
                 </button>
               )
             })}
@@ -315,11 +315,11 @@ export default function AdminAiSettingsCard() {
 
           {availableModels.length > 0 && (
             <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-stone">
                 <span className="tabular-nums">Leitud {availableModels.length} sobivat mudelit</span>
                 <span className="font-mono text-gold">{model}</span>
               </div>
-              <div className="max-h-52 overflow-y-auto divide-y divide-white/[0.06] border border-white/[0.08] rounded-lg bg-[#121110]/60">
+              <div className="max-h-52 overflow-y-auto divide-y divide-white/[0.06] border border-white/[0.08] rounded-lg bg-bg">
                 {availableModels.map((m) => {
                   const isSelected = model === m.name
                   const tierLabel = m.tier === 'flash' ? 'Kiire' : m.tier === 'pro' ? 'Pro' : 'Muu'
@@ -331,11 +331,11 @@ export default function AdminAiSettingsCard() {
                       className={`w-full text-left px-3.5 py-2.5 text-xs transition-colors flex items-center justify-between gap-3 ${
                         isSelected
                           ? 'bg-gold/10 text-gold font-semibold'
-                          : 'text-slate-300 hover:bg-white/[0.03] hover:text-white'
+                          : 'text-cream/80 hover:bg-white/[0.03] hover:text-cream'
                       }`}
                     >
                       <span className="font-mono truncate">{m.name}</span>
-                      <span className="text-[11px] text-slate-400 shrink-0 whitespace-nowrap">
+                      <span className="text-[11px] text-stone shrink-0 whitespace-nowrap">
                         {m.recommended ? 'Soovitatud · ' : ''}
                         {tierLabel}
                       </span>
@@ -348,9 +348,9 @@ export default function AdminAiSettingsCard() {
         </div>
 
         {/* Help line */}
-        <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-stone">
           <span className="flex items-center gap-1.5">
-            <ShieldCheck size={14} className="text-slate-500 shrink-0" />
+            <ShieldCheck size={14} className="text-stone/80 shrink-0" />
             <span>Võti ei jõua kunagi brauserisse ega klientrakendusse.</span>
           </span>
           <a

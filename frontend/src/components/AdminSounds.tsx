@@ -105,9 +105,9 @@ export default function AdminSounds() {
               <Volume2 className="text-gold shrink-0" size={18} />
               <span>{t('soundsTitle')}</span>
             </h2>
-            <p className="text-slate-400 text-xs leading-relaxed">
+            <p className="text-stone text-xs leading-relaxed">
               {t('soundsHint')} ·{' '}
-              <span className="tabular-nums text-slate-300">
+              <span className="tabular-nums text-cream/80">
                 {customCount} / {rows.length} kohandatud
               </span>
             </p>
@@ -118,7 +118,7 @@ export default function AdminSounds() {
               <button
                 type="button"
                 onClick={() => onVolChange(vol > 0 ? 0 : 1)}
-                className="text-slate-300 hover:text-gold transition-colors"
+                className="text-cream/80 hover:text-gold transition-colors"
                 title={vol > 0 ? 'Vaigista' : 'Taasta heli'}
                 aria-label={vol > 0 ? 'Vaigista' : 'Taasta heli'}
               >
@@ -169,7 +169,7 @@ export default function AdminSounds() {
                 <button
                   type="button"
                   onClick={() => setMsg('')}
-                  className="text-slate-400 hover:text-white px-1"
+                  className="text-stone hover:text-cream px-1"
                   aria-label="Sulge teade"
                 >
                   ✕
@@ -188,9 +188,9 @@ export default function AdminSounds() {
           </div>
         ) : rows.length === 0 ? (
           <div className="px-5 py-12 text-center space-y-2">
-            <Volume2 size={28} className="mx-auto text-slate-600" />
-            <p className="text-slate-300 text-sm font-medium">Helifaile ei leitud</p>
-            <p className="text-slate-500 text-xs">Kontrolli andmebaasi ühendust ja vajuta „{t('adminRefresh')}“.</p>
+            <Volume2 size={28} className="mx-auto text-stone/60" />
+            <p className="text-cream/80 text-sm font-medium">Helifaile ei leitud</p>
+            <p className="text-stone/80 text-xs">Kontrolli andmebaasi ühendust ja vajuta „{t('adminRefresh')}“.</p>
           </div>
         ) : (
           <div className="divide-y divide-white/[0.06]">
@@ -204,15 +204,15 @@ export default function AdminSounds() {
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="text-white text-sm font-medium truncate">{row.label}</div>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
-                      <span className="font-mono text-slate-500">{row.key}</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone">
+                      <span className="font-mono text-stone/80">{row.key}</span>
                       <span aria-hidden="true">·</span>
                       {row.hasCustom ? (
                         <span className="text-emerald-400">Kohandatud fail</span>
                       ) : row.hasFallback ? (
-                        <span className="text-slate-300">Sisseehitatud MP3</span>
+                        <span className="text-cream/80">Sisseehitatud MP3</span>
                       ) : row.previewFx ? (
-                        <span className="text-slate-400">Sünteesitud varuheli</span>
+                        <span className="text-stone">Sünteesitud varuheli</span>
                       ) : (
                         <span className="text-amber-400">Fail puudub</span>
                       )}
@@ -288,7 +288,7 @@ export default function AdminSounds() {
                         <button
                           type="button"
                           onClick={() => setConfirmKey(null)}
-                          className="px-3 py-1.5 min-h-[36px] rounded-lg border border-white/15 text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+                          className="px-3 py-1.5 min-h-[36px] rounded-lg border border-hairline text-cream/80 hover:text-cream transition-colors whitespace-nowrap"
                         >
                           Tühista
                         </button>

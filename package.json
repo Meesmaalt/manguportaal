@@ -25,6 +25,7 @@
     "http-proxy-middleware": "^3.0.0"
   },
   "devDependencies": {
-    "playwright": "^1.62.1"
+    "playwright": "^1.62.1",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

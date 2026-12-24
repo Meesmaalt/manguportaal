@@ -6,6 +6,7 @@ import SessionCodeBadge from '@/components/SessionCodeBadge'
 import GameToolbar from '@/components/GameToolbar'
 import { useI18n } from '@/i18n/I18nContext'
 import GameAiModal from '@/components/GameAiModal'
+import { appConfirm } from '@/components/FeedbackProvider'
 import { generateTodeVoiTeguAi } from '@/lib/aiGameGenerators'
 
 type Player = { name: string }
@@ -74,7 +75,7 @@ export default function TodeVoiTeguGame({ state, update, isHost = true, sessionC
     <div className="max-w-2xl mx-auto px-4">
       {isHost && <SessionCodeBadge code={sessionCode} />}
       {isHost && (
-        <GameToolbar onReset={() => { if (confirm(t('resetScoresConfirm'))) update({ usedTruths: [], usedDares: [], currentCard: null, currentPlayer: 0 }) }}
+        <GameToolbar onReset={async () => { if (await appConfirm({ title: 'Nulli mäng', message: t('resetScoresConfirm'), confirmLabel: 'Nulli', cancelLabel: 'Loobu', danger: true })) update({ usedTruths: [], usedDares: [], currentCard: null, currentPlayer: 0 }) }}
           extra={
             <button
               type="button"

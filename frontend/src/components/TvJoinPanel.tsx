@@ -119,7 +119,7 @@ export default function TvJoinPanel({ code, connection = 'offline', lastSync = 0
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-accent-cyan hover:text-gold text-sm break-all underline underline-offset-2 inline-flex items-start gap-1"
+                className="text-gold hover:text-gold-hover text-sm break-all underline underline-offset-2 inline-flex items-start gap-1"
               >
                 <ExternalLink size={14} className="shrink-0 mt-0.5" />
                 {url}

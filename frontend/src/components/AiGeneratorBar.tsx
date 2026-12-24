@@ -47,16 +47,16 @@ export default function AiGeneratorBar({
   }
 
   return (
-    <div className="card-panel p-4 border-cyan-500/30 bg-gradient-to-r from-blue-950/40 to-slate-900/60 space-y-3 mb-4">
+    <div className="rounded-2xl p-4 border border-gold/25 bg-surface space-y-3 mb-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-cyan-300 font-display text-sm font-semibold">
-          <Sparkles size={16} className="text-cyan-400" />
+        <div className="flex items-center gap-2 text-cream font-display text-sm font-semibold">
+          <Sparkles size={16} className="text-gold" />
           <span>{title}</span>
         </div>
         <div className="flex items-center gap-2">
           {presetTopics.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-white/40 mr-1">Kiirvalik:</span>
+              <span className="text-[11px] text-stone mr-1">Kiirvalik:</span>
               {presetTopics.map((pt) => (
                 <button
                   key={pt}
@@ -66,7 +66,7 @@ export default function AiGeneratorBar({
                     handleRun(pt)
                   }}
                   disabled={loading || disabled}
-                  className="text-[11px] px-2 py-0.5 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-200 hover:bg-cyan-900/60 hover:text-white transition"
+                  className="text-[11px] px-2.5 py-1 rounded-lg bg-elevated border border-hairline text-cream/80 hover:border-gold/50 hover:text-gold transition disabled:opacity-50"
                 >
                   {pt}
                 </button>
@@ -128,7 +128,7 @@ export default function AiGeneratorBar({
         )}
       </div>
 
-      {err && <p className="text-accent-red text-xs">{err}</p>}
+      {err && <p className="text-rose-300 text-xs">{err}</p>}
     </div>
   )
 }

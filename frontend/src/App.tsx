@@ -29,8 +29,8 @@ function PrivateRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-gold font-display text-2xl animate-pulse">Laadin...</div>
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="text-stone font-sans text-sm" role="status">Laadin…</div>
       </div>
     )
   }
@@ -40,7 +40,13 @@ function PrivateRoute({ children }: { children: ReactNode }) {
 
 export default function App() {
   return (
-    <Suspense fallback={<div className="min-h-[60vh] grid place-items-center text-gold" role="status">Laadin mängu…</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-[60vh] grid place-items-center text-stone text-sm" role="status">
+          Laadin vaadet…
+        </div>
+      }
+    >
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />

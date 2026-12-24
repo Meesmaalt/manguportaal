@@ -1,4 +1,5 @@
 import { confettiBurst } from '@/lib/confettiBurst'
+import { appConfirm } from '@/components/FeedbackProvider'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import type { KuldvillakState } from './types'
 import {
@@ -495,12 +496,18 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
     if (!isHost) return
     const cardId = `${col}-${row}`
     if (disabledCards.includes(cardId)) {
-      if (confirm('Kas soovid selle kaardi tagasi lauale panna? (Undo)')) {
+      void appConfirm({
+        title: 'Taasta kaart',
+        message: 'Kas soovid selle kaardi tagasi lauale panna?',
+        confirmLabel: 'Taasta kaart',
+        cancelLabel: 'Loobu',
+      }).then((ok) => {
+        if (!ok) return
         update((prev) => ({
           ...prev,
           disabledCards: prev.disabledCards.filter((id) => id !== cardId),
         }))
-      }
+      })
       return
     }
 
@@ -678,9 +685,16 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
     })
   }
 
-  function resetGame() {
+  async function resetGame() {
     if (!isHost) return
-    if (!confirm('Taasta algseis? Skoorid, finaali tulemused ja avatud kaardid nullitakse.')) return
+    const ok = await appConfirm({
+      title: 'Taasta algseis',
+      message: 'Skoorid, finaali tulemused ja avatud kaardid nullitakse.',
+      confirmLabel: 'Nulli mäng',
+      cancelLabel: 'Loobu',
+      danger: true,
+    })
+    if (!ok) return
     playFx('click')
     lastFinishedConfetti.current = false
     lastTickSec.current = null
@@ -1100,7 +1114,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                 translation={fj.q_tr}
                 layout="block"
                 primaryClassName="text-xl md:text-3xl text-white font-semibold leading-relaxed"
-                translationClassName="text-base md:text-xl text-accent-cyan/90 font-medium"
+                translationClassName="text-base md:text-xl text-gold/90 font-medium"
               />
             </div>
             {isHost && fj.hostNote && (
@@ -1394,7 +1408,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
 
               {/* Header Bar: Category & Points */}
               <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 pr-8 border-b border-white/10">
-                <div className="text-accent-cyan text-xs sm:text-sm font-bold uppercase tracking-[0.18em]">
+                <div className="text-gold text-xs sm:text-sm font-bold uppercase tracking-[0.18em]">
                   <BilingualText
                     text={currentQuestion.category}
                     translation={currentQuestion.category_tr}
@@ -1448,7 +1462,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                             <button
                               type="button"
                               onClick={startThinkingPhase}
-                              className="px-2.5 py-0.5 rounded-lg bg-accent-cyan/15 hover:bg-accent-cyan/25 text-accent-cyan text-[11px] font-bold border border-accent-cyan/35 flex items-center gap-1 transition"
+                              className="px-2.5 py-0.5 rounded-lg bg-gold/15 hover:bg-gold/25 text-gold text-[11px] font-bold border border-gold/35 flex items-center gap-1 transition"
                               title="Lõpeta lugemine ja alusta mõtlemist kohe (Klahv S)"
                             >
                               <Brain size={12} />
@@ -1484,13 +1498,13 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                             timer.phase === 'thinking' && remainingSec <= 5 && timer.running
                               ? 'text-red-400'
                               : timer.phase === 'thinking'
-                              ? 'text-accent-cyan'
+                              ? 'text-gold'
                               : 'text-white/40'
                           }
                         />
                         <span
                           className={`font-bold uppercase tracking-wider text-[11px] sm:text-xs ${
-                            timer.phase === 'thinking' ? 'text-accent-cyan' : 'text-white/50'
+                            timer.phase === 'thinking' ? 'text-gold' : 'text-white/50'
                           }`}
                         >
                           Mõtlemisaeg
@@ -1556,7 +1570,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                               ? 'bg-gradient-to-r from-rose-500 to-red-600 kuldvillak-timer-urgent shadow-[0_0_15px_rgba(239,68,68,0.8)]'
                               : remainingSec <= 10
                               ? 'bg-gradient-to-r from-amber-400 to-orange-500 shadow-[0_0_12px_rgba(251,191,36,0.6)]'
-                              : 'bg-gradient-to-r from-accent-cyan via-emerald-400 to-accent-green shadow-[0_0_12px_rgba(56,189,248,0.6)]'
+                              : 'bg-gradient-to-r from-gold via-amber-400 to-emerald-400 shadow-[0_0_12px_rgba(212,138,78,0.45)]'
                             : timer.phase === 'ended'
                             ? 'bg-red-500/40'
                             : 'bg-white/10'
@@ -1581,7 +1595,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                   <button
                     type="button"
                     onClick={startThinkingPhase}
-                    className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1.5 text-accent-cyan border-accent-cyan/40 hover:bg-accent-cyan/10"
+                    className="btn-outline text-xs !py-1 !px-2.5 flex items-center gap-1.5 text-gold border-gold/40 hover:bg-gold/10"
                   >
                     <Brain size={13} />
                     <span>Alusta mõtlemisaega ({thinkingSec}s)</span>
@@ -1665,7 +1679,7 @@ export default function KuldvillakBoard({ state, update, isHost = true, sessionC
                   translation={currentQuestion.q_tr}
                   layout="block"
                   primaryClassName="text-2xl sm:text-3xl md:text-4xl text-white leading-relaxed font-bold drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]"
-                  translationClassName="text-lg sm:text-xl md:text-2xl text-accent-cyan/95 font-medium mt-2"
+                  translationClassName="text-lg sm:text-xl md:text-2xl text-gold/95 font-medium mt-2"
                 />
               </div>
 

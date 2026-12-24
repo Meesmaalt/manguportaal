@@ -82,13 +82,13 @@ export default function Buzzer() {
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
               {t('buzzTitle')}
             </h1>
-            <p className="text-sm text-slate-400">{t('buzzGuestLead')}</p>
+            <p className="text-sm text-stone">{t('buzzGuestLead')}</p>
           </div>
           <QuickJoinCard className="w-full" />
           <div className="text-center">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-gold text-sm transition-colors"
+              className="inline-flex items-center gap-1.5 text-stone hover:text-gold text-sm transition-colors"
             >
               <ArrowLeft size={14} />
               <span>{t('brand')}</span>
@@ -123,7 +123,7 @@ export default function Buzzer() {
 
   if (!sessionId) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#121110] px-4 gap-3 text-slate-300">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#121110] px-4 gap-3 text-cream/80">
         <Loader2 size={24} className="animate-spin text-gold" />
         <p className="text-sm">{t('connecting')}</p>
       </div>
@@ -260,7 +260,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
   const canAct = Boolean(name.trim()) && status === 'ready'
 
   return (
-    <div className="min-h-screen bg-[#121110] text-slate-100 flex flex-col justify-between px-4 py-5 sm:py-8">
+    <div className="min-h-screen bg-[#121110] text-cream flex flex-col justify-between px-4 py-5 sm:py-8">
       {/* Compact top bar */}
       <div className="w-full max-w-md mx-auto flex items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
         <div className="flex items-center gap-2 text-sm font-display font-semibold text-white min-w-0">
@@ -271,7 +271,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
           )}
           <span className="truncate">{inputMode === 'text' ? 'Vastus' : t('buzzTitle')}</span>
         </div>
-        <div className="flex items-center gap-2 text-xs text-slate-400 shrink-0">
+        <div className="flex items-center gap-2 text-xs text-stone shrink-0">
           <span>{t('sessionCode')}</span>
           <span className="font-mono font-semibold text-gold tracking-widest tabular-nums">{code || '—'}</span>
         </div>
@@ -283,7 +283,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight text-balance">
             {inputMode === 'text' ? 'Sisesta oma vastus' : 'Ole valmis vajutama'}
           </h1>
-          <p className="text-slate-400 text-sm leading-relaxed">{t('buzzGuestLead')}</p>
+          <p className="text-stone text-sm leading-relaxed">{t('buzzGuestLead')}</p>
         </div>
 
         {msg && status === 'ready' && (
@@ -296,12 +296,12 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
         {!isEditingName && name.trim() && status === 'ready' ? (
           <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-xs text-slate-400 flex items-center gap-1.5">
+              <div className="text-xs text-stone flex items-center gap-1.5">
                 <span>Mängija</span>
                 {selectedTeam && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-cyan-300 font-medium truncate">{selectedTeam}</span>
+                    <span className="text-gold font-medium truncate">{selectedTeam}</span>
                   </>
                 )}
               </div>
@@ -319,7 +319,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
           </div>
         ) : (
           <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-4 space-y-3">
-            <label htmlFor="buzzer-player-name" className="text-xs font-medium text-slate-300 block">
+            <label htmlFor="buzzer-player-name" className="text-xs font-medium text-cream/80 block">
               {t('buzzName')}
             </label>
             <div className="flex gap-2">
@@ -352,7 +352,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
 
             {sessionTeams.length > 0 && (
               <div className="pt-3 border-t border-white/[0.06] space-y-2">
-                <span className="text-xs text-slate-400 block">Vali tiim (valikuline)</span>
+                <span className="text-xs text-stone block">Vali tiim (valikuline)</span>
                 <div className="grid grid-cols-2 gap-2">
                   {sessionTeams.map((tm) => {
                     const active = selectedTeam === tm.name
@@ -368,8 +368,8 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
                         }}
                         className={`text-xs px-3 py-2.5 min-h-[42px] rounded-lg border font-medium transition-colors truncate ${
                           active
-                            ? 'bg-cyan-500/15 border-cyan-400/70 text-cyan-200 font-semibold'
-                            : 'bg-[#121110]/60 border-white/[0.08] text-slate-300 hover:border-white/20 hover:text-white'
+                            ? 'bg-gold/15 border-gold/70 text-gold font-semibold'
+                            : 'bg-bg/70 border-white/[0.08] text-cream/80 hover:border-white/20 hover:text-cream'
                         }`}
                       >
                         {tm.name}
@@ -417,7 +417,7 @@ function BuzzerClient({ sessionId, isLocal, code }: { sessionId: string; isLocal
               status === 'won'
                 ? 'bg-emerald-600 text-white border-emerald-300/70'
                 : status === 'lost'
-                ? 'bg-[#1a1816] text-slate-400 border-rose-500/35'
+                ? 'bg-[#1a1816] text-stone border-rose-500/35'
                 : 'bg-gold text-[#121110] border-amber-200/40 hover:bg-gold-hover disabled:opacity-40 disabled:pointer-events-none'
             }`}
           >

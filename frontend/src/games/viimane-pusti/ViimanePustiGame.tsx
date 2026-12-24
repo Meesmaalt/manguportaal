@@ -5,6 +5,7 @@ import SessionCodeBadge from '@/components/SessionCodeBadge'
 import GameToolbar from '@/components/GameToolbar'
 import { useI18n } from '@/i18n/I18nContext'
 import GameAiModal from '@/components/GameAiModal'
+import { appConfirm } from '@/components/FeedbackProvider'
 import { generateViimanePustiAi } from '@/lib/aiGameGenerators'
 
 type Player = { name: string; lives: number; standing: boolean }
@@ -74,8 +75,16 @@ export default function ViimanePustiGame({ state, update, isHost = true, session
     } : prev)
   }
 
-  function resetGame() {
-    if (!isHost || !confirm(t('resetScoresConfirm'))) return
+  async function resetGame() {
+    if (!isHost) return
+    const ok = await appConfirm({
+      title: 'Nulli mäng',
+      message: t('resetScoresConfirm'),
+      confirmLabel: 'Nulli',
+      cancelLabel: 'Loobu',
+      danger: true,
+    })
+    if (!ok) return
     update(prev => ({ ...prev, index: 0, lastHit: undefined, players: prev.players.map(p => ({ ...p, lives: prev.startingLives, standing: true })) }))
   }
 

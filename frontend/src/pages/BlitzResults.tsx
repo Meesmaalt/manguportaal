@@ -140,7 +140,7 @@ export default function BlitzResults() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#060b16] text-slate-400 text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-[#060b16] text-stone text-sm">
         Laadin tulemusi…
       </div>
     )
@@ -153,7 +153,7 @@ export default function BlitzResults() {
           <div className="text-center space-y-2">
             <Trophy className="mx-auto text-gold" size={38} strokeWidth={1.75} />
             <h1 className="font-display text-3xl font-bold text-white tracking-tight">Tulemused</h1>
-            <p className="text-xs text-slate-400 font-mono tracking-[0.2em] tabular-nums">
+            <p className="text-xs text-stone font-mono tracking-[0.2em] tabular-nums">
               {code}
             </p>
           </div>
@@ -178,7 +178,7 @@ export default function BlitzResults() {
           )}
 
           {!rankedRows.length ? (
-            <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-8 text-center text-slate-400 text-sm">
+            <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-8 text-center text-stone text-sm">
               Tulemusi ei leitud. Mäng võib olla alles pooleli või sessioon aegunud.
             </div>
           ) : (
@@ -193,7 +193,7 @@ export default function BlitzResults() {
                   <div className="flex items-center gap-3 min-w-0">
                     <span
                       className={`w-6 text-center shrink-0 font-mono tabular-nums font-semibold ${
-                        r.rank === 1 ? 'text-gold' : r.rank === 2 ? 'text-slate-200' : r.rank === 3 ? 'text-amber-500' : 'text-slate-500'
+                        r.rank === 1 ? 'text-gold' : r.rank === 2 ? 'text-cream/90' : r.rank === 3 ? 'text-amber-500' : 'text-stone/80'
                       }`}
                     >
                       {r.rank}.
@@ -208,7 +208,7 @@ export default function BlitzResults() {
                       )}
                     </div>
                   </div>
-                  <span className={`font-display font-bold tabular-nums shrink-0 ${r.rank === 1 ? 'text-gold' : 'text-slate-200'}`}>
+                  <span className={`font-display font-bold tabular-nums shrink-0 ${r.rank === 1 ? 'text-gold' : 'text-cream/90'}`}>
                     {r.score} p
                   </span>
                 </div>
@@ -218,7 +218,7 @@ export default function BlitzResults() {
 
           <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-5 flex flex-col items-center gap-4">
             {qrFailed ? (
-              <div className="w-36 h-36 rounded-xl bg-[#121110] border border-white/[0.08] flex flex-col items-center justify-center gap-2 text-slate-400">
+              <div className="w-36 h-36 rounded-xl bg-[#121110] border border-white/[0.08] flex flex-col items-center justify-center gap-2 text-stone">
                 <QrCode size={36} className="text-gold/70" />
                 <span className="text-xs font-mono tracking-widest text-white tabular-nums">{code}</span>
               </div>
@@ -233,7 +233,7 @@ export default function BlitzResults() {
                 height={148}
               />
             )}
-            <p className="text-xs text-slate-400 text-center break-all max-w-xs">{shareUrl}</p>
+            <p className="text-xs text-stone text-center break-all max-w-xs">{shareUrl}</p>
             <div className="flex flex-wrap gap-2.5 justify-center w-full sm:w-auto">
               <button
                 type="button"
@@ -257,7 +257,7 @@ export default function BlitzResults() {
           <div className="text-center">
             <Link
               to={`/blitz/${code}`}
-              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-gold text-sm transition-colors"
+              className="inline-flex items-center gap-1.5 text-stone hover:text-gold text-sm transition-colors"
             >
               <ArrowLeft size={14} />
               <span>Tagasi mängija vaatesse</span>

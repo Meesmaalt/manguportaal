@@ -5,6 +5,7 @@ import { sendFlexCommand } from './session'
 import { appUrl } from '@/lib/config'
 import { playFx } from '@/lib/audio'
 import { confettiBurst } from '@/lib/confettiBurst'
+import { appConfirm } from '@/components/FeedbackProvider'
 import { Copy, Trophy, Zap, BookOpen } from 'lucide-react'
 
 export default function UnoFlexGame({state,sessionId,viewer,isHost=false,isTv=false,onState}:{state:FlexState;sessionId?:string;viewer?:number;isHost?:boolean;isTv?:boolean;onState?:(s:FlexState)=>void}) {
@@ -28,7 +29,7 @@ export default function UnoFlexGame({state,sessionId,viewer,isHost=false,isTv=fa
   {viewer!=null&&state.vulnerable===index&&viewer!==index&&<button disabled={busy} onClick={()=>act({type:'catch',target:index})} className="btn-outline text-xs">Tabasin! +2</button>}
  </div>}
  return <div className={`max-w-[1600px] mx-auto px-2 pb-8 ${isTv?'flex-tv-view':''}`}>
-  <div className="flex items-center justify-between mb-3 gap-2"><h1 className="font-display font-black text-gold text-xl">UNO FLEX <span className="text-cyan-300">↯</span></h1><span className="text-white/50 text-xs font-mono">{state.code}</span><button aria-label="Mängureeglid" className="btn-outline text-xs" onClick={()=>setHelp(!help)}><BookOpen size={14}/></button></div>
+  <div className="flex items-center justify-between mb-3 gap-2"><h1 className="font-display font-black text-gold text-xl">UNO FLEX <span className="text-gold">↯</span></h1><span className="text-white/50 text-xs font-mono">{state.code}</span><button aria-label="Mängureeglid" className="btn-outline text-xs" onClick={()=>setHelp(!help)}><BookOpen size={14}/></button></div>
   {help&&<div className="card-panel p-4 mb-4 text-sm text-white/75 leading-relaxed">Mängi sama värvi, arvu või sümboliga kaart. Roheline jõud lubab kasutada kaardi Flex-värvi või lisategevust; seejärel jõud kulub. Flex-värv aitab sobitada, edasi mängitakse kaardi põhivärviga. Numbrikaardi ↻ pöörab sinu jõu, jõujoker kõigi jõu; kui kõik jõud on kulunud, taastuvad need. +2 ja +4 ei kuhju. Võetud sobiva kaardi võid kohe mängida või käigu lõpetada. Ühe kaardi juures teata UNO; vastane saab enne järgmist käiku unustaja tabada. +4 puhul saab järgmine mängija nõude vastu võtta või vaidlustada. Kõikide kaartide kaotanud mängija võidab vooru.</div>}
   {error&&<div role="alert" className="p-3 mb-3 rounded-xl border border-rose-400 text-rose-200">{error}<button className="ml-3" onClick={()=>setError('')}>×</button></div>}
   {state.phase==='lobby' ? <div className="party-stage p-5 sm:p-8">
@@ -60,7 +61,7 @@ export default function UnoFlexGame({state,sessionId,viewer,isHost=false,isTv=fa
     </div>}
     {myTurn&&<div className="flex justify-center mt-4"><button disabled={busy} className="btn-outline" onClick={()=>act({type:state.drawnId?'pass':'draw'})}>{state.drawnId?'Lõpeta käik':'Võta kaart'}</button></div>}
    </div>}
-   {isHost&&<div className="text-center mt-4"><button disabled={busy} className="btn-outline text-xs" onClick={()=>{if(confirm('Lõpetada voor ja avada ooteruum?'))act({type:'reset'})}}>Tagasi ooteruumi</button></div>}
+   {isHost&&<div className="text-center mt-4"><button disabled={busy} className="btn-outline text-xs" onClick={async ()=>{if(await appConfirm({title:'Tagasi ooteruumi',message:'Lõpetada voor ja avada ooteruum?',confirmLabel:'Ava ooteruum',cancelLabel:'Loobu',danger:true}))act({type:'reset'})}}>Tagasi ooteruumi</button></div>}
   </>}
  </div>
 }

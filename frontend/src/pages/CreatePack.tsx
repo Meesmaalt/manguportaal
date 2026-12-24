@@ -330,7 +330,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
     <div className="max-w-3xl mx-auto px-4 py-10">
       <Link
         to="/dashboard"
-        className="inline-flex items-center gap-2 text-white/60 hover:text-gold mb-6 text-sm"
+        className="inline-flex items-center gap-2 text-stone hover:text-gold mb-6 text-sm"
       >
         <ArrowLeft size={16} /> Tagasi
       </Link>
@@ -486,11 +486,11 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                   {translateOpen && (
                     <div className="flex gap-2 items-end">
                       <div className="flex-1">
-                        <label className="text-[11px] text-cyan-300/80 block mb-1 font-semibold">
+                        <label className="text-[11px] text-gold/85 block mb-1 font-semibold">
                           Kategooria tõlge
                         </label>
                         <input
-                          className="input-field font-display text-white/90 bg-[#121110]/40 border-dashed border-cyan-400/30 focus:border-solid focus:border-cyan-400"
+                          className="input-field font-display text-cream/95 bg-bg/65 border-dashed border-gold/35 focus:border-solid focus:border-gold"
                           placeholder="nt. Geography"
                           value={cat.name_tr || ''}
                           onChange={(e) => {
@@ -545,11 +545,11 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
 
                       {translateOpen && (
                         <div className="grid grid-cols-[54px_1fr_1fr] gap-2 items-center">
-                          <div className="text-[10px] text-accent-cyan/80 font-bold uppercase tracking-wider text-center">
+                          <div className="text-[10px] text-gold/85 font-bold uppercase tracking-wider text-center">
                             TR
                           </div>
                           <input
-                            className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                            className="input-field text-xs text-cream/90 bg-bg/70 border-dashed border-gold/35 focus:border-solid focus:border-gold"
                             placeholder="Tõlgitud küsimus"
                             value={q.q_tr || ''}
                             onChange={(e) => {
@@ -559,7 +559,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                             }}
                           />
                           <input
-                            className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                            className="input-field text-xs text-cream/90 bg-bg/70 border-dashed border-gold/35 focus:border-solid focus:border-gold"
                             placeholder="Tõlgitud vastus"
                             value={q.a_tr || ''}
                             onChange={(e) => {
@@ -622,8 +622,8 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 </div>
                 {translateOpen && (
                   <div>
-                    <label className="text-[11px] text-cyan-300/80 block mb-1">Final küsimuse tõlge</label>
-                    <input className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30" placeholder="Tõlgitud küsimus" value={finalQ_tr} onChange={(e) => setFinalQ_tr(e.target.value)} />
+                    <label className="text-[11px] text-gold/85 block mb-1">Final küsimuse tõlge</label>
+                    <input className="input-field text-xs text-cream/90 bg-bg/70 border-dashed border-gold/35" placeholder="Tõlgitud küsimus" value={finalQ_tr} onChange={(e) => setFinalQ_tr(e.target.value)} />
                   </div>
                 )}
               </div>
@@ -634,8 +634,8 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 </div>
                 {translateOpen && (
                   <div>
-                    <label className="text-[11px] text-cyan-300/80 block mb-1">Final vastuse tõlge</label>
-                    <input className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30" placeholder="Tõlgitud vastus" value={finalA_tr} onChange={(e) => setFinalA_tr(e.target.value)} />
+                    <label className="text-[11px] text-gold/85 block mb-1">Final vastuse tõlge</label>
+                    <input className="input-field text-xs text-cream/90 bg-bg/70 border-dashed border-gold/35" placeholder="Tõlgitud vastus" value={finalA_tr} onChange={(e) => setFinalA_tr(e.target.value)} />
                   </div>
                 )}
               </div>
@@ -740,7 +740,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 </div>
                 {translateOpen && (
                   <input
-                    className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                    className="input-field text-xs text-cream/90 bg-bg/70 border-dashed border-gold/35 focus:border-solid focus:border-gold"
                     placeholder="Vooru pealkirja tõlge"
                     value={r.title_tr || ''}
                     onChange={(e) => {
@@ -762,7 +762,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 />
                 {translateOpen && (
                   <input
-                    className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                    className="input-field text-xs text-cream/90 bg-bg/70 border-dashed border-gold/35 focus:border-solid focus:border-gold"
                     placeholder="Küsimuse tõlge"
                     value={r.question_tr || ''}
                     onChange={(e) => {
@@ -798,7 +798,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                     </div>
                     {translateOpen && (
                       <input
-                        className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan"
+                        className="input-field text-xs text-cream/90 bg-bg/70 border-dashed border-gold/35 focus:border-solid focus:border-gold"
                         placeholder={`Vastuse ${aIdx + 1} tõlge`}
                         value={a.text_tr || ''}
                         onChange={(e) => {
@@ -1035,7 +1035,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 <h3 className="font-display text-lg text-gold flex items-center gap-2">
                   <Sparkles size={18} /> 15 küsimust miljonini
                 </h3>
-                <p className="text-white/60 text-xs">
+                <p className="text-stone text-xs">
                   Vali valmisteema, genereeri tehisintellektiga või kopeeri ChatGPT/Gemini prompt!
                 </p>
               </div>
@@ -1074,7 +1074,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
             </div>
 
             {/* AI Generator Bar */}
-            <div className="card-panel p-3.5 border-blue-900/60 bg-blue-950/30 flex flex-col sm:flex-row gap-2">
+            <div className="card-panel p-3.5 border-gold/25 bg-surface flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 placeholder="Sisesta teema (nt Eesti filmid, Muusika 2000ndad, Teadus)..."
@@ -1169,7 +1169,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                   <button
                     type="button"
                     onClick={() => setMiljonarJsonOpen(false)}
-                    className="text-white/40 hover:text-white text-xs"
+                    className="text-stone/75 hover:text-cream text-xs"
                   >
                     Sulge
                   </button>
@@ -1221,7 +1221,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                 return (
                   <div
                     key={idx}
-                    className={`card-panel p-4 border transition ${step.isMilestone ? 'border-amber-500/60 bg-amber-950/10' : 'border-white/10'}`}
+                    className={`card-panel p-4 border transition ${step.isMilestone ? 'border-amber-500/60 bg-amber-950/10' : 'border-hairline'}`}
                   >
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-display font-bold text-sm text-gold">
@@ -1245,7 +1245,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                         <input
                           type="text"
                           placeholder={`Tase ${idx + 1} küsimuse tõlge…`}
-                          className="input-field text-xs text-white/85 bg-[#121110]/45 border-dashed border-cyan-400/30 focus:border-solid focus:border-accent-cyan w-full"
+                          className="input-field text-xs text-cream/90 bg-bg/70 border-dashed border-gold/35 focus:border-solid focus:border-gold w-full"
                           value={q.q_tr || ''}
                           onChange={(e) => {
                             const updated = [...miljonarQs]
@@ -1269,7 +1269,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                                 className={`w-7 h-7 rounded-lg text-xs font-bold shrink-0 transition ${
                                   q.correct === cIdx
                                     ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
-                                    : 'bg-white/5 text-white/40 hover:bg-white/10'
+                                    : 'bg-white/5 text-stone/75 hover:bg-white/10'
                                 }`}
                               >
                                 {['A', 'B', 'C', 'D'][cIdx]}
@@ -1292,7 +1292,7 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                               <input
                                 type="text"
                                 placeholder={`Valiku ${['A', 'B', 'C', 'D'][cIdx]} tõlge…`}
-                                className="input-field text-[11px] py-1 ml-9 w-[calc(100%-2.25rem)] text-white/80 bg-[#121110]/40 border-dashed border-cyan-400/25 focus:border-solid focus:border-accent-cyan"
+                                className="input-field text-[11px] py-1 ml-9 w-[calc(100%-2.25rem)] text-cream/85 bg-bg/65 border-dashed border-gold/30 focus:border-solid focus:border-gold"
                                 value={q.choices_tr?.[cIdx] || ''}
                                 onChange={(e) => {
                                   const updated = [...miljonarQs]
@@ -1329,14 +1329,14 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
           />
         )}
 
-        {gameType === 'uno_flex' && <div className="card-panel p-5 text-white/70">UNO Flexi pakk kasutab 7 algkaarti ja 2–8 mängijat. Kaardipaki ning Flex-reeglid loob mäng automaatselt.</div>}
+        {gameType === 'uno_flex' && <div className="card-panel p-5 text-cream/75">UNO Flexi pakk kasutab 7 algkaarti ja 2–8 mängijat. Kaardipaki ning Flex-reeglid loob mäng automaatselt.</div>}
         {gameType === 'kinnistu_deal' && (
-          <div className="card-panel border-white/10 p-4 text-sm text-white/60 space-y-2">
+          <div className="card-panel border-hairline p-4 text-sm text-stone space-y-2">
             <p>
               Kinnistu Deal kasutab sisseehitatud kaardipakki (raha, kinnistud, tegevused).
               Võid muuta ainult võidutingimust.
             </p>
-            <p className="text-xs text-white/40">
+            <p className="text-xs text-stone/75">
               Teemapakid (Pulm, Tartu, Kontor) tulevad ametlike settide hulgast — laadi administ või vali mängimisel.
             </p>
           </div>

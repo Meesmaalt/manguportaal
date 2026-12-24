@@ -5,6 +5,7 @@ import SessionCodeBadge from '@/components/SessionCodeBadge'
 import GameToolbar from '@/components/GameToolbar'
 import { useI18n } from '@/i18n/I18nContext'
 import GameAiModal from '@/components/GameAiModal'
+import { appConfirm } from '@/components/FeedbackProvider'
 import { generateMaEiOleKunagiAi } from '@/lib/aiGameGenerators'
 
 type Player = { name: string; lives: number }
@@ -58,7 +59,7 @@ export default function MaEiOleKunagiGame({ state, update, isHost = true, sessio
     <div className="max-w-2xl mx-auto px-4">
       {isHost && <SessionCodeBadge code={sessionCode} />}
       {isHost && (
-        <GameToolbar onReset={() => { if (confirm(t('resetScoresConfirm'))) update({ index: 0, players: players.map(p => ({ ...p, lives: 3 })) }) }}
+        <GameToolbar onReset={async () => { if (await appConfirm({ title: 'Nulli mäng', message: t('resetScoresConfirm'), confirmLabel: 'Nulli', cancelLabel: 'Loobu', danger: true })) update({ index: 0, players: players.map(p => ({ ...p, lives: 3 })) }) }}
           extra={
             <button
               type="button"

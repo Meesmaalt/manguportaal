@@ -385,7 +385,7 @@ export default function BlitzPlayer() {
               <Zap size={17} className="text-gold shrink-0" />
               <span>BLITZ</span>
             </div>
-            <div className="flex items-center gap-2 text-xs text-slate-400">
+            <div className="flex items-center gap-2 text-xs text-stone">
               {conn === 'off' && <WifiOff size={14} className="text-rose-400" />}
               <span className="font-mono font-semibold text-gold tracking-[0.18em] tabular-nums">{code}</span>
             </div>
@@ -396,12 +396,12 @@ export default function BlitzPlayer() {
             <div className="rounded-2xl bg-[#1a1816] border border-white/[0.08] p-5 sm:p-6 space-y-5">
               <div className="text-center space-y-1">
                 <p className="text-xl font-display font-bold text-white">Tere tulemast mängu</p>
-                <p className="text-xs text-slate-400">Vali avatar ja sisesta oma nimi</p>
+                <p className="text-xs text-stone">Vali avatar ja sisesta oma nimi</p>
               </div>
 
               {/* Avatar Selector */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-300 block">Avatar</label>
+                <label className="text-xs font-medium text-cream/80 block">Avatar</label>
                 <div className="grid grid-cols-8 gap-1.5">
                   {AVATAR_OPTIONS.map((av) => (
                     <button
@@ -411,7 +411,7 @@ export default function BlitzPlayer() {
                       className={`text-xl min-h-[42px] rounded-lg border transition-colors flex items-center justify-center ${
                         selectedAvatar === av
                           ? 'bg-gold/15 border-gold'
-                          : 'bg-[#121110]/60 border-white/[0.06] hover:border-white/20'
+                          : 'bg-bg/70 border-white/[0.06] hover:border-white/20'
                       }`}
                     >
                       {av}
@@ -437,7 +437,7 @@ export default function BlitzPlayer() {
                     <button
                       key={n}
                       type="button"
-                      className="text-xs px-2.5 py-1 min-h-[32px] rounded-md bg-white/[0.04] border border-white/[0.08] text-slate-300 hover:text-white hover:border-white/20 transition-colors"
+                      className="text-xs px-2.5 py-1 min-h-[32px] rounded-md bg-white/[0.04] border border-white/[0.08] text-cream/80 hover:text-cream hover:border-white/20 transition-colors"
                       onClick={() => setName(n)}
                     >
                       {n}
@@ -485,12 +485,12 @@ export default function BlitzPlayer() {
                 </div>
                 <div className="text-right tabular-nums shrink-0">
                   <span className="font-display font-bold text-white text-lg">{me.score}</span>{' '}
-                  <span className="text-slate-400 text-xs">p</span>
+                  <span className="text-stone text-xs">p</span>
                   {scorePop != null && scorePop > 0 && (
                     <span className="ml-1.5 text-emerald-400 font-semibold text-xs">+{scorePop}</span>
                   )}
                   {myRank > 0 && (
-                    <div className="text-xs text-slate-400">
+                    <div className="text-xs text-stone">
                       <span className="text-gold font-medium">{myRank}. koht</span>
                       {(me.streak || 0) > 1 && (
                         <>
@@ -637,7 +637,7 @@ export default function BlitzPlayer() {
                           translation={q.q_tr}
                           layout="block"
                           primaryClassName="text-center font-bold text-base leading-snug text-white"
-                          translationClassName="text-center text-xs text-cyan-300 font-medium mt-1 leading-snug"
+                          translationClassName="text-center text-xs text-gold font-medium mt-1 leading-snug"
                         />
                       </motion.div>
 
@@ -698,20 +698,20 @@ export default function BlitzPlayer() {
                           initial={{ opacity: 0, scale: 0.9, y: 15 }}
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           transition={{ type: 'spring', damping: 15 }}
-                          className="text-center py-8 blitz-glass rounded-3xl p-6 border-2 border-cyan-400/50 shadow-[0_0_35px_rgba(34,211,238,0.25)] relative overflow-hidden"
+                          className="text-center py-8 blitz-glass rounded-3xl p-6 border-2 border-gold/50 shadow-[0_0_32px_rgba(212,138,78,0.22)] relative overflow-hidden"
                         >
                           <div className="relative mb-4 flex items-center justify-center">
                             <motion.div
                               animate={{ scale: [1, 1.25, 1], opacity: [0.3, 0.7, 0.3] }}
                               transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                              className="absolute w-20 h-20 rounded-full bg-cyan-400/20 -z-10"
+                              className="absolute w-20 h-20 rounded-full bg-gold/15 -z-10"
                             />
-                            <div className="w-16 h-16 rounded-2xl bg-cyan-950/80 border-2 border-cyan-400 flex items-center justify-center shadow-lg">
-                              <CheckCircle2 size={36} className="text-cyan-300" />
+                            <div className="w-16 h-16 rounded-2xl bg-gold/15 border-2 border-gold flex items-center justify-center shadow-lg">
+                              <CheckCircle2 size={36} className="text-gold" />
                             </div>
                           </div>
                           <p className="text-white font-display font-black text-2xl tracking-wide">Vastus lukustatud!</p>
-                          <p className="text-cyan-200/80 text-sm mt-1.5 font-medium">Vaata telerit tulemuse selgumiseks…</p>
+                          <p className="text-stone text-sm mt-1.5 font-medium">Vaata telerit tulemuse selgumiseks…</p>
 
                           <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-center gap-2 text-xs text-white/50">
                             <Zap size={14} className="text-amber-300 fill-amber-300" />
@@ -784,7 +784,7 @@ export default function BlitzPlayer() {
                                 <span className="text-3xl">✓</span>
                                 <div className="flex flex-col items-center leading-tight">
                                   <span>TÕENE</span>
-                                  <span className="text-xs font-normal text-cyan-200 opacity-90">{q.choices_tr?.[0] || 'TRUE'}</span>
+                                  <span className="text-xs font-normal text-gold opacity-90">{q.choices_tr?.[0] || 'TRUE'}</span>
                                 </div>
                               </motion.button>
                               <motion.button
@@ -994,7 +994,7 @@ export default function BlitzPlayer() {
                             ? 'bg-emerald-950/45 border-emerald-500/45 text-white'
                             : answered
                             ? 'bg-rose-950/45 border-rose-500/45 text-white'
-                            : 'bg-[#1a1816] border-white/[0.08] text-slate-200'
+                            : 'bg-[#1a1816] border-white/[0.08] text-cream/90'
                         }`}
                       >
                         <motion.div
@@ -1008,7 +1008,7 @@ export default function BlitzPlayer() {
                           ) : answered ? (
                             <XCircle size={48} className="mx-auto text-rose-400" />
                           ) : (
-                            <span className="text-3xl font-display font-bold text-slate-400">0s</span>
+                            <span className="text-3xl font-display font-bold text-stone">0s</span>
                           )}
                         </motion.div>
 
@@ -1026,7 +1026,7 @@ export default function BlitzPlayer() {
                           ) : (
                             <div>
                               <span>Aeg sai läbi</span>
-                              <span className="block text-xs font-normal text-slate-400 mt-0.5">Time is up</span>
+                              <span className="block text-xs font-normal text-stone mt-0.5">Time is up</span>
                             </div>
                           )}
                         </div>
@@ -1034,7 +1034,7 @@ export default function BlitzPlayer() {
                         {/* Show correct answer with translation */}
                         {q && (
                           <div className="my-3 p-3 rounded-xl bg-[#121110]/70 border border-white/[0.08] text-xs">
-                            <span className="text-slate-400 block text-[11px] mb-1">
+                            <span className="text-stone block text-[11px] mb-1">
                               Õige vastus
                             </span>
                             {q.type === 'slider' ? (
@@ -1087,8 +1087,8 @@ export default function BlitzPlayer() {
                           if (pfIdx >= 0) {
                             const pf = state.lastPhotoFinish![pfIdx]
                             return (
-                              <div className="text-xs text-cyan-300 font-medium my-1.5 inline-flex items-center gap-1.5 tabular-nums">
-                                <Zap size={13} className="text-cyan-300" />
+                              <div className="text-xs text-gold font-medium my-1.5 inline-flex items-center gap-1.5 tabular-nums">
+                                <Zap size={13} className="text-gold" />
                                 <span>
                                   {pfIdx === 0 ? 'Kiireim vastaja' : `${pfIdx + 1}. kiiruselt`} · {(pf.atMs / 1000).toFixed(2)}s
                                 </span>
@@ -1109,7 +1109,7 @@ export default function BlitzPlayer() {
                         )}
 
                         {/* Score and Position */}
-                        <div className="mt-4 pt-4 border-t border-white/[0.08] text-sm text-slate-400 space-y-0.5 tabular-nums">
+                        <div className="mt-4 pt-4 border-t border-white/[0.08] text-sm text-stone space-y-0.5 tabular-nums">
                           <p>
                             Kokku: <strong className="text-white font-semibold">{me.score} p</strong>
                           </p>
@@ -1134,15 +1134,15 @@ export default function BlitzPlayer() {
                       <div
                         key={pl.id}
                         className={`flex justify-between items-center px-4 py-3 text-sm ${
-                          pl.id === playerId ? 'bg-gold/10 font-semibold text-white' : 'text-slate-200'
+                          pl.id === playerId ? 'bg-gold/10 font-semibold text-white' : 'text-cream/90'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-5 text-slate-500 font-mono tabular-nums">{i + 1}.</span>
+                          <span className="w-5 text-stone/80 font-mono tabular-nums">{i + 1}.</span>
                           {pl.avatar ? <span className="shrink-0">{pl.avatar}</span> : null}
                           <span className="truncate">{pl.name}</span>
                         </span>
-                        <span className={`font-display font-bold tabular-nums shrink-0 ${pl.id === playerId ? 'text-gold' : 'text-slate-300'}`}>
+                        <span className={`font-display font-bold tabular-nums shrink-0 ${pl.id === playerId ? 'text-gold' : 'text-cream/80'}`}>
                           {pl.score} p
                         </span>
                       </div>
@@ -1154,13 +1154,13 @@ export default function BlitzPlayer() {
               {/* PODIUM PHASE */}
               {phase === 'podium' && (
                 <div className="py-6 text-center space-y-5">
-                  <Trophy className={`mx-auto ${myRank === 1 ? 'text-gold' : 'text-slate-300'}`} size={44} strokeWidth={1.75} />
+                  <Trophy className={`mx-auto ${myRank === 1 ? 'text-gold' : 'text-cream/80'}`} size={44} strokeWidth={1.75} />
                   <h2 className="text-3xl font-display font-bold text-white">
                     {myRank === 1 ? 'Palju õnne, võitja!' : myRank <= 3 ? 'Poodiumikoht käes!' : 'Mäng on lõppenud'}
                   </h2>
                   <div className="rounded-xl bg-[#1a1816] border border-white/[0.08] p-6 max-w-xs mx-auto space-y-3 tabular-nums">
                     <div>
-                      <p className="text-xs text-slate-400 mb-1">Sinu lõpptulemus</p>
+                      <p className="text-xs text-stone mb-1">Sinu lõpptulemus</p>
                       <p className="text-4xl font-display font-bold text-white">{me.score} p</p>
                       <p className="text-base text-gold font-semibold mt-1">{myRank}. koht</p>
                     </div>

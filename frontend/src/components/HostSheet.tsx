@@ -36,7 +36,7 @@ export default function HostSheet({
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-3 right-3 text-white/50 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition"
+          className="absolute top-3 right-3 text-white/50 hover:text-cream p-1.5 rounded-lg hover:bg-white/10 transition"
           aria-label="Sulge"
         >
           <X size={20} />
@@ -53,7 +53,7 @@ export default function HostSheet({
               {cat.questions.map((q, i) => (
                 <li key={i} className="bg-black/25 rounded-lg px-3 py-2 space-y-1">
                   <div className="text-gold/80 font-bold text-xs">{q.points} p</div>
-                  <BilingualText text={q.q} translation={q.q_tr} layout="block" primaryClassName="text-white/90" translationClassName="text-accent-cyan/90 text-xs" />
+                  <BilingualText text={q.q} translation={q.q_tr} layout="block" primaryClassName="text-white/90" translationClassName="text-gold/90 text-xs" />
                   <div className="text-accent-green font-semibold mt-0.5 flex items-start gap-1">
                     <span>→</span>
                     <BilingualText text={q.a} translation={q.a_tr} layout="answer" primaryClassName="text-accent-green" />
@@ -68,7 +68,7 @@ export default function HostSheet({
         {packData.finalJeopardy && (
           <div className="mb-2 border border-gold/40 rounded-xl p-3 space-y-2">
             <h3 className="font-display text-gold font-bold">{t('finalJeopardy')}</h3>
-            <BilingualText text={packData.finalJeopardy.q} translation={packData.finalJeopardy.q_tr} layout="block" primaryClassName="text-white/90" translationClassName="text-accent-cyan/90 text-xs" />
+            <BilingualText text={packData.finalJeopardy.q} translation={packData.finalJeopardy.q_tr} layout="block" primaryClassName="text-white/90" translationClassName="text-gold/90 text-xs" />
             <div className="text-accent-green font-semibold flex items-start gap-1">
               <span>→</span>
               <BilingualText text={packData.finalJeopardy.a} translation={packData.finalJeopardy.a_tr} layout="answer" primaryClassName="text-accent-green" />

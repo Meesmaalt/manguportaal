@@ -67,7 +67,7 @@ export default function GameSettingsModal({
       role="presentation"
     >
       <div
-        className="card-panel max-w-xl w-full p-5 sm:p-6 border-white/15 bg-[#1a1816] shadow-2xl relative max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-xl p-5 sm:p-6 rounded-2xl border border-hairline bg-surface shadow-2xl relative max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -75,19 +75,19 @@ export default function GameSettingsModal({
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 text-white/50 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition"
+          className="absolute top-4 right-4 text-stone hover:text-cream min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl hover:bg-elevated transition"
           aria-label="Sulge"
         >
           <X size={20} />
         </button>
 
-        <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-white/10">
-          <div className="w-9 h-9 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold">
+        <div className="flex items-center gap-3 mb-5 pb-3.5 border-b border-hairline">
+          <div className="w-9 h-9 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold shrink-0">
             <Sliders size={18} />
           </div>
           <div>
-            <h3 className="font-display text-lg text-gold font-bold">Mängu ja ekraani seaded</h3>
-            <p className="text-white/50 text-xs">Mõjutab mängujuhi vaadet ja sünkroniseeritud telerit (Display)</p>
+            <h3 className="font-display text-lg text-cream font-bold">Mängu ja ekraani seaded</h3>
+            <p className="text-stone text-xs">Mõjutab mängujuhi vaadet ja sünkroniseeritud telerit (Display)</p>
           </div>
         </div>
 
@@ -107,10 +107,10 @@ export default function GameSettingsModal({
                     key={f.id}
                     type="button"
                     onClick={() => setSettings((s) => ({ ...s, displayFont: f.id }))}
-                    className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between ${
+                    className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between min-h-[56px] ${
                       isSel
-                        ? 'bg-gold/20 border-gold text-white shadow-md'
-                        : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
+                        ? 'bg-gold/15 border-gold text-cream shadow-md'
+                        : 'bg-elevated border-hairline text-cream/75 hover:border-gold/40'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -130,8 +130,8 @@ export default function GameSettingsModal({
           </div>
 
           {/* TIMER SETTINGS */}
-          <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-4">
-            <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-accent-cyan font-bold">
+          <div className="p-4 rounded-2xl bg-bg-deep border border-hairline space-y-4">
+            <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-gold font-semibold">
               <Clock size={14} />
               <span>Küsimuse aja jaotused (Kahefaasiline taimer):</span>
             </div>
@@ -139,11 +139,11 @@ export default function GameSettingsModal({
             {/* Reading Time */}
             <div>
               <div className="flex justify-between items-center text-xs mb-1.5">
-                <span className="text-amber-300 font-bold flex items-center gap-1">
-                  <BookOpen size={13} />
+                <span className="text-cream/85 font-semibold flex items-center gap-1.5">
+                  <BookOpen size={13} className="text-amber-300" />
                   <span>1. Lugemisaeg (ettelugemine enne mõtlemist):</span>
                 </span>
-                <span className="font-mono text-sm font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded">
+                <span className="font-mono tabular-nums text-sm font-bold text-amber-300 bg-amber-500/15 border border-amber-400/25 px-2 py-0.5 rounded-lg">
                   {settings.readingTimeSec}s
                 </span>
               </div>
@@ -156,7 +156,7 @@ export default function GameSettingsModal({
                 onChange={(e) => setSettings((s) => ({ ...s, readingTimeSec: Number(e.target.value) }))}
                 className="w-full accent-amber-400 cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] text-white/40">
+              <div className="flex justify-between text-[11px] text-stone tabular-nums">
                 <span>0s (Väljas)</span>
                 <span>5s (Soovitatav)</span>
                 <span>15s</span>
@@ -166,11 +166,11 @@ export default function GameSettingsModal({
             {/* Thinking Time */}
             <div>
               <div className="flex justify-between items-center text-xs mb-1.5">
-                <span className="text-accent-cyan font-bold flex items-center gap-1">
-                  <Brain size={13} />
+                <span className="text-cream/85 font-semibold flex items-center gap-1.5">
+                  <Brain size={13} className="text-gold" />
                   <span>2. Mõtlemisaeg (vastamise aeg):</span>
                 </span>
-                <span className="font-mono text-sm font-bold text-accent-cyan bg-accent-cyan/20 px-2 py-0.5 rounded">
+                <span className="font-mono tabular-nums text-sm font-bold text-gold bg-gold/15 border border-gold/30 px-2 py-0.5 rounded-lg">
                   {settings.thinkingTimeSec}s
                 </span>
               </div>
@@ -181,9 +181,9 @@ export default function GameSettingsModal({
                 step={5}
                 value={settings.thinkingTimeSec}
                 onChange={(e) => setSettings((s) => ({ ...s, thinkingTimeSec: Number(e.target.value) }))}
-                className="w-full accent-accent-cyan cursor-pointer"
+                className="w-full accent-gold cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] text-white/40">
+              <div className="flex justify-between text-[11px] text-stone tabular-nums">
                 <span>10s</span>
                 <span>25s (Klassikaline)</span>
                 <span>60s</span>
@@ -193,40 +193,40 @@ export default function GameSettingsModal({
 
           {/* TOGGLES */}
           <div className="space-y-2">
-            <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
+            <label className="flex items-center gap-3 p-3 rounded-xl bg-elevated border border-hairline cursor-pointer min-h-[46px]">
               <input
                 type="checkbox"
                 checked={settings.autoTimer}
                 onChange={(e) => setSettings((s) => ({ ...s, autoTimer: e.target.checked }))}
                 className="rounded accent-gold w-4 h-4 cursor-pointer"
               />
-              <span className="text-xs font-bold text-white">Käivita taimer automaatselt küsimuse avamisel</span>
+              <span className="text-xs font-semibold text-cream">Käivita taimer automaatselt küsimuse avamisel</span>
             </label>
 
-            <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
+            <label className="flex items-center gap-3 p-3 rounded-xl bg-elevated border border-hairline cursor-pointer min-h-[46px]">
               <input
                 type="checkbox"
                 checked={settings.soundEnabled}
                 onChange={(e) => setSettings((s) => ({ ...s, soundEnabled: e.target.checked }))}
                 className="rounded accent-gold w-4 h-4 cursor-pointer"
               />
-              <span className="text-xs font-bold text-white">Heliefektid (üleminekud, tiksumine, buzzer)</span>
+              <span className="text-xs font-semibold text-cream">Heliefektid (üleminekud, tiksumine, buzzer)</span>
             </label>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 mt-6 pt-4 border-t border-white/10">
+        <div className="flex items-center justify-end gap-2.5 mt-6 pt-4 border-t border-hairline">
           <button
             type="button"
             onClick={onClose}
-            className="btn-outline text-xs !py-2 !px-3"
+            className="btn-outline text-xs min-h-[42px] px-4"
           >
             Loobu
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="btn-gold text-xs !py-2 !px-4 font-bold shadow-gold"
+            className="btn-gold text-xs min-h-[42px] px-5 font-bold"
           >
             Rakenda ja sünkroniseeri
           </button>

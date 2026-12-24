@@ -11,6 +11,7 @@ import ThemeStudio, { SessionBgLayer } from '@/components/ThemeStudio'
 import { useI18n } from '@/i18n/I18nContext'
 import { endGameSession } from '@/lib/sessions'
 import { onGameEndedNavigate, playlistStatus } from '@/lib/playlist'
+import { appConfirm } from '@/components/FeedbackProvider'
 import type { TranslationKey } from '@/i18n/translations'
 
 export default function PlayKuldvillak() {
@@ -29,7 +30,7 @@ export default function PlayKuldvillak() {
       nextPath && pl.next
         ? `${t('endSessionConfirm')}\n\n${t('playlistNextWillBe')}: ${t(('game_' + pl.next) as TranslationKey)}`
         : t('endSessionConfirm')
-    if (!confirm(msg)) return
+    if (!(await appConfirm({ title: 'Lõpeta sessioon', message: msg, confirmLabel: 'Lõpeta', cancelLabel: 'Jätka mängu', danger: true }))) return
     await endGameSession(sessionId!)
     clearRememberedHostSession()
     if (nextPath) navigate(nextPath)

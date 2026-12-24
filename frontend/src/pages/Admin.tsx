@@ -421,7 +421,7 @@ export default function Admin() {
 
   if (loading) {
     return (
-      <div className="min-h-[50vh] flex items-center justify-center text-slate-400 text-sm">
+      <div className="min-h-[50vh] flex items-center justify-center text-stone text-sm">
         Laadin…
       </div>
     )
@@ -435,7 +435,7 @@ export default function Admin() {
             <Shield className="text-gold shrink-0" size={24} />
             <h1 className="font-display text-2xl font-bold text-white tracking-tight">{t('adminTitle')}</h1>
           </div>
-          <p className="text-slate-400 text-sm">
+          <p className="text-stone text-sm">
             {setupStatus?.mode === 'sqlite' || setupStatus?.mode === 'embedded'
               ? 'Sisseehitatud SQLite andmebaas · ametlikud setid'
               : t('adminSub')}
@@ -451,7 +451,7 @@ export default function Admin() {
                 setNeedsSetup(false)
                 setError('')
               }}
-              className="text-xs text-slate-400 hover:text-gold transition-colors"
+              className="text-xs text-stone hover:text-gold transition-colors"
             >
               Mul on juba admini konto — logi sisse
             </button>
@@ -465,7 +465,7 @@ export default function Admin() {
               </div>
             )}
             <div>
-              <label htmlFor="admin-email" className="text-slate-300 text-xs font-medium block mb-1.5">
+              <label htmlFor="admin-email" className="text-cream/80 text-xs font-medium block mb-1.5">
                 E-post
               </label>
               <input
@@ -479,7 +479,7 @@ export default function Admin() {
               />
             </div>
             <div>
-              <label htmlFor="admin-password" className="text-slate-300 text-xs font-medium block mb-1.5">
+              <label htmlFor="admin-password" className="text-cream/80 text-xs font-medium block mb-1.5">
                 Parool
               </label>
               <input
@@ -501,8 +501,8 @@ export default function Admin() {
               {busy === 'login' ? 'Logib sisse…' : t('adminLogin')}
             </button>
             <div className="flex flex-col gap-2 pt-1">
-              <p className="text-slate-500 text-xs leading-relaxed">
-                Andmed salvestuvad rakenduse sisseehitatud SQLite andmebaasi (<code className="text-slate-400">data/app.db</code>). Eraldi PocketBase’i serverit pole vaja.
+              <p className="text-stone/80 text-xs leading-relaxed">
+                Andmed salvestuvad rakenduse sisseehitatud SQLite andmebaasi (<code className="text-stone">data/app.db</code>). Eraldi PocketBase’i serverit pole vaja.
               </p>
               <button
                 type="button"
@@ -521,7 +521,7 @@ export default function Admin() {
         <div>
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-gold transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm text-stone hover:text-gold transition-colors"
           >
             <ArrowLeft size={14} />
             <span>{t('packBack')}</span>
@@ -541,7 +541,7 @@ export default function Admin() {
               <Shield className="text-gold shrink-0" size={19} />
               <span>{t('adminTitle')}</span>
             </div>
-            <p className="text-xs text-slate-400 truncate">
+            <p className="text-xs text-stone truncate">
               {(pb.authStore.record as any)?.email || t('adminLoggedIn')}
             </p>
           </div>
@@ -557,15 +557,15 @@ export default function Admin() {
                   className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[40px] rounded-lg text-sm transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-[#1a1816] text-gold font-semibold border border-white/[0.08]'
-                      : 'text-slate-400 hover:text-white hover:bg-white/[0.03] border border-transparent'
+                      : 'text-stone hover:text-cream hover:bg-white/[0.03] border border-transparent'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Icon size={16} className={active ? 'text-gold' : 'text-slate-500'} />
+                    <Icon size={16} className={active ? 'text-gold' : 'text-stone/80'} />
                     <span>{label}</span>
                   </span>
                   {meta != null && (
-                    <span className="text-xs tabular-nums text-slate-500 font-mono">{meta}</span>
+                    <span className="text-xs tabular-nums text-stone/80 font-mono">{meta}</span>
                   )}
                 </button>
               )
@@ -577,7 +577,7 @@ export default function Admin() {
               type="button"
               onClick={loadPacks}
               disabled={busy === 'list'}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[38px] rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.03] transition-colors whitespace-nowrap"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[38px] rounded-lg text-xs text-stone hover:text-cream hover:bg-white/[0.03] transition-colors whitespace-nowrap"
             >
               <RefreshCw size={14} className={busy === 'list' ? 'animate-spin text-gold' : ''} />
               <span>{t('adminRefresh')}</span>
@@ -601,7 +601,7 @@ export default function Admin() {
                 <Shield className="text-gold shrink-0" size={19} />
                 <h1 className="font-display text-xl font-bold text-white truncate">{t('adminTitle')}</h1>
               </div>
-              <p className="text-xs text-slate-400 truncate mt-0.5">
+              <p className="text-xs text-stone truncate mt-0.5">
                 {(pb.authStore.record as any)?.email || t('adminLoggedIn')}
               </p>
             </div>
@@ -635,7 +635,7 @@ export default function Admin() {
                   type="button"
                   onClick={() => setActiveTab(id)}
                   className={`flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    active ? 'bg-[#23201d] text-gold font-semibold' : 'text-slate-400 hover:text-white'
+                    active ? 'bg-[#23201d] text-gold font-semibold' : 'text-stone hover:text-cream'
                   }`}
                 >
                   <Icon size={14} />
@@ -651,13 +651,13 @@ export default function Admin() {
           {/* Top contextual bar */}
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-white/[0.06]">
             <div className="space-y-1">
-              <div className="text-xs text-slate-500">
-                Admin <span aria-hidden="true">/</span> <span className="text-slate-300">{currentTabTitle[activeTab].title}</span>
+              <div className="text-xs text-stone/80">
+                Admin <span aria-hidden="true">/</span> <span className="text-cream/80">{currentTabTitle[activeTab].title}</span>
               </div>
               <h2 className="font-display text-2xl font-bold text-white tracking-tight">
                 {currentTabTitle[activeTab].title}
               </h2>
-              <p className="text-sm text-slate-400">{currentTabTitle[activeTab].desc}</p>
+              <p className="text-sm text-stone">{currentTabTitle[activeTab].desc}</p>
             </div>
 
             {activeTab === 'packs' && (
@@ -723,16 +723,16 @@ export default function Admin() {
               {/* Quiet inline KPI row */}
               <div className="grid grid-cols-3 divide-x divide-white/[0.08] rounded-xl bg-[#1a1816] border border-white/[0.08]">
                 <div className="px-4 py-3.5 sm:px-5 sm:py-4">
-                  <div className="text-xs text-slate-400">Kokku pakke</div>
+                  <div className="text-xs text-stone">Kokku pakke</div>
                   <div className="text-2xl font-display font-bold text-white tabular-nums mt-0.5">{stats.total}</div>
                 </div>
                 <div className="px-4 py-3.5 sm:px-5 sm:py-4">
-                  <div className="text-xs text-slate-400">Ametlikud</div>
+                  <div className="text-xs text-stone">Ametlikud</div>
                   <div className="text-2xl font-display font-bold text-gold tabular-nums mt-0.5">{stats.official}</div>
                 </div>
                 <div className="px-4 py-3.5 sm:px-5 sm:py-4">
-                  <div className="text-xs text-slate-400">Avalikud</div>
-                  <div className="text-2xl font-display font-bold text-slate-100 tabular-nums mt-0.5">{stats.pub}</div>
+                  <div className="text-xs text-stone">Avalikud</div>
+                  <div className="text-2xl font-display font-bold text-cream tabular-nums mt-0.5">{stats.pub}</div>
                 </div>
               </div>
 
@@ -742,7 +742,7 @@ export default function Admin() {
                   <div className="relative flex-1">
                     <Search
                       size={15}
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone/80 pointer-events-none"
                     />
                     <input
                       className="input-field text-sm !pl-10 min-h-[42px]"
@@ -751,7 +751,7 @@ export default function Admin() {
                       onChange={(e) => setSearchQ(e.target.value)}
                     />
                   </div>
-                  <div className="text-xs text-slate-400 tabular-nums whitespace-nowrap shrink-0 flex items-center gap-2">
+                  <div className="text-xs text-stone tabular-nums whitespace-nowrap shrink-0 flex items-center gap-2">
                     <span>
                       {filtered.length} / {packs.length} pakki
                     </span>
@@ -775,7 +775,7 @@ export default function Admin() {
                     className={`text-xs px-3 py-1.5 min-h-[34px] rounded-md border transition-colors whitespace-nowrap tabular-nums ${
                       gameFilter === 'all'
                         ? 'bg-gold text-[#121110] border-gold font-semibold'
-                        : 'border-white/[0.08] bg-[#1a1816] text-slate-300 hover:border-white/20 hover:text-white'
+                        : 'border-white/[0.08] bg-[#1a1816] text-cream/80 hover:border-white/20 hover:text-cream'
                     }`}
                   >
                     {t('adminAllGames')} ({packs.length})
@@ -791,7 +791,7 @@ export default function Admin() {
                         className={`text-xs px-3 py-1.5 min-h-[34px] rounded-md border transition-colors whitespace-nowrap tabular-nums ${
                           isSelected
                             ? 'bg-gold text-[#121110] border-gold font-semibold'
-                            : 'border-white/[0.08] bg-[#1a1816] text-slate-300 hover:border-white/20 hover:text-white'
+                            : 'border-white/[0.08] bg-[#1a1816] text-cream/80 hover:border-white/20 hover:text-cream'
                         }`}
                       >
                         {t(('game_' + g) as TranslationKey)} ({count})
@@ -811,10 +811,10 @@ export default function Admin() {
                   </div>
                 ) : filtered.length === 0 ? (
                   <div className="px-6 py-14 text-center space-y-3">
-                    <Database size={28} className="mx-auto text-slate-600" />
+                    <Database size={28} className="mx-auto text-stone/60" />
                     <div className="space-y-1">
-                      <p className="text-slate-200 text-sm font-medium">{t('adminNoPacks')}</p>
-                      <p className="text-slate-500 text-xs">
+                      <p className="text-cream/90 text-sm font-medium">{t('adminNoPacks')}</p>
+                      <p className="text-stone/80 text-xs">
                         Muuda otsingut või impordi ametlikud algpakid allpool.
                       </p>
                     </div>
@@ -836,23 +836,23 @@ export default function Admin() {
                             <div className="text-white font-semibold text-sm truncate">
                               {pack.name}
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone">
                               <span>{t(('game_' + pack.game_type) as TranslationKey)}</span>
                               <span aria-hidden="true">·</span>
-                              <span className={pack.is_official ? 'text-gold' : 'text-slate-400'}>
+                              <span className={pack.is_official ? 'text-gold' : 'text-stone'}>
                                 {pack.is_official ? t('packOfficial') : 'Kasutaja pakk'}
                               </span>
                               <span aria-hidden="true">·</span>
-                              <span className={pack.is_public ? 'text-emerald-400' : 'text-slate-500'}>
+                              <span className={pack.is_public ? 'text-emerald-400' : 'text-stone/80'}>
                                 {pack.is_public ? t('adminPublic') : 'Privaatne'}
                               </span>
                               <span aria-hidden="true">·</span>
-                              <span className="tabular-nums text-slate-500">
+                              <span className="tabular-nums text-stone/80">
                                 {new Date(pack.updated).toLocaleDateString()}
                               </span>
                             </div>
                             {pack.description && (
-                              <p className="text-slate-500 text-xs truncate max-w-2xl">{pack.description}</p>
+                              <p className="text-stone/80 text-xs truncate max-w-2xl">{pack.description}</p>
                             )}
                           </div>
 
@@ -863,7 +863,7 @@ export default function Admin() {
                               className={`text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                                 pack.is_official
                                   ? 'bg-gold/10 border-gold/40 text-gold'
-                                  : 'border-white/10 text-slate-300 hover:border-white/25 hover:text-white'
+                                  : 'border-hairline text-cream/80 hover:border-white/25 hover:text-cream'
                               }`}
                               onClick={() => patchPack(pack.id, { is_official: !pack.is_official })}
                               title={pack.is_official ? t('adminUnsetOfficial') : t('adminSetOfficial')}
@@ -875,7 +875,7 @@ export default function Admin() {
                             <button
                               type="button"
                               disabled={!!busy}
-                              className="text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border border-white/10 text-slate-300 hover:border-white/25 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                              className="text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border border-hairline text-cream/80 hover:border-white/25 hover:text-cream inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                               onClick={() => patchPack(pack.id, { is_public: !pack.is_public })}
                             >
                               {pack.is_public ? <EyeOff size={12} /> : <Eye size={12} />}
@@ -884,7 +884,7 @@ export default function Admin() {
 
                             <Link
                               to={`/packs/${pack.id}/edit`}
-                              className="text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border border-white/10 text-slate-200 hover:border-gold/50 hover:text-gold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                              className="text-xs px-2.5 py-1.5 min-h-[34px] rounded-md border border-hairline text-cream/90 hover:border-gold/50 hover:text-gold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                             >
                               <ExternalLink size={12} />
                               <span>{t('editPack')}</span>
@@ -913,7 +913,7 @@ export default function Admin() {
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="px-2.5 py-1.5 min-h-[34px] rounded-md border border-white/15 text-slate-300 hover:text-white whitespace-nowrap"
+                                  className="px-2.5 py-1.5 min-h-[34px] rounded-md border border-hairline text-cream/80 hover:text-cream whitespace-nowrap"
                                 >
                                   Tühista
                                 </button>
@@ -945,13 +945,13 @@ export default function Admin() {
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-400 truncate mt-0.5">{t('adminMissingHint')}</p>
+                      <p className="text-xs text-stone truncate mt-0.5">{t('adminMissingHint')}</p>
                     </div>
                   </div>
                   {showTemplates ? (
-                    <ChevronUp size={17} className="text-slate-400 shrink-0" />
+                    <ChevronUp size={17} className="text-stone shrink-0" />
                   ) : (
-                    <ChevronDown size={17} className="text-slate-400 shrink-0" />
+                    <ChevronDown size={17} className="text-stone shrink-0" />
                   )}
                 </button>
 
@@ -964,8 +964,8 @@ export default function Admin() {
                       </div>
                     ) : (
                       <>
-                        <div className="px-5 py-3 bg-[#121110]/40 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs text-slate-400 tabular-nums">
+                        <div className="px-5 py-3 bg-bg/65 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-stone tabular-nums">
                             {missingTemplates.length} lisamata algkomplekti
                           </span>
                           <div className="flex flex-wrap gap-2">
@@ -1001,7 +1001,7 @@ export default function Admin() {
                             >
                               <div className="min-w-0">
                                 <div className="text-sm font-medium text-white truncate">{tpl.name}</div>
-                                <div className="text-xs text-slate-400">
+                                <div className="text-xs text-stone">
                                   {t(('game_' + tpl.game_type) as TranslationKey)}
                                 </div>
                               </div>
@@ -1046,26 +1046,26 @@ export default function Admin() {
 
                 <div className="divide-y divide-white/[0.06]">
                   <div className="px-5 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm">
-                    <span className="text-slate-400">Andmebaasi aadress</span>
-                    <code className="text-slate-200 font-mono text-xs break-all">{pb.baseUrl}</code>
+                    <span className="text-stone">Andmebaasi aadress</span>
+                    <code className="text-cream/90 font-mono text-xs break-all">{pb.baseUrl}</code>
                   </div>
                   <div className="px-5 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm">
-                    <span className="text-slate-400">Administraator</span>
+                    <span className="text-stone">Administraator</span>
                     <span className="text-emerald-400 font-mono text-xs">
                       {(pb.authStore.record as any)?.email || 'Aktiivne sessioon'}
                     </span>
                   </div>
                   <div className="px-5 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-sm">
-                    <span className="text-slate-400 shrink-0">Andmebaas (SQLite)</span>
-                    <span className="text-slate-300 text-xs leading-relaxed sm:text-right max-w-md">
-                      Sisseehitatud SQLite (<code className="text-slate-200">data/app.db</code>, WAL-režiim). Eraldi PocketBase’i konteinerit ega keskkonnamuutujaid pole vaja.
+                    <span className="text-stone shrink-0">Andmebaas (SQLite)</span>
+                    <span className="text-cream/80 text-xs leading-relaxed sm:text-right max-w-md">
+                      Sisseehitatud SQLite (<code className="text-cream/90">data/app.db</code>, WAL-režiim). Eraldi PocketBase’i konteinerit ega keskkonnamuutujaid pole vaja.
                     </span>
                   </div>
                   <div className="px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-0.5">
                       <div className="text-sm font-medium text-white">SQLite tervikluse kontroll</div>
-                      <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
-                        Käivita kiirkontroll (<code className="text-slate-300">PRAGMA quick_check</code>) ning vaata faili suurust ja kirjete arvu.
+                      <p className="text-xs text-stone max-w-lg leading-relaxed">
+                        Käivita kiirkontroll (<code className="text-cream/80">PRAGMA quick_check</code>) ning vaata faili suurust ja kirjete arvu.
                       </p>
                     </div>
                     <button
@@ -1091,14 +1091,14 @@ export default function Admin() {
                       key={g}
                       className="px-5 py-3 flex items-center justify-between gap-2 text-sm border-b border-white/[0.06] sm:odd:border-r-0"
                     >
-                      <span className="text-slate-300 truncate">{t(('game_' + g) as TranslationKey)}</span>
+                      <span className="text-cream/80 truncate">{t(('game_' + g) as TranslationKey)}</span>
                       <span className="font-mono font-semibold text-gold tabular-nums shrink-0">
                         {counts[g] || 0}
                       </span>
                     </div>
                   ))}
                 </div>
-                <div className="px-5 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+                <div className="px-5 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs text-stone">
                   <span>Peidetud algkomplektide mälu tühjendamine</span>
                   <button
                     type="button"

@@ -183,7 +183,7 @@ export default function BlitzPackEditor({
       <div className="card-panel border-amber-400/40 bg-gradient-to-r from-amber-500/10 via-purple-500/10 to-transparent p-4 rounded-2xl">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-amber-300 font-display font-black text-sm">
-            <Sparkles size={18} className="text-amber-300 animate-pulse" />
+            <Sparkles size={18} className="text-gold" />
             AI Viktoriini Generaator (Kahoot stiilis)
           </div>
           <button
@@ -196,13 +196,13 @@ export default function BlitzPackEditor({
         </div>
 
         {aiOpen && (
-          <div className="mt-4 space-y-3 pt-3 border-t border-white/10">
-            <p className="text-xs text-white/70">
+          <div className="mt-4 space-y-3 pt-3 border-t border-hairline">
+            <p className="text-xs text-cream/75">
               Genereeri tehisintellektiga eestikeelne viktoriin mistahes teemal. Toetab mitmekesiseid küsimusetüüpe (Quiz, Tõene/Väär, Arvu pakkumine, Kirjuta vastus)!
             </p>
 
             <div>
-              <label className="text-xs text-white/60 block mb-1">Teema või sündmus:</label>
+              <label className="text-xs text-stone block mb-1">Teema või sündmus:</label>
               <input
                 className="input-field text-sm font-bold"
                 placeholder="nt Eesti geograafia, 90ndate hitid, tehisintellekt..."
@@ -218,7 +218,7 @@ export default function BlitzPackEditor({
                   key={sug}
                   type="button"
                   onClick={() => setAiTopic(sug)}
-                  className="text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-amber-200 transition"
+                  className="text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-hairline text-amber-200 transition"
                 >
                   {sug}
                 </button>
@@ -226,7 +226,7 @@ export default function BlitzPackEditor({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <label className="text-xs text-white/60">
+              <label className="text-xs text-stone">
                 Küsimuste arv:
                 <select
                   className="input-field text-xs mt-1"
@@ -240,7 +240,7 @@ export default function BlitzPackEditor({
                 </select>
               </label>
 
-              <label className="text-xs text-white/60">
+              <label className="text-xs text-stone">
                 Raskusaste:
                 <select
                   className="input-field text-xs mt-1"
@@ -254,7 +254,7 @@ export default function BlitzPackEditor({
                 </select>
               </label>
 
-              <label className="text-xs text-white/60 flex items-center gap-2 pt-5 cursor-pointer col-span-2 sm:col-span-1">
+              <label className="text-xs text-stone flex items-center gap-2 pt-5 cursor-pointer col-span-2 sm:col-span-1">
                 <input
                   type="checkbox"
                   checked={aiSpecialTypes}
@@ -302,7 +302,7 @@ export default function BlitzPackEditor({
 
       {/* Global timings */}
       <div className="grid grid-cols-3 gap-2">
-        <label className="text-xs text-white/50">
+        <label className="text-xs text-stone">
           Sekundid
           <input
             type="number"
@@ -320,7 +320,7 @@ export default function BlitzPackEditor({
             }
           />
         </label>
-        <label className="text-xs text-white/50">
+        <label className="text-xs text-stone">
           Max punktid
           <input
             type="number"
@@ -337,7 +337,7 @@ export default function BlitzPackEditor({
             }
           />
         </label>
-        <label className="text-xs text-white/50">
+        <label className="text-xs text-stone">
           Reveal (s)
           <input
             type="number"
@@ -359,7 +359,7 @@ export default function BlitzPackEditor({
 
       {/* Import / Export Panel */}
       <div className="card-panel border-dashed border-gold/30 p-3 space-y-2">
-        <p className="text-xs text-white/50">
+        <p className="text-xs text-stone">
           Import: JSON massiiv või CSV read:{' '}
           <code className="text-gold/80">küsimus,A,B,C,D,õige(0-3|A-D)</code>
         </p>
@@ -404,7 +404,7 @@ export default function BlitzPackEditor({
           const isGolden = q.pointsMultiplier === 2
 
           return (
-            <div key={q.id || i} className="card-panel border-white/10 p-3 space-y-2.5">
+            <div key={q.id || i} className="card-panel border-hairline p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-amber-300">#{i + 1}</span>
 
@@ -450,7 +450,7 @@ export default function BlitzPackEditor({
                     className={`text-xs px-2 py-1 rounded-md font-bold flex items-center gap-1 border transition ${
                       isGolden
                         ? 'bg-amber-400/30 border-amber-300 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
-                        : 'border-white/10 text-white/50 hover:text-white'
+                        : 'border-hairline text-stone hover:text-cream'
                     }`}
                     title="Kahekordsed punktid sellele küsimusele"
                   >
@@ -482,11 +482,11 @@ export default function BlitzPackEditor({
                 />
                 {translateOpen && (
                   <div className="flex items-center gap-1.5">
-                    <div className="text-[10px] text-accent-cyan/90 font-bold uppercase tracking-wider flex items-center gap-1 shrink-0 px-2 py-1 rounded bg-accent-cyan/10 border border-accent-cyan/20">
+                    <div className="text-[10px] text-gold/90 font-bold uppercase tracking-wider flex items-center gap-1 shrink-0 px-2 py-1 rounded bg-accent-cyan/10 border border-accent-cyan/20">
                       <Globe size={11} /> TR
                     </div>
                     <input
-                      className="input-field text-xs text-white/90 bg-[#121110]/45 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan flex-1"
+                      className="input-field text-xs text-cream/95 bg-bg/70 border-dashed border-white/20 focus:border-solid focus:border-gold flex-1"
                       placeholder="Küsimuse tõlge…"
                       value={q.q_tr || ''}
                       onChange={(e) => patchQ(i, { q_tr: e.target.value })}
@@ -545,7 +545,7 @@ export default function BlitzPackEditor({
                       {translateOpen && (
                         <div className="flex items-center gap-1 pl-5">
                           <input
-                            className="input-field text-[11px] text-white/80 bg-[#121110]/40 border-dashed border-white/15 focus:border-solid focus:border-accent-cyan flex-1"
+                            className="input-field text-[11px] text-cream/85 bg-bg/65 border-dashed border-hairline focus:border-solid focus:border-gold flex-1"
                             placeholder={`Valiku ${['A', 'B', 'C', 'D'][ci]} tõlge…`}
                             value={q.choices_tr?.[ci] || ''}
                             onChange={(e) => {
@@ -563,10 +563,10 @@ export default function BlitzPackEditor({
 
               {/* 2. TRUE / FALSE */}
               {qType === 'true_false' && (
-                <div className="space-y-2 bg-white/5 p-2.5 rounded-xl border border-white/10">
+                <div className="space-y-2 bg-white/5 p-2.5 rounded-xl border border-hairline">
                   <div className="flex gap-4 items-center">
-                    <span className="text-xs text-white/60">Õige vastus:</span>
-                    <label className="flex items-center gap-1.5 text-xs text-sky-300 font-bold cursor-pointer">
+                    <span className="text-xs text-stone">Õige vastus:</span>
+                    <label className="flex items-center gap-1.5 text-xs text-gold font-bold cursor-pointer">
                       <input
                         type="radio"
                         name={`tf-${q.id || i}`}
@@ -586,12 +586,12 @@ export default function BlitzPackEditor({
                     </label>
                   </div>
                   {translateOpen && (
-                    <div className="flex items-center gap-2 pt-1 border-t border-white/10">
-                      <span className="text-[10px] text-accent-cyan flex items-center gap-1 font-medium shrink-0">
+                    <div className="flex items-center gap-2 pt-1 border-t border-hairline">
+                      <span className="text-[10px] text-gold flex items-center gap-1 font-medium shrink-0">
                         <Globe size={11} /> Tõlge:
                       </span>
                       <input
-                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-[#121110]/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-bg/65 border-dashed border-white/20 focus:border-solid focus:border-gold"
                         placeholder="True (Tõene tõlge)"
                         value={q.choices_tr?.[0] || ''}
                         onChange={(e) => {
@@ -601,7 +601,7 @@ export default function BlitzPackEditor({
                         }}
                       />
                       <input
-                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-[#121110]/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        className="input-field !text-[11px] !py-0.5 !px-2 flex-1 bg-bg/65 border-dashed border-white/20 focus:border-solid focus:border-gold"
                         placeholder="False (Väär tõlge)"
                         value={q.choices_tr?.[1] || ''}
                         onChange={(e) => {
@@ -661,7 +661,7 @@ export default function BlitzPackEditor({
               {qType === 'type_answer' && (
                 <div className="bg-white/5 p-2.5 rounded-xl space-y-2 text-xs">
                   <div>
-                    <label className="block text-white/60 mb-1">
+                    <label className="block text-stone mb-1">
                       Õiged vastused (eralda komaga, väiketähed kontrollitakse automaatselt):
                     </label>
                     <input
@@ -682,11 +682,11 @@ export default function BlitzPackEditor({
                   </div>
                   {translateOpen && (
                     <div>
-                      <label className="block text-accent-cyan/80 mb-1 flex items-center gap-1 font-semibold">
+                      <label className="block text-gold/85 mb-1 flex items-center gap-1 font-semibold">
                         <Globe size={11} /> Tõlgitud vastused (eralda komaga):
                       </label>
                       <input
-                        className="input-field text-xs text-white/90 bg-[#121110]/40 border-dashed border-white/20 focus:border-solid focus:border-accent-cyan"
+                        className="input-field text-xs text-cream/95 bg-bg/65 border-dashed border-white/20 focus:border-solid focus:border-gold"
                         placeholder="nt Tallinn, Revel"
                         value={(q.acceptedAnswers_tr || []).join(', ')}
                         onChange={(e) => {
