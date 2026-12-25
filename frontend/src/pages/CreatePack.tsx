@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { pb, formatPbError } from '@/lib/pocketbase'
 import { createOwnedPack } from '@/lib/sessions'
 import { useAuth } from '@/hooks/useAuth'
@@ -43,7 +43,11 @@ const TYPES: GameType[] = [
 export default function CreatePack() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [gameType, setGameType] = useState<GameType>('kuldvillak')
+  const [searchParams] = useSearchParams()
+  const paramGame = searchParams.get('game') as GameType | null
+  const [gameType, setGameType] = useState<GameType>(
+    paramGame && TYPES.includes(paramGame) ? paramGame : 'kuldvillak'
+  )
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
@@ -711,11 +715,29 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
               }}
             />
 
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface border border-hairline px-3.5 py-2.5">
+              <span className="text-xs text-stone">
+                Punktide kordaja kõigile voorudele korraga:
+              </span>
+              <div className="inline-flex items-center gap-1 bg-bg p-1 rounded-lg border border-hairline">
+                {[1, 2, 3].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setRounds((prev) => prev.map((item) => ({ ...item, multiplier: m })))}
+                    className="px-2.5 py-1 rounded-md text-xs font-mono font-bold text-cream/75 hover:bg-gold hover:text-bg transition-colors"
+                  >
+                    Kõik {m}×
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {rounds.map((r, rIdx) => (
               <div key={rIdx} className="card-panel p-4 space-y-2">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
-                    className="input-field font-display text-gold flex-1"
+                    className="input-field font-display text-gold flex-1 min-w-[160px]"
                     value={r.title}
                     onChange={(e) => {
                       const next = [...rounds]
@@ -723,20 +745,26 @@ Vasta AINULT puhta JSON massiivina (ilma markdown jutumärkideta):
                       setRounds(next)
                     }}
                   />
-                  <select
-                    className="input-field w-24"
-                    value={r.multiplier}
-                    onChange={(e) => {
-                      const next = [...rounds]
-                      next[rIdx].multiplier = Number(e.target.value)
-                      setRounds(next)
-                    }}
-                  >
-                    <option value={1}>1×</option>
-                    <option value={2}>2×</option>
-                    <option value={3}>3×</option>
-                    <option value={4}>4×</option>
-                  </select>
+                  <div className="inline-flex items-center gap-1 bg-bg p-1 rounded-lg border border-hairline shrink-0" role="group" aria-label={`Vooru ${rIdx + 1} punktide kordaja`}>
+                    {[1, 2, 3].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          const next = [...rounds]
+                          next[rIdx].multiplier = m
+                          setRounds(next)
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold transition-colors ${
+                          r.multiplier === m
+                            ? 'bg-gold text-bg'
+                            : 'text-stone hover:text-cream'
+                        }`}
+                      >
+                        {m}×
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 {translateOpen && (
                   <input

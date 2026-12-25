@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/i18n/I18nContext'
+import { useAuth } from '@/hooks/useAuth'
 import { Search, ArrowRight, X } from 'lucide-react'
 import type { GameType } from '@/lib/types'
 import type { TranslationKey } from '@/i18n/translations'
@@ -26,6 +27,7 @@ type CategoryTab = 'all' | GameCategory
 
 export default function Home() {
   const { t, lang } = useI18n()
+  const { isLoggedIn } = useAuth()
   const L = lang === 'en' || lang === 'ru' ? lang : 'et'
   const [activeTab, setActiveTab] = useState<CategoryTab>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -197,6 +199,12 @@ export default function Home() {
                 <span>{t('homePlay')}</span>
                 <ArrowRight size={15} />
               </a>
+              <Link
+                to={isLoggedIn ? '/dashboard' : '/login'}
+                className="text-sm font-medium text-gold hover:text-cream transition-colors underline-offset-4 hover:underline"
+              >
+                {isLoggedIn ? 'Minu küsimustikud' : 'Logi sisse'}
+              </Link>
               <Link
                 to="/gallery"
                 className="text-sm font-medium text-cream/85 hover:text-gold transition-colors underline-offset-4 hover:underline"

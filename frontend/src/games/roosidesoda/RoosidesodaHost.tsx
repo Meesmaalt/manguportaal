@@ -24,10 +24,10 @@ import {
   Skull,
   ChevronLeft,
   ChevronRight,
-  Keyboard,
   ArrowLeftRight,
   Award,
   Languages,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { playSound, sounds, createBgm, playFx } from '@/lib/audio'
 import GameToolbar from '@/components/GameToolbar'
@@ -40,6 +40,70 @@ import { generateRoosidesodaAi } from '@/lib/aiGameGenerators'
 import { getGameSettings, getFontCssFamily } from '@/lib/gameSettings'
 import BuzzQrOverlay from '@/components/BuzzQrOverlay'
 import BilingualText from '@/components/BilingualText'
+
+type HostPanelPrefs = {
+  phaseGuide: boolean
+  multiplierBar: boolean
+  timer: boolean
+  extraFlow: boolean
+  soundboard: boolean
+  teamAdjust: boolean
+  shortcuts: boolean
+}
+
+const HOST_PANELS_KEY = 'ohtu_roos_host_panels'
+const DEFAULT_HOST_PANELS: HostPanelPrefs = {
+  phaseGuide: false,
+  multiplierBar: false,
+  timer: false,
+  extraFlow: false,
+  soundboard: false,
+  teamAdjust: false,
+  shortcuts: false,
+}
+
+const HOST_PANEL_OPTIONS: { key: keyof HostPanelPrefs; label: string }[] = [
+  { key: 'phaseGuide', label: 'Vooru samm-sammult juhend ja duelliriba' },
+  { key: 'multiplierBar', label: 'Kordaja muutmine mängu ajal (1× / 2× / 3×)' },
+  { key: 'timer', label: 'Vastamisaja taimer (5s / 10s)' },
+  { key: 'extraFlow', label: 'Lisavalikud (duell, vargus, „Mis veel oli?“, äkksurm)' },
+  { key: 'soundboard', label: 'Helipult (aplaus, põrin, kell, buzzer, fanfaar)' },
+  { key: 'teamAdjust', label: 'Tiimide punktinupud (-10 / +10 / +50)' },
+  { key: 'shortcuts', label: 'Kiirklahvide spikker' },
+]
+
+function loadHostPanels(): HostPanelPrefs {
+  try {
+    const raw = localStorage.getItem(HOST_PANELS_KEY)
+    if (!raw) return DEFAULT_HOST_PANELS
+    const parsed = JSON.parse(raw)
+    return { ...DEFAULT_HOST_PANELS, ...parsed }
+  } catch {
+    return DEFAULT_HOST_PANELS
+  }
+}
+
+const TR_SIZES = ['sm', 'md', 'lg', 'xl'] as const
+type TrSize = (typeof TR_SIZES)[number]
+const TR_SIZE_LABELS: Record<TrSize, string> = { sm: 'S', md: 'M', lg: 'L', xl: 'XL' }
+const TR_QUESTION_CLS: Record<TrSize, string> = {
+  sm: 'text-base md:text-lg',
+  md: 'text-lg md:text-2xl',
+  lg: 'text-xl md:text-3xl lg:text-4xl font-medium',
+  xl: 'text-2xl md:text-4xl lg:text-5xl font-medium',
+}
+const TR_ANSWER_CLS: Record<TrSize, string> = {
+  sm: 'text-xs md:text-sm',
+  md: 'text-sm md:text-base',
+  lg: 'text-base md:text-xl font-medium',
+  xl: 'text-lg md:text-2xl font-semibold',
+}
+const TR_TITLE_CLS: Record<TrSize, string> = {
+  sm: 'text-xs md:text-sm',
+  md: 'text-sm md:text-base',
+  lg: 'text-base md:text-xl',
+  xl: 'text-lg md:text-2xl',
+}
 
 type Props = {
   state: RoosidesodaState
@@ -90,6 +154,17 @@ export default function RoosidesodaHost({
         (q?.answers || []).some((a) => Boolean(a?.text_tr?.trim()))
     )
   const showTranslations = state.showTranslations ?? hasPackTranslations
+  const translationSize: TrSize =
+    state.translationSize && TR_SIZES.includes(state.translationSize)
+      ? state.translationSize
+      : 'lg'
+
+  function stepTranslationSize(dir: -1 | 1) {
+    if (!isHost) return
+    const curIdx = TR_SIZES.indexOf(translationSize)
+    const nextIdx = Math.max(0, Math.min(TR_SIZES.length - 1, curIdx + dir))
+    if (nextIdx !== curIdx) update({ translationSize: TR_SIZES[nextIdx] })
+  }
 
   const roundPhase = state.roundPhase || 'main'
   const fallbackOtherTeam = teams.length > 1 ? (activeTeam + 1) % teams.length : 0
@@ -105,9 +180,32 @@ export default function RoosidesodaHost({
   const [pulseTeam, setPulseTeam] = useState<number | null>(null)
   const [timerRemaining, setTimerRemaining] = useState<number | null>(null)
   const [showBuzzQr, setShowBuzzQr] = useState(false)
-  const [showShortcuts, setShowShortcuts] = useState(false)
+  const [hostPanels, setHostPanels] = useState<HostPanelPrefs>(() => loadHostPanels())
+  const [panelsMenuOpen, setPanelsMenuOpen] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [animatingBank, setAnimatingBank] = useState<{ amount: number; toTeam: number } | null>(null)
+
+  function toggleHostPanel(key: keyof HostPanelPrefs) {
+    setHostPanels((prev) => {
+      const next = { ...prev, [key]: !prev[key] }
+      try { localStorage.setItem(HOST_PANELS_KEY, JSON.stringify(next)) } catch {}
+      return next
+    })
+  }
+
+  function setAllHostPanels(val: boolean) {
+    const next: HostPanelPrefs = {
+      phaseGuide: val,
+      multiplierBar: val,
+      timer: val,
+      extraFlow: val,
+      soundboard: val,
+      teamAdjust: val,
+      shortcuts: val,
+    }
+    setHostPanels(next)
+    try { localStorage.setItem(HOST_PANELS_KEY, JSON.stringify(next)) } catch {}
+  }
 
   const lastConfetti = useRef(confettiAt || 0)
   const bgmRef = useRef<ReturnType<typeof createBgm> | null>(null)
@@ -782,30 +880,61 @@ export default function RoosidesodaHost({
                 <span>Loo AI-ga</span>
               </button>
               {hasPackTranslations && (
-                <button
-                  type="button"
-                  onClick={() => update({ showTranslations: !showTranslations })}
-                  className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap font-semibold transition ${
-                    showTranslations
-                      ? 'border-gold/70 text-gold bg-gold/12 hover:bg-gold/20'
-                      : 'text-stone border-white/15 hover:text-cream'
-                  }`}
-                  title="Näita või peida tõlked nii mängujuhi kui ka TV-ekraanil"
-                >
-                  <Languages size={13} />
-                  <span>{showTranslations ? 'Tõlked: sees' : 'Tõlked: väljas'}</span>
-                </button>
+                <div className="inline-flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => update({ showTranslations: !showTranslations })}
+                    className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap font-semibold transition ${
+                      showTranslations
+                        ? 'border-gold/70 text-gold bg-gold/12 hover:bg-gold/20'
+                        : 'text-stone border-white/15 hover:text-cream'
+                    }`}
+                    title="Näita või peida tõlked nii mängujuhi kui ka TV-ekraanil"
+                  >
+                    <Languages size={13} />
+                    <span>{showTranslations ? 'Tõlked: sees' : 'Tõlked: väljas'}</span>
+                  </button>
+                  {showTranslations && (
+                    <div
+                      className="inline-flex items-center rounded-lg border border-gold/35 bg-bg/90 overflow-hidden"
+                      role="group"
+                      aria-label="Tõlke teksti suurus"
+                    >
+                      <button
+                        type="button"
+                        disabled={translationSize === 'sm'}
+                        onClick={() => stepTranslationSize(-1)}
+                        className="px-2 py-1.5 text-xs font-bold text-cream/80 hover:text-gold hover:bg-gold/10 disabled:opacity-30 transition"
+                        title="Väiksem tõlketekst"
+                      >
+                        A−
+                      </button>
+                      <span className="px-1.5 text-[11px] font-mono font-bold text-gold tabular-nums">
+                        {TR_SIZE_LABELS[translationSize]}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={translationSize === 'xl'}
+                        onClick={() => stepTranslationSize(1)}
+                        className="px-2 py-1.5 text-xs font-bold text-cream/80 hover:text-gold hover:bg-gold/10 disabled:opacity-30 transition"
+                        title="Suurem tõlketekst"
+                      >
+                        A+
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
               <button
                 type="button"
-                onClick={() => setShowShortcuts((v) => !v)}
-                className={`btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 whitespace-nowrap ${
-                  showShortcuts ? 'border-gold/60 text-gold bg-gold/10' : 'text-white/60'
+                onClick={() => setPanelsMenuOpen((v) => !v)}
+                className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap font-medium ${
+                  panelsMenuOpen ? 'border-gold/70 text-gold bg-gold/12' : 'text-cream/80 border-white/15 hover:border-gold/50'
                 }`}
-                title="Kuva või peida kiirklahvid"
+                title="Vali, millised nupud on mängujuhi vaates nähtavad"
               >
-                <Keyboard size={13} />
-                <span>Klahvid</span>
+                <SlidersHorizontal size={13} />
+                <span>Vali nupud</span>
               </button>
             </div>
           }
@@ -977,7 +1106,63 @@ export default function RoosidesodaHost({
           </div>
         ) : (
           <>
-            {/* HOST ROUND STEPPER, WORKFLOW GUIDE & LIVE MULTIPLIER */}
+            {/* HOST CHECKBOX MENU: CHOOSE VISIBLE CONTROLS */}
+            {isHost && panelsMenuOpen && (
+              <div className="max-w-3xl mx-auto mb-4 p-4 rounded-2xl bg-[#1a1816] border border-gold/40 shadow-xl space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+                  <div>
+                    <h3 className="text-xs font-display font-bold uppercase tracking-wider text-gold">
+                      Milliseid nuppe soovid näha?
+                    </h3>
+                    <p className="text-[11px] text-stone mt-0.5">
+                      Vaikimisi on nähtaval ainult põhilised nupud. Valik salvestatakse sinu brauserisse.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAllHostPanels(false)}
+                      className="btn-outline text-[11px] !py-1 !px-2.5 whitespace-nowrap"
+                    >
+                      Ainult põhilised
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAllHostPanels(true)}
+                      className="btn-outline text-[11px] !py-1 !px-2.5 border-gold/40 text-gold hover:bg-gold/10 whitespace-nowrap"
+                    >
+                      Näita kõiki
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPanelsMenuOpen(false)}
+                      className="p-1.5 rounded-lg text-stone hover:text-cream hover:bg-white/10"
+                      aria-label="Sulge nuppude valik"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {HOST_PANEL_OPTIONS.map((opt) => (
+                    <label
+                      key={opt.key}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-bg/60 border border-white/[0.08] hover:border-gold/35 cursor-pointer transition-colors"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={hostPanels[opt.key]}
+                        onChange={() => toggleHostPanel(opt.key)}
+                        className="w-4 h-4 rounded accent-[#D48A4E] shrink-0"
+                      />
+                      <span className="text-xs text-cream/90 leading-snug">{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* HOST ROUND STEPPER, OPTIONAL WORKFLOW GUIDE & MULTIPLIER */}
             {isHost && (() => {
               const allRevealed = round.answers.length > 0 && revealed.length >= round.answers.length
               const guideText =
@@ -990,8 +1175,8 @@ export default function RoosidesodaHost({
                       : bank > 0
                         ? `Aktiivne tiim: ${teams[activeTeam]?.name}. Ava õiged vastused, lisa vead (X) või anna pank (${bank} p) tiimile.`
                         : revealed.length > 0
-                          ? `Punktid jagatud — ava „Mis veel oli?“ või liigu järgmisse vooru.`
-                          : 'Alusta algusduelliga või kliki kohe vastusekaarte (klahvid 1–6) ja vale pakkumise korral „Lisa viga“.'
+                          ? `Punktid jagatud — liigu järgmisse vooru.`
+                          : 'Kliki vastusekaarte (klahvid 1–6) ja vale pakkumise korral „Lisa viga“.'
 
               return (
                 <div className="max-w-4xl mx-auto mb-4 space-y-2 px-1">
@@ -1017,77 +1202,81 @@ export default function RoosidesodaHost({
                         )
                       })}
                     </div>
-                    <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg border border-white/10">
-                      {[1, 2, 3].map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => setRoundMultiplier(m)}
-                          className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold transition whitespace-nowrap ${
-                            activeMult === m
-                              ? 'bg-gold text-black'
-                              : 'text-white/60 hover:text-white'
-                          }`}
-                          title={`Sea vooru kordaja ${m}×`}
-                        >
-                          {m}×
-                        </button>
-                      ))}
-                    </div>
+                    {hostPanels.multiplierBar && (
+                      <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg border border-white/10">
+                        {[1, 2, 3].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setRoundMultiplier(m)}
+                            className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold transition whitespace-nowrap ${
+                              activeMult === m
+                                ? 'bg-gold text-black'
+                                : 'text-white/60 hover:text-white'
+                            }`}
+                            title={`Sea vooru kordaja ${m}×`}
+                          >
+                            {m}×
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
-                  {/* Step-by-step phase bar */}
-                  <div className="rounded-xl bg-[#1a1816] border border-white/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={startFaceoff}
-                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition whitespace-nowrap ${
-                          roundPhase === 'faceoff'
-                            ? 'bg-gold text-black'
-                            : 'bg-white/5 text-cream/70 hover:text-gold hover:bg-gold/10'
-                        }`}
-                      >
-                        1. Algusduell
-                      </button>
-                      <span className="text-white/25 text-xs">→</span>
-                      <button
-                        type="button"
-                        onClick={() => update({ roundPhase: 'main' })}
-                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition whitespace-nowrap ${
-                          roundPhase === 'main'
-                            ? 'bg-gold text-black'
-                            : 'bg-white/5 text-cream/70 hover:text-gold hover:bg-gold/10'
-                        }`}
-                      >
-                        2. Põhimäng
-                      </button>
-                      <span className="text-white/25 text-xs">→</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          update({
-                            roundPhase: 'steal',
-                            stealTeam: fallbackOtherTeam,
-                          })
-                        }
-                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition whitespace-nowrap ${
-                          roundPhase === 'steal'
-                            ? 'bg-amber-400 text-black'
-                            : 'bg-white/5 text-cream/70 hover:text-amber-300 hover:bg-amber-500/10'
-                        }`}
-                      >
-                        3. Varastamine
-                      </button>
+                  {/* Step-by-step phase bar (toggleable via checkbox menu) */}
+                  {hostPanels.phaseGuide && (
+                    <div className="rounded-xl bg-[#1a1816] border border-white/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={startFaceoff}
+                          className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition whitespace-nowrap ${
+                            roundPhase === 'faceoff'
+                              ? 'bg-gold text-black'
+                              : 'bg-white/5 text-cream/70 hover:text-gold hover:bg-gold/10'
+                          }`}
+                        >
+                          1. Algusduell
+                        </button>
+                        <span className="text-white/25 text-xs">→</span>
+                        <button
+                          type="button"
+                          onClick={() => update({ roundPhase: 'main' })}
+                          className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition whitespace-nowrap ${
+                            roundPhase === 'main'
+                              ? 'bg-gold text-black'
+                              : 'bg-white/5 text-cream/70 hover:text-gold hover:bg-gold/10'
+                          }`}
+                        >
+                          2. Põhimäng
+                        </button>
+                        <span className="text-white/25 text-xs">→</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            update({
+                              roundPhase: 'steal',
+                              stealTeam: fallbackOtherTeam,
+                            })
+                          }
+                          className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition whitespace-nowrap ${
+                            roundPhase === 'steal'
+                              ? 'bg-amber-400 text-black'
+                              : 'bg-white/5 text-cream/70 hover:text-amber-300 hover:bg-amber-500/10'
+                          }`}
+                        >
+                          3. Varastamine
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-stone leading-snug">{guideText}</p>
                     </div>
-                    <p className="text-[11px] text-stone leading-snug">{guideText}</p>
-                  </div>
+                  )}
                 </div>
               )
             })()}
 
             {/* ROUND HEADER & QUESTION */}
-            <div className="text-center mb-5 max-w-3xl mx-auto">
+            <div className="text-center mb-5 max-w-4xl mx-auto">
               <div className="flex items-center justify-center gap-2 text-xs md:text-sm text-gold/80 font-medium mb-2 flex-wrap">
                 <span className="font-display font-bold text-gold/95 text-base md:text-lg">
                   <BilingualText
@@ -1095,7 +1284,7 @@ export default function RoosidesodaHost({
                     translation={showTranslations ? round.title_tr : undefined}
                     layout="inline"
                     primaryClassName="text-gold/95"
-                    secondaryClassName="text-cream/70 not-italic"
+                    secondaryClassName={`text-cream/85 not-italic ${TR_TITLE_CLS[translationSize]}`}
                   />
                 </span>
                 <span aria-hidden="true" className="text-white/30">·</span>
@@ -1124,7 +1313,7 @@ export default function RoosidesodaHost({
                 </div>
               ) : (
                 <div
-                  className={`text-white font-semibold leading-snug max-w-3xl mx-auto ${
+                  className={`text-white font-semibold leading-snug max-w-4xl mx-auto ${
                     isHost ? 'text-lg md:text-2xl' : 'text-2xl md:text-4xl'
                   }`}
                 >
@@ -1135,6 +1324,7 @@ export default function RoosidesodaHost({
                     className="!text-center"
                     primaryClassName="text-white text-center"
                     secondaryClassName="justify-center border-gold/25 text-center"
+                    secondaryTextClassName={`${TR_QUESTION_CLS[translationSize]} text-cream/95`}
                   />
                 </div>
               )}
@@ -1409,7 +1599,7 @@ export default function RoosidesodaHost({
                             {ans.text}
                           </div>
                           {showTranslations && ans.text_tr && (
-                            <div className="text-xs md:text-sm text-gold/85 italic leading-snug mt-0.5 break-words">
+                            <div className={`text-gold/90 italic leading-snug mt-1 break-words ${TR_ANSWER_CLS[translationSize]}`}>
                               {ans.text_tr}
                             </div>
                           )}
@@ -1425,7 +1615,7 @@ export default function RoosidesodaHost({
                             {ans.text}
                           </div>
                           {showTranslations && ans.text_tr && (
-                            <div className="text-xs text-cream/60 italic leading-snug mt-0.5 break-words">
+                            <div className={`text-cream/75 italic leading-snug mt-0.5 break-words ${TR_ANSWER_CLS[translationSize]}`}>
                               {ans.text_tr}
                             </div>
                           )}
@@ -1438,14 +1628,14 @@ export default function RoosidesodaHost({
                           </span>
                           {isHost && (
                             <div className="min-w-0">
-                              <div className="text-sm text-cream/75 font-medium leading-tight break-words">
+                              <div className="text-sm text-cream/85 font-medium leading-tight break-words">
                                 {ans.text}{' '}
                                 <span className="font-mono text-xs text-stone tabular-nums">
                                   ({ans.points} p)
                                 </span>
                               </div>
                               {showTranslations && ans.text_tr && (
-                                <div className="text-[11px] text-gold/70 italic leading-tight mt-0.5 break-words">
+                                <div className={`text-gold/80 italic leading-snug mt-0.5 break-words ${TR_ANSWER_CLS[translationSize]}`}>
                                   {ans.text_tr}
                                 </div>
                               )}
@@ -1489,16 +1679,16 @@ export default function RoosidesodaHost({
               ))}
             </div>
 
-            {/* HOST CONTROLS — 3 CALM GROUPS */}
+            {/* HOST CONTROLS — MINIMAL CORE + CHECKBOX-CUSTOMIZABLE EXTRAS */}
             {isHost && (
               <div className="max-w-4xl mx-auto space-y-3 mb-7 p-4 rounded-2xl bg-[#171513] border border-white/[0.1]">
-                {/* Group 1: Core gameplay */}
-                <div className="flex flex-wrap justify-center items-center gap-2">
+                {/* Always visible: core essentials only */}
+                <div className="flex flex-wrap justify-center items-center gap-2.5">
                   <div className="inline-flex rounded-lg overflow-hidden border border-accent-red/50">
                     <button
                       type="button"
                       onClick={addStrike}
-                      className="bg-accent-red/12 text-accent-red hover:bg-accent-red hover:text-white px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                      className="bg-accent-red/12 text-accent-red hover:bg-accent-red hover:text-white px-4 py-2 text-xs sm:text-sm font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
                       title="Lisa viga (Tühik)"
                     >
                       Lisa viga ✕
@@ -1515,32 +1705,34 @@ export default function RoosidesodaHost({
                     )}
                   </div>
 
-                  <div className="inline-flex items-center gap-1 bg-white/[0.04] p-1 rounded-lg border border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => startTurnTimer(5)}
-                      className="text-xs px-2.5 py-1.5 rounded-md text-white/80 hover:text-gold hover:bg-white/10 flex items-center gap-1 transition whitespace-nowrap"
-                      title="5s vastamisaeg (T)"
-                    >
-                      <Clock size={12} />
-                      <span>5s</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => startTurnTimer(10)}
-                      className="text-xs px-2.5 py-1.5 rounded-md text-white/80 hover:text-gold hover:bg-white/10 flex items-center gap-1 transition whitespace-nowrap"
-                      title="10s vastamisaeg (Shift+T)"
-                    >
-                      <Clock size={12} />
-                      <span>10s</span>
-                    </button>
-                  </div>
+                  {hostPanels.timer && (
+                    <div className="inline-flex items-center gap-1 bg-white/[0.04] p-1 rounded-lg border border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => startTurnTimer(5)}
+                        className="text-xs px-2.5 py-1.5 rounded-md text-white/80 hover:text-gold hover:bg-white/10 flex items-center gap-1 transition whitespace-nowrap"
+                        title="5s vastamisaeg (T)"
+                      >
+                        <Clock size={12} />
+                        <span>5s</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startTurnTimer(10)}
+                        className="text-xs px-2.5 py-1.5 rounded-md text-white/80 hover:text-gold hover:bg-white/10 flex items-center gap-1 transition whitespace-nowrap"
+                        title="10s vastamisaeg (Shift+T)"
+                      >
+                        <Clock size={12} />
+                        <span>10s</span>
+                      </button>
+                    </div>
+                  )}
 
                   <button
                     type="button"
                     disabled={bank === 0 || Boolean(animatingBank)}
                     onClick={awardBank}
-                    className="btn-gold text-xs !py-2 !px-4 flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
+                    className="btn-gold text-xs sm:text-sm !py-2 !px-4 flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
                     title="Anna pank aktiivsele tiimile (B)"
                   >
                     <Banknote size={15} />
@@ -1549,92 +1741,20 @@ export default function RoosidesodaHost({
 
                   <button
                     type="button"
-                    onClick={() =>
-                      update({
-                        roundPhase: roundPhase === 'steal' ? 'main' : 'steal',
-                        stealTeam: fallbackOtherTeam,
-                      })
-                    }
-                    className={`btn-outline text-xs !py-2 !px-3.5 flex items-center gap-1.5 whitespace-nowrap ${
-                      roundPhase === 'steal'
-                        ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                        : 'border-amber-500/40 text-amber-300 hover:bg-amber-500/10'
-                    }`}
-                  >
-                    <Zap size={14} />
-                    <span>{roundPhase === 'steal' ? 'Lõpeta vargus' : 'Varastamine'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={switchTeam}
-                    className="btn-outline text-xs !py-2 !px-3 flex items-center gap-1.5 whitespace-nowrap"
-                    title="Vaheta aktiivne tiim (S)"
-                  >
-                    <ArrowLeftRight size={13} />
-                    <span>{t('switchTeam')}</span>
-                  </button>
-                </div>
-
-                {/* Group 2: Round flow & TV visibility */}
-                <div className="flex flex-wrap justify-center items-center gap-1.5 pt-2.5 border-t border-white/[0.06]">
-                  <button
-                    type="button"
-                    onClick={startFaceoff}
-                    className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 text-gold/90 hover:text-gold whitespace-nowrap"
-                  >
-                    <Flame size={13} />
-                    <span>Algusduell</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={revealRemaining}
-                    className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap"
-                    title="Ava ülejäänud vastused ilma panka lisamata (O)"
-                  >
-                    <Eye size={13} />
-                    <span>Mis veel oli?</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => update({ hideQuestionFromTv: !state.hideQuestionFromTv })}
-                    className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap ${
-                      state.hideQuestionFromTv ? 'border-amber-400/70 text-amber-300 bg-amber-500/10' : 'text-white/65'
-                    }`}
-                  >
-                    {state.hideQuestionFromTv ? <EyeOff size={13} /> : <Eye size={13} />}
-                    <span>{state.hideQuestionFromTv ? 'Küsimus peidus' : 'Küsimus TV-s'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => update({ suddenDeath: !state.suddenDeath })}
-                    className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap ${
-                      state.suddenDeath ? 'border-accent-red text-accent-red bg-accent-red/15 font-semibold' : 'text-white/65'
-                    }`}
-                  >
-                    <Skull size={13} />
-                    <span>Äkksurm</span>
-                  </button>
-
-                  <button
-                    type="button"
                     disabled={currentRoundIdx <= 0}
                     onClick={prevRound}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-0.5 disabled:opacity-35 whitespace-nowrap"
+                    className="btn-outline text-xs !py-2 !px-2.5 flex items-center gap-0.5 disabled:opacity-35 whitespace-nowrap"
                     title="Eelmine voor (←)"
+                    aria-label="Eelmine voor"
                   >
-                    <ChevronLeft size={14} />
-                    <span>Eelmine</span>
+                    <ChevronLeft size={15} />
                   </button>
 
                   <button
                     type="button"
                     disabled={currentRoundIdx >= rounds.length - 1}
                     onClick={nextRound}
-                    className={`text-xs !py-1.5 !px-3 flex items-center gap-0.5 disabled:opacity-35 whitespace-nowrap ${
+                    className={`text-xs sm:text-sm !py-2 !px-3.5 flex items-center gap-1 disabled:opacity-35 whitespace-nowrap ${
                       bank === 0 && revealed.length > 0 && currentRoundIdx < rounds.length - 1
                         ? 'btn-gold font-bold'
                         : 'btn-outline'
@@ -1642,87 +1762,190 @@ export default function RoosidesodaHost({
                     title="Järgmine voor (→)"
                   >
                     <span>Järgmine voor</span>
-                    <ChevronRight size={14} />
+                    <ChevronRight size={15} />
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={showPodium}
-                    className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 border-gold/40 text-gold hover:bg-gold/10 whitespace-nowrap"
-                  >
-                    <Award size={13} />
-                    <span>Tulemused</span>
-                  </button>
-
-                  {hasFinalQuestions && (
-                    <button
-                      type="button"
-                      onClick={() => update({ finalPhase: 'intro' })}
-                      className="btn-gold text-xs !py-1.5 !px-3.5 flex items-center gap-1 font-bold whitespace-nowrap"
-                    >
-                      <Sparkles size={13} />
-                      <span>Suur Finaal</span>
-                    </button>
+                  {/* Show results / finale directly on the last round */}
+                  {currentRoundIdx >= rounds.length - 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={showPodium}
+                        className="btn-outline text-xs !py-2 !px-3 flex items-center gap-1 border-gold/40 text-gold hover:bg-gold/10 whitespace-nowrap"
+                      >
+                        <Award size={13} />
+                        <span>Tulemused</span>
+                      </button>
+                      {hasFinalQuestions && (
+                        <button
+                          type="button"
+                          onClick={() => update({ finalPhase: 'intro' })}
+                          className="btn-gold text-xs !py-2 !px-3.5 flex items-center gap-1 font-bold whitespace-nowrap"
+                        >
+                          <Sparkles size={13} />
+                          <span>Suur Finaal</span>
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
 
-                {/* Group 3: Soundboard */}
-                <div className="flex flex-wrap justify-center items-center gap-1.5 pt-2.5 border-t border-white/[0.06]">
-                  <span className="text-[11px] text-white/40 mr-1">Helid:</span>
-                  <button
-                    type="button"
-                    onClick={() => triggerSoundFx('applause')}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
-                    title="Aplaus (A)"
-                  >
-                    <Megaphone size={12} />
-                    <span>Aplaus</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => triggerSoundFx('drumroll')}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
-                    title="Trummipõrin (D)"
-                  >
-                    <Drum size={12} />
-                    <span>Põrin</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => triggerSoundFx('ding')}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
-                  >
-                    <Bell size={12} />
-                    <span>Kell</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => triggerSoundFx('buzz')}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-accent-red/40 text-accent-red hover:bg-accent-red/10 whitespace-nowrap"
-                  >
-                    <Volume2 size={12} />
-                    <span>Buzzer</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => triggerSoundFx('victory')}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-gold/40 text-gold hover:bg-gold/10 whitespace-nowrap"
-                  >
-                    <Trophy size={12} />
-                    <span>Fanfaar</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={triggerDuplicateAlert}
-                    className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-amber-500/50 text-amber-300 hover:bg-amber-500/10 font-semibold whitespace-nowrap"
-                    title="Juba öeldud vastus (J)"
-                  >
-                    <AlertTriangle size={12} />
-                    <span>Juba laual</span>
-                  </button>
-                </div>
+                {/* Optional Group: Extra round flow & TV visibility */}
+                {hostPanels.extraFlow && (
+                  <div className="flex flex-wrap justify-center items-center gap-1.5 pt-2.5 border-t border-white/[0.06]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        update({
+                          roundPhase: roundPhase === 'steal' ? 'main' : 'steal',
+                          stealTeam: fallbackOtherTeam,
+                        })
+                      }
+                      className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap ${
+                        roundPhase === 'steal'
+                          ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                          : 'border-amber-500/40 text-amber-300 hover:bg-amber-500/10'
+                      }`}
+                    >
+                      <Zap size={13} />
+                      <span>{roundPhase === 'steal' ? 'Lõpeta vargus' : 'Varastamine'}</span>
+                    </button>
 
-                {showShortcuts && (
+                    <button
+                      type="button"
+                      onClick={switchTeam}
+                      className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap"
+                      title="Vaheta aktiivne tiim (S)"
+                    >
+                      <ArrowLeftRight size={13} />
+                      <span>{t('switchTeam')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={startFaceoff}
+                      className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 text-gold/90 hover:text-gold whitespace-nowrap"
+                    >
+                      <Flame size={13} />
+                      <span>Algusduell</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={revealRemaining}
+                      className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap"
+                      title="Ava ülejäänud vastused ilma panka lisamata (O)"
+                    >
+                      <Eye size={13} />
+                      <span>Mis veel oli?</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => update({ hideQuestionFromTv: !state.hideQuestionFromTv })}
+                      className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap ${
+                        state.hideQuestionFromTv ? 'border-amber-400/70 text-amber-300 bg-amber-500/10' : 'text-white/65'
+                      }`}
+                    >
+                      {state.hideQuestionFromTv ? <EyeOff size={13} /> : <Eye size={13} />}
+                      <span>{state.hideQuestionFromTv ? 'Küsimus peidus' : 'Küsimus TV-s'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => update({ suddenDeath: !state.suddenDeath })}
+                      className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 whitespace-nowrap ${
+                        state.suddenDeath ? 'border-accent-red text-accent-red bg-accent-red/15 font-semibold' : 'text-white/65'
+                      }`}
+                    >
+                      <Skull size={13} />
+                      <span>Äkksurm</span>
+                    </button>
+
+                    {currentRoundIdx < rounds.length - 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={showPodium}
+                          className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 border-gold/40 text-gold hover:bg-gold/10 whitespace-nowrap"
+                        >
+                          <Award size={13} />
+                          <span>Tulemused</span>
+                        </button>
+                        {hasFinalQuestions && (
+                          <button
+                            type="button"
+                            onClick={() => update({ finalPhase: 'intro' })}
+                            className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1 border-gold/50 text-gold hover:bg-gold/15 whitespace-nowrap"
+                          >
+                            <Sparkles size={13} />
+                            <span>Suur Finaal</span>
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Optional Group: Soundboard */}
+                {hostPanels.soundboard && (
+                  <div className="flex flex-wrap justify-center items-center gap-1.5 pt-2.5 border-t border-white/[0.06]">
+                    <span className="text-[11px] text-white/40 mr-1">Helid:</span>
+                    <button
+                      type="button"
+                      onClick={() => triggerSoundFx('applause')}
+                      className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
+                      title="Aplaus (A)"
+                    >
+                      <Megaphone size={12} />
+                      <span>Aplaus</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => triggerSoundFx('drumroll')}
+                      className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
+                      title="Trummipõrin (D)"
+                    >
+                      <Drum size={12} />
+                      <span>Põrin</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => triggerSoundFx('ding')}
+                      className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:border-gold hover:text-gold whitespace-nowrap"
+                    >
+                      <Bell size={12} />
+                      <span>Kell</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => triggerSoundFx('buzz')}
+                      className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-accent-red/40 text-accent-red hover:bg-accent-red/10 whitespace-nowrap"
+                    >
+                      <Volume2 size={12} />
+                      <span>Buzzer</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => triggerSoundFx('victory')}
+                      className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-gold/40 text-gold hover:bg-gold/10 whitespace-nowrap"
+                    >
+                      <Trophy size={12} />
+                      <span>Fanfaar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={triggerDuplicateAlert}
+                      className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 border-amber-500/50 text-amber-300 hover:bg-amber-500/10 font-semibold whitespace-nowrap"
+                      title="Juba öeldud vastus (J)"
+                    >
+                      <AlertTriangle size={12} />
+                      <span>Juba laual</span>
+                    </button>
+                  </div>
+                )}
+
+                {hostPanels.shortcuts && (
                   <div className="pt-2.5 border-t border-white/[0.06] text-[11px] text-white/50 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
                     <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">1–{round.answers.length}</kbd> ava</span>
                     <span><kbd className="font-mono text-white/80 bg-white/10 px-1.5 py-0.5 rounded">Tühik</kbd> viga</span>
@@ -1773,7 +1996,7 @@ export default function RoosidesodaHost({
                     <div className="text-4xl md:text-5xl font-display font-black mt-1 tabular-nums text-white">
                       {team.score}
                     </div>
-                    {isHost && (
+                    {isHost && hostPanels.teamAdjust && (
                       <div
                         className="flex justify-center items-center gap-1.5 mt-2.5"
                         onClick={(e) => e.stopPropagation()}

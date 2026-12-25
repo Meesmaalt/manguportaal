@@ -1,8 +1,8 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useI18n } from '@/i18n/I18nContext'
-import type { Lang } from '@/i18n/translations'
-import { Menu, X } from 'lucide-react'
+import type { Lang, TranslationKey } from '@/i18n/translations'
+import { Menu, X, Tv } from 'lucide-react'
 import ThemePicker from '@/components/ThemePicker'
 import QuickJoinCard from '@/components/QuickJoinCard'
 import { PWAInstallButton } from '@/components/PWAInstallButton'
@@ -66,9 +66,9 @@ export default function Layout() {
           </Link>
 
           {/* Zone 2: Clean single-line text navigation */}
-          <nav className="hidden md:flex items-center gap-7" aria-label="Primary">
+          <nav className="hidden md:flex items-center gap-6" aria-label="Primary">
             <Link to="/dashboard" className={navLinkCls(location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/play'))}>
-              {t('navGames')}
+              {isLoggedIn ? 'Minu mängud' : t('navGames')}
             </Link>
             <Link to="/gallery" className={navLinkCls(location.pathname.startsWith('/gallery'))}>
               {t('galleryTitle')}
@@ -76,7 +76,7 @@ export default function Layout() {
             <Link to="/playlist" className={navLinkCls(location.pathname.startsWith('/playlist'))}>
               {t('navPlaylist')}
             </Link>
-            {isLoggedIn ? (
+            {isLoggedIn && (
               <button
                 type="button"
                 onClick={() => {
@@ -88,20 +88,31 @@ export default function Layout() {
               >
                 {t('navLogout')}
               </button>
-            ) : (
-              <Link to="/login" className={navLinkCls(location.pathname.startsWith('/login'))}>
-                {t('navLogin')}
-              </Link>
             )}
           </nav>
 
-          {/* Zone 3: Install prompt + primary action + mobile menu trigger */}
+          {/* Zone 3: Install prompt + auth/join actions + mobile menu trigger */}
           <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallButton compact className="hidden sm:inline-flex" />
+            <PWAInstallButton compact className="hidden lg:inline-flex" />
+            {!isLoggedIn ? (
+              <Link
+                to="/login"
+                className="btn-outline text-xs sm:text-sm !min-h-[38px] !py-2 !px-3 sm:!px-3.5 border-cream/20 hover:border-gold/60 hover:text-gold whitespace-nowrap"
+              >
+                {t('navLogin')}
+              </Link>
+            ) : (
+              <Link
+                to="/dashboard"
+                className="md:hidden btn-outline text-xs !min-h-[38px] !py-2 !px-3 border-gold/35 text-gold hover:bg-gold/10 whitespace-nowrap"
+              >
+                Minu
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setJoinModalOpen(true)}
-              className="btn-gold text-xs sm:text-sm !min-h-[38px] !py-2 !px-3.5 sm:!px-4"
+              className="btn-gold text-xs sm:text-sm !min-h-[38px] !py-2 !px-3.5 sm:!px-4 whitespace-nowrap"
             >
               Liitu koodiga
             </button>
@@ -127,7 +138,7 @@ export default function Layout() {
               to="/dashboard"
               className={mobileLinkCls(location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/play'))}
             >
-              {t('navGames')}
+              {isLoggedIn ? 'Minu mängud ja küsimustikud' : t('navGames')}
             </Link>
             <Link
               to="/gallery"
@@ -205,13 +216,22 @@ export default function Layout() {
         !location.pathname.startsWith('/buzzer') &&
         !location.pathname.startsWith('/buzz') &&
         !location.pathname.startsWith('/deal/') && (
-        <div className="bg-surface border-b border-hairline px-4 py-2.5 text-center flex items-center justify-center gap-3 text-sm">
+        <div className="bg-surface border-b border-hairline px-4 py-2.5 text-center flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-sm">
           <Link
             to={`/play/${hostResume.gameType}/${hostResume.sessionId}`}
             className="text-gold font-medium hover:underline inline-flex items-center gap-2 whitespace-nowrap"
           >
             <span>{t('resumeHostCta')}</span>
+            <span className="text-cream/85 text-xs">
+              {t(('game_' + hostResume.gameType) as TranslationKey)}
+            </span>
             <span className="font-mono tabular-nums text-xs text-stone">{hostResume.code}</span>
+          </Link>
+          <Link
+            to={`/ekraan/${hostResume.code}`}
+            className="inline-flex items-center gap-1 text-xs text-stone hover:text-cream border border-hairline hover:border-cream/25 rounded-md px-2 py-0.5 transition-colors whitespace-nowrap"
+          >
+            <Tv size={12} /> TV
           </Link>
           <span className="text-stone/75 text-xs hidden sm:inline">· {t('resumeHostHint')}</span>
           <button

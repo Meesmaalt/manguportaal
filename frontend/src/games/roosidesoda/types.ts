@@ -17,6 +17,7 @@ export type RoosidesodaState = {
   showStrikeOverlay?: boolean
   confettiAt?: number
   showTranslations?: boolean
+  translationSize?: 'sm' | 'md' | 'lg' | 'xl'
   hostBeat?: number
   
   // Mängu faasid & Steal

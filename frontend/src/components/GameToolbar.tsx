@@ -89,6 +89,7 @@ export default function GameToolbar({
   const { t } = useI18n()
   const [activeFx, setActiveFx] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<TabType>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
   const extrasRef = useRef<HTMLDetailsElement>(null)
   const [copiedKind, setCopiedKind] = useState<'tv' | 'buzz' | null>(null)
 
@@ -101,12 +102,29 @@ export default function GameToolbar({
   }, [])
 
   useEffect(() => {
+    if (!activeTab) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
+        setActiveTab(null)
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [activeTab])
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       const inField = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
-      if (e.key === 'Escape' && shortcutsOpen) {
-        setShortcutsOpen(false)
-        return
+      if (e.key === 'Escape') {
+        if (shortcutsOpen) {
+          setShortcutsOpen(false)
+          return
+        }
+        if (activeTab) {
+          setActiveTab(null)
+          return
+        }
       }
       if (!inField && e.key === '?') {
         e.preventDefault()
@@ -115,7 +133,7 @@ export default function GameToolbar({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [shortcutsOpen])
+  }, [shortcutsOpen, activeTab])
 
   async function toggleFullscreen() {
     try {
@@ -165,7 +183,7 @@ export default function GameToolbar({
           : 'text-white/50 border-white/20 bg-white/5'
 
   return (
-    <div className="w-full max-w-5xl mx-auto mb-4 font-sans select-none">
+    <div ref={toolbarRef} className="w-full max-w-5xl mx-auto mb-4 font-sans select-none">
       {/* Active Buzzer Global Notification */}
       {buzzerControl?.buzz && (
         <motion.div
@@ -231,7 +249,7 @@ export default function GameToolbar({
                 <span>Tiimid</span>
                 {teamsControl.teams && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                       activeTab === 'teams' ? 'bg-bg text-gold' : 'bg-gold/20 text-gold'
                     }`}
                   >
@@ -345,15 +363,26 @@ export default function GameToolbar({
 
                   {/* Team score overview chips */}
                   {teamsControl.teams && teamsControl.teams.length > 0 && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 pt-1">
                       {teamsControl.teams.map((tItem, idx) => (
                         <div
                           key={idx}
                           className="bg-white/5 border border-white/10 rounded-lg p-2 flex items-center justify-between gap-2"
                         >
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-white truncate">{tItem.name}</div>
-                            <div className="text-gold font-display font-black text-sm">{tItem.score} p</div>
+                          <div className="min-w-0 flex-1">
+                            {teamsControl.onRenameTeam ? (
+                              <input
+                                type="text"
+                                value={tItem.name}
+                                onChange={(e) => teamsControl.onRenameTeam!(idx, e.target.value)}
+                                className="w-full bg-transparent text-xs font-bold text-white border-b border-transparent focus:border-gold focus:outline-none truncate pb-0.5"
+                                aria-label={`Tiimi ${idx + 1} nimi`}
+                                placeholder={`Tiim ${idx + 1}`}
+                              />
+                            ) : (
+                              <div className="text-xs font-bold text-white truncate">{tItem.name}</div>
+                            )}
+                            <div className="text-gold font-display font-black text-sm tabular-nums">{tItem.score} p</div>
                           </div>
                           {teamsControl.onAdjustScore && (
                             <div className="flex flex-col gap-1 shrink-0">
@@ -416,23 +445,34 @@ export default function GameToolbar({
                       )}
 
                       {tvUrl && (
-                        <div className="flex items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => copyText(tvUrl, 'tv')}
-                            className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:text-gold"
-                          >
-                            {copiedKind === 'tv' ? <Check size={13} className="text-accent-green" /> : <Copy size={13} />}
-                            {copiedKind === 'tv' ? 'Kopeeritud!' : 'Kopeeri TV link'}
-                          </button>
-                          <a
-                            href={tvUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn-gold text-xs !py-1.5 !px-2.5 flex items-center gap-1 font-bold"
-                          >
-                            <ExternalLink size={13} /> Ava ekraan
-                          </a>
+                        <div className="flex items-start gap-3 pt-1">
+                          <div className="flex flex-wrap items-center gap-2 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => copyText(tvUrl, 'tv')}
+                              className="btn-outline text-xs !py-1.5 !px-2.5 flex items-center gap-1 hover:text-gold"
+                            >
+                              {copiedKind === 'tv' ? <Check size={13} className="text-accent-green" /> : <Copy size={13} />}
+                              {copiedKind === 'tv' ? 'Kopeeritud!' : 'Kopeeri TV link'}
+                            </button>
+                            <a
+                              href={tvUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn-gold text-xs !py-1.5 !px-2.5 flex items-center gap-1 font-bold"
+                            >
+                              <ExternalLink size={13} /> Ava ekraan
+                            </a>
+                          </div>
+                          {tvQrSrc && (
+                            <img
+                              src={tvQrSrc}
+                              alt={`TV ekraani QR-kood (${code})`}
+                              width={68}
+                              height={68}
+                              className="rounded-lg bg-white p-1 border border-gold/25 shrink-0"
+                            />
+                          )}
                         </div>
                       )}
                     </div>

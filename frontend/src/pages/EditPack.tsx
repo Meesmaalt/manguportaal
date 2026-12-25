@@ -283,7 +283,7 @@ export default function EditPack() {
           rds.map((r: any, rIdx: number) => ({
             title: r.title || `VOOR ${rIdx + 1}`,
             ...(r.title_tr ? { title_tr: r.title_tr } : {}),
-            multiplier: Number(r.multiplier) || (rIdx >= 3 ? 3 : rIdx === 2 ? 2 : 1),
+            multiplier: Number(r.multiplier) || 1,
             question: r.question || '',
             ...(r.question_tr ? { question_tr: r.question_tr } : {}),
             answers: Array.isArray(r.answers)
@@ -1287,31 +1287,79 @@ export default function EditPack() {
         {mode === 'visual' && isRoosid && (
           <div className="space-y-4">
             <div className="p-3.5 bg-[#1a1816]/80 rounded-2xl border border-gold/30 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-display font-bold text-gold flex items-center gap-2">
-                  🌹 Rooside Sõda voorud (100 eestlast vastasid)
-                </h3>
-                <p className="text-stone text-xs">
-                  Sisesta küsimus ja populaarsuse järjekorras vastused koos punktidega (nt 35, 25, 18...).
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+                <div>
+                  <h3 className="text-sm font-display font-bold text-gold flex items-center gap-2">
+                    Rooside Sõda voorud (100 eestlast vastasid)
+                  </h3>
+                  <p className="text-stone text-xs">
+                    Sisesta küsimus, vali punktide kordaja (1× / 2× / 3×) ja populaarsuse järjekorras vastused.
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1 bg-bg p-1 rounded-lg border border-hairline shrink-0">
+                  {[1, 2, 3].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() =>
+                        setRoosideRounds((prev) => prev.map((item) => ({ ...item, multiplier: m })))
+                      }
+                      className="px-2.5 py-1 rounded-md text-xs font-mono font-bold text-cream/75 hover:bg-gold hover:text-bg transition-colors whitespace-nowrap"
+                      title={`Sea kõigi voorude kordajaks ${m}×`}
+                    >
+                      Kõik {m}×
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
             <div className="space-y-4">
               {roosideRounds.map((round, rIdx) => (
                 <div key={rIdx} className="card-panel p-4 border-gold/30 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-display font-bold text-gold text-sm">{round.title}</span>
-                      <span className="text-xs px-2 py-0.5 rounded bg-gold/20 text-gold font-bold">
-                        {round.multiplier}× punktid
-                      </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
+                      <input
+                        type="text"
+                        className="input-field font-display font-bold text-gold text-sm !py-1.5 !px-3 flex-1 min-w-[140px]"
+                        value={round.title}
+                        onChange={(e) => {
+                          const next = [...roosideRounds]
+                          next[rIdx] = { ...round, title: e.target.value }
+                          setRoosideRounds(next)
+                        }}
+                        aria-label={`Vooru ${rIdx + 1} pealkiri`}
+                      />
+                      <div
+                        className="inline-flex items-center gap-1 bg-bg p-1 rounded-lg border border-hairline shrink-0"
+                        role="group"
+                        aria-label={`Vooru ${rIdx + 1} punktide kordaja`}
+                      >
+                        {[1, 2, 3].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => {
+                              const next = [...roosideRounds]
+                              next[rIdx] = { ...round, multiplier: m }
+                              setRoosideRounds(next)
+                            }}
+                            className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold transition-colors ${
+                              (round.multiplier || 1) === m
+                                ? 'bg-gold text-bg'
+                                : 'text-stone hover:text-cream'
+                            }`}
+                          >
+                            {m}×
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     {roosideRounds.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setRoosideRounds(roosideRounds.filter((_, i) => i !== rIdx))}
-                        className="text-accent-red hover:text-red-400 p-1.5 rounded-lg border border-accent-red/20"
+                        className="text-accent-red hover:text-red-400 p-1.5 rounded-lg border border-accent-red/20 shrink-0"
                         title="Kustuta voor"
                       >
                         <Trash2 size={14} />
@@ -1429,7 +1477,7 @@ export default function EditPack() {
                   ...roosideRounds,
                   {
                     title: `VOOR ${roosideRounds.length + 1}`,
-                    multiplier: roosideRounds.length >= 2 ? 3 : 2,
+                    multiplier: 1,
                     question: '',
                     answers: [35, 25, 18, 12, 6, 4].map((p) => ({ text: '', points: p })),
                   },

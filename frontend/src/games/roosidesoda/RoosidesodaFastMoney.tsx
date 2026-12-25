@@ -51,6 +51,25 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
     (q) => Boolean(q?.question_tr?.trim()) || (q?.answers || []).some((a) => Boolean(a?.text_tr?.trim()))
   )
   const showTranslations = state.showTranslations ?? hasFinalTranslations
+  const TR_SIZES = ['sm', 'md', 'lg', 'xl'] as const
+  const TR_LABELS = { sm: 'S', md: 'M', lg: 'L', xl: 'XL' } as const
+  const TR_FM_ANSWER_CLS = {
+    sm: 'text-xs md:text-sm',
+    md: 'text-sm md:text-base',
+    lg: 'text-base md:text-xl font-medium',
+    xl: 'text-lg md:text-2xl font-semibold',
+  } as const
+  const translationSize =
+    state.translationSize && TR_SIZES.includes(state.translationSize)
+      ? state.translationSize
+      : 'lg'
+
+  function stepTranslationSize(dir: -1 | 1) {
+    if (!isHost) return
+    const curIdx = TR_SIZES.indexOf(translationSize)
+    const nextIdx = Math.max(0, Math.min(TR_SIZES.length - 1, curIdx + dir))
+    if (nextIdx !== curIdx) update({ translationSize: TR_SIZES[nextIdx] })
+  }
 
   const [timeLeft, setTimeLeft] = useState(0)
   const [confirmRestart, setConfirmRestart] = useState(false)
@@ -341,7 +360,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
                     <div className="min-w-0">
                       <div className="text-white truncate">{p1.answers[i].text || '—'}</div>
                       {showTranslations && p1.answers[i].text_tr && (
-                        <div className="text-xs md:text-sm font-sans font-normal normal-case tracking-normal text-gold/80 italic truncate">
+                        <div className={`font-sans font-normal normal-case tracking-normal text-gold/90 italic break-words leading-snug mt-0.5 ${TR_FM_ANSWER_CLS[translationSize]}`}>
                           {p1.answers[i].text_tr}
                         </div>
                       )}
@@ -371,7 +390,7 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
                     <div className="min-w-0">
                       <div className="text-white truncate">{p2.answers[i].text || '—'}</div>
                       {showTranslations && p2.answers[i].text_tr && (
-                        <div className="text-xs md:text-sm font-sans font-normal normal-case tracking-normal text-gold/80 italic truncate">
+                        <div className={`font-sans font-normal normal-case tracking-normal text-gold/90 italic break-words leading-snug mt-0.5 ${TR_FM_ANSWER_CLS[translationSize]}`}>
                           {p2.answers[i].text_tr}
                         </div>
                       )}
@@ -717,19 +736,46 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
           <h2 className="text-gold font-display font-bold uppercase tracking-wide">Suur Finaal</h2>
           <div className="text-xs text-white/50">{PHASE_LABELS[finalPhase] || finalPhase}</div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           {hasFinalTranslations && (
-            <button
-              type="button"
-              onClick={() => update({ showTranslations: !showTranslations })}
-              className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap ${
-                showTranslations ? 'border-gold/60 text-gold bg-gold/10' : 'text-stone border-white/20'
-              }`}
-              title="Näita või peida küsimuste ja vastuste tõlked"
-            >
-              <Languages size={13} />
-              <span>{showTranslations ? 'Tõlked: sees' : 'Tõlked: väljas'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => update({ showTranslations: !showTranslations })}
+                className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap ${
+                  showTranslations ? 'border-gold/60 text-gold bg-gold/10' : 'text-stone border-white/20'
+                }`}
+                title="Näita või peida küsimuste ja vastuste tõlked"
+              >
+                <Languages size={13} />
+                <span>{showTranslations ? 'Tõlked: sees' : 'Tõlked: väljas'}</span>
+              </button>
+              {showTranslations && (
+                <div className="inline-flex items-center rounded-lg border border-gold/35 bg-bg overflow-hidden">
+                  <button
+                    type="button"
+                    disabled={translationSize === 'sm'}
+                    onClick={() => stepTranslationSize(-1)}
+                    className="px-2 py-1.5 text-xs font-bold text-cream/80 hover:text-gold hover:bg-gold/10 disabled:opacity-30 transition"
+                    title="Väiksem tõlketekst"
+                  >
+                    A−
+                  </button>
+                  <span className="px-1.5 text-[11px] font-mono font-bold text-gold">
+                    {TR_LABELS[translationSize]}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={translationSize === 'xl'}
+                    onClick={() => stepTranslationSize(1)}
+                    className="px-2 py-1.5 text-xs font-bold text-cream/80 hover:text-gold hover:bg-gold/10 disabled:opacity-30 transition"
+                    title="Suurem tõlketekst"
+                  >
+                    A+
+                  </button>
+                </div>
+              )}
+            </>
           )}
           <button
             type="button"

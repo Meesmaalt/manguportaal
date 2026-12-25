@@ -39,6 +39,7 @@ type BilingualTextProps = {
   className?: string
   primaryClassName?: string
   secondaryClassName?: string
+  secondaryTextClassName?: string
   translationClassName?: string
   badgeText?: string
   as?: keyof HTMLElementTagNameMap
@@ -51,6 +52,7 @@ export default function BilingualText({
   className = '',
   primaryClassName = '',
   secondaryClassName = '',
+  secondaryTextClassName = '',
   translationClassName = '',
   badgeText = 'TR',
 }: BilingualTextProps) {
@@ -107,7 +109,7 @@ export default function BilingualText({
         <span className="shrink-0 text-[10px] font-sans font-bold tracking-wider uppercase px-2 py-0.5 rounded-md bg-gold/15 text-gold border border-gold/30 mt-0.5">
           {badgeText}
         </span>
-        <div className="text-base md:text-lg leading-snug italic text-white/85">
+        <div className={`leading-snug italic text-white/90 ${secondaryTextClassName || 'text-base md:text-lg'}`}>
           {secondary}
         </div>
       </div>

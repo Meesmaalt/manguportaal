@@ -8,22 +8,59 @@ import { trackSessionStart } from '@/lib/stats'
 import { packTitle, packDescription } from '@/lib/packI18n'
 import { OFFICIAL_PACKS } from '@/data/official-packs'
 import { useAuth } from '@/hooks/useAuth'
-import { ArrowLeft, Play, Plus, Trash2, MoreHorizontal, Download, Copy, Printer } from 'lucide-react'
+import { ArrowLeft, Play, Plus, Trash2, MoreHorizontal, Download, Copy, Printer, Search } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nContext'
 import type { TranslationKey } from '@/i18n/translations'
 import { GameCoverArt } from '@/components/GameCoverArt'
 import { getGameVisual } from '@/lib/gameVisuals'
 
-function blitzDiffSummary(data: unknown): string {
-  const qs = (data as { questions?: { difficulty?: string }[] })?.questions
-  if (!Array.isArray(qs) || !qs.length) return ''
-  let e = 0, m = 0, h = 0
-  for (const q of qs) {
-    if (q.difficulty === 'easy') e++
-    else if (q.difficulty === 'hard') h++
-    else m++
+function packContentSummary(gameType: string, data: unknown): string {
+  const d = (data || {}) as Record<string, unknown>
+  if (gameType === 'blitz') {
+    const qs = d.questions as { difficulty?: string }[] | undefined
+    if (!Array.isArray(qs) || !qs.length) return ''
+    let e = 0, m = 0, h = 0
+    for (const q of qs) {
+      if (q.difficulty === 'easy') e++
+      else if (q.difficulty === 'hard') h++
+      else m++
+    }
+    return `${qs.length} küsimust · ${e}K / ${m}S / ${h}R`
   }
-  return `${qs.length} küsimust · ${e}K / ${m}S / ${h}R`
+  if (gameType === 'roosidesoda') {
+    const rounds = d.rounds as unknown[] | undefined
+    if (!Array.isArray(rounds) || !rounds.length) return ''
+    const hasFinal = Boolean(d.finalRound)
+    return `${rounds.length} vooru${hasFinal ? ' · + finaal' : ''}`
+  }
+  if (gameType === 'kuldvillak') {
+    const cats = d.categories as { questions?: unknown[] }[] | undefined
+    if (!Array.isArray(cats) || !cats.length) return ''
+    const totalQ = cats.reduce((sum, c) => sum + (Array.isArray(c.questions) ? c.questions.length : 0), 0)
+    return `${cats.length} teemat · ${totalQ} küsimust`
+  }
+  if (gameType === 'miljonar') {
+    const qs = d.questions as unknown[] | undefined
+    if (!Array.isArray(qs) || !qs.length) return ''
+    return `${qs.length} küsimust`
+  }
+  if (gameType === 'sonaseletus') {
+    const words = d.words as unknown[] | undefined
+    if (!Array.isArray(words) || !words.length) return ''
+    return `${words.length} sõna`
+  }
+  if (gameType === 'ma_ei_ole_kunagi' || gameType === 'viimane_pusti') {
+    const items = d.statements as unknown[] | undefined
+    if (!Array.isArray(items) || !items.length) return ''
+    return `${items.length} väidet`
+  }
+  if (gameType === 'tode_voi_tegu') {
+    const truths = Array.isArray(d.truths) ? d.truths.length : 0
+    const dares = Array.isArray(d.dares) ? d.dares.length : 0
+    if (!truths && !dares) return ''
+    return `${truths} tõde · ${dares} tegu`
+  }
+  return ''
 }
 
 function localOfficial(gameType: string): Pack[] {
@@ -58,6 +95,7 @@ export default function PackSelect() {
   const [starting, setStarting] = useState<string | null>(null)
   const [startError, setStartError] = useState('')
   const [packFilter, setPackFilter] = useState<'all' | 'official' | 'mine'>('all')
+  const [packQuery, setPackQuery] = useState('')
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
@@ -176,9 +214,15 @@ export default function PackSelect() {
     }
   }
 
+  const normQuery = packQuery.trim().toLowerCase()
   const visiblePacks = packs.filter((pack) => {
-    if (packFilter === 'official') return !!(pack.is_official || pack.is_public)
-    if (packFilter === 'mine') return !!(user?.id && pack.owner === user.id)
+    if (packFilter === 'official' && !(pack.is_official || pack.is_public)) return false
+    if (packFilter === 'mine' && !(user?.id && pack.owner === user.id)) return false
+    if (normQuery) {
+      const title = packTitle(pack, lang).toLowerCase()
+      const desc = (packDescription(pack, lang) || '').toLowerCase()
+      return title.includes(normQuery) || desc.includes(normQuery)
+    }
     return true
   })
 
@@ -237,7 +281,7 @@ export default function PackSelect() {
 
           {isLoggedIn && (
             <div className="flex items-center gap-2 shrink-0">
-              <Link to="/packs/new" className="btn-outline text-xs !min-h-[38px] !py-2 !px-3.5 bg-[#121110]/70">
+              <Link to={`/packs/new?game=${gameType}`} className="btn-outline text-xs !min-h-[38px] !py-2 !px-3.5 bg-[#121110]/70">
                 <Plus size={14} /> {t('packCreate')}
               </Link>
               <Link to="/packs/import" className="btn-outline text-xs !min-h-[38px] !py-2 !px-3.5 bg-[#121110]/70">
@@ -248,28 +292,45 @@ export default function PackSelect() {
         </div>
       </div>
 
-      {packs.length > 1 && isLoggedIn && packs.some((p) => p.owner === user?.id) && (
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#1a1816] border border-white/[0.08] mb-5">
-          {(
-            [
-              ['all', t('packFilterAll')],
-              ['official', t('packFilterOfficial')],
-              ['mine', t('packFilterMine')],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setPackFilter(id)}
-              className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
-                packFilter === id
-                  ? 'bg-gold text-[#121110] font-semibold'
-                  : 'text-cream/80 hover:text-cream'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+      {((packs.length > 1 && isLoggedIn && packs.some((p) => p.owner === user?.id)) || packs.length >= 4) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          {packs.length > 1 && isLoggedIn && packs.some((p) => p.owner === user?.id) ? (
+            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#1a1816] border border-white/[0.08]">
+              {(
+                [
+                  ['all', t('packFilterAll')],
+                  ['official', t('packFilterOfficial')],
+                  ['mine', t('packFilterMine')],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setPackFilter(id)}
+                  className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
+                    packFilter === id
+                      ? 'bg-gold text-[#121110] font-semibold'
+                      : 'text-cream/80 hover:text-cream'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : <div />}
+          {packs.length >= 4 && (
+            <div className="relative w-full sm:w-64">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone pointer-events-none" />
+              <input
+                type="search"
+                value={packQuery}
+                onChange={(e) => setPackQuery(e.target.value)}
+                placeholder="Otsi küsimustikku…"
+                className="input-field !py-1.5 !pl-8 !pr-3 text-xs w-full"
+                aria-label="Otsi küsimustikku"
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -289,13 +350,31 @@ export default function PackSelect() {
         <div className="text-center text-stone text-sm py-16">{t('packLoading')}</div>
       ) : visiblePacks.length === 0 ? (
         <div className="card-panel p-8 text-center space-y-3">
-          <p className="text-cream/80 text-sm">{t('packEmptyDb')}</p>
+          <p className="text-cream/80 text-sm">
+            {normQuery
+              ? `Otsingule „${packQuery}” ei leitud ühtegi küsimustikku.`
+              : packFilter === 'mine'
+                ? 'Sul pole selle mängu jaoks veel ühtegi oma küsimustikku.'
+                : t('packEmptyDb')}
+          </p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
+            {(normQuery || packFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPackQuery('')
+                  setPackFilter('all')
+                }}
+                className="btn-outline text-xs !py-2 !px-3.5"
+              >
+                Näita kõiki
+              </button>
+            )}
             <Link to="/gallery" className="btn-outline text-xs !py-2 !px-3.5">
               {t('galleryTitle')}
             </Link>
             {isLoggedIn ? (
-              <Link to="/packs/new" className="btn-gold text-xs !py-2 !px-3.5">
+              <Link to={`/packs/new?game=${gameType}`} className="btn-gold text-xs !py-2 !px-3.5">
                 {t('packCreate')}
               </Link>
             ) : (
@@ -308,7 +387,8 @@ export default function PackSelect() {
       ) : (
         <div className="divide-y divide-white/[0.08] border border-white/[0.08] rounded-xl bg-[#1a1816] overflow-visible">
           {visiblePacks.map((pack) => {
-            const diff = gameType === 'blitz' ? blitzDiffSummary(pack.data) : ''
+            const summary = packContentSummary(gameType || '', pack.data)
+            const isMine = Boolean(user?.id && pack.owner === user.id && !pack.id.startsWith('local-') && !pack.is_official)
             return (
               <div
                 key={pack.id}
@@ -317,8 +397,9 @@ export default function PackSelect() {
                 <div className="min-w-0">
                   <div className="text-xs text-stone flex flex-wrap items-center gap-x-2 mb-1">
                     {pack.is_official && <span className="text-gold/90 font-medium">{t('packOfficial')}</span>}
-                    {pack.is_official && diff && <span aria-hidden="true">·</span>}
-                    {diff && <span className="tabular-nums">{diff}</span>}
+                    {!pack.is_official && isMine && <span className="text-emerald-300/90 font-medium">Minu pakk</span>}
+                    {(pack.is_official || isMine) && summary && <span aria-hidden="true">·</span>}
+                    {summary && <span className="tabular-nums">{summary}</span>}
                   </div>
                   <h3 className="font-display text-lg font-bold text-white leading-snug">
                     {packTitle(pack, lang)}
