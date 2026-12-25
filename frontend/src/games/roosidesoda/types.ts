@@ -1,7 +1,7 @@
 import type { RoosidesodaPackData } from '@/lib/pocketbase'
 
 export type FinalRoundPlayerState = {
-  answers: { text: string; points: number }[]
+  answers: { text: string; text_tr?: string; points: number }[]
   revealedCount: number
 }
 
@@ -16,6 +16,8 @@ export type RoosidesodaState = {
   code?: string
   showStrikeOverlay?: boolean
   confettiAt?: number
+  showTranslations?: boolean
+  hostBeat?: number
   
   // Mängu faasid & Steal
   roundPhase?: 'faceoff' | 'main' | 'steal'

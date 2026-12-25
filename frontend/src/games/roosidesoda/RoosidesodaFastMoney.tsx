@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Clock, RotateCcw, Square, Trophy } from 'lucide-react'
+import { AlertTriangle, Clock, Languages, RotateCcw, Square, Trophy } from 'lucide-react'
 import type { RoosidesodaState } from './types'
 import { playSound, sounds, playFx } from '@/lib/audio'
 import { confettiBurst } from '@/lib/confettiBurst'
+import BilingualText from '@/components/BilingualText'
 
 type Props = {
   state: RoosidesodaState
@@ -25,7 +26,7 @@ const PHASE_LABELS: Record<string, string> = {
 const GOAL_POINTS = 200
 const TIMER_PRESETS = [15, 20, 25, 30]
 
-function emptyAnswers() {
+function emptyAnswers(): { text: string; text_tr?: string; points: number }[] {
   return Array.from({ length: 5 }, () => ({ text: '', points: 0 }))
 }
 
@@ -46,6 +47,10 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
     ? state.p2
     : { answers: emptyAnswers(), revealedCount: state.p2?.revealedCount || 0 }
   const finalRound = state.packData.finalRound || []
+  const hasFinalTranslations = finalRound.some(
+    (q) => Boolean(q?.question_tr?.trim()) || (q?.answers || []).some((a) => Boolean(a?.text_tr?.trim()))
+  )
+  const showTranslations = state.showTranslations ?? hasFinalTranslations
 
   const [timeLeft, setTimeLeft] = useState(0)
   const [confirmRestart, setConfirmRestart] = useState(false)
@@ -146,10 +151,10 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
     update({ [player]: { ...source, answers: nextAnswers } })
   }
 
-  function setPresetAnswer(player: 'p1' | 'p2', idx: number, text: string, points: number) {
+  function setPresetAnswer(player: 'p1' | 'p2', idx: number, text: string, points: number, text_tr?: string) {
     if (!isHost) return
     const source = player === 'p1' ? p1 : p2
-    const nextAnswers = source.answers.map((a, i) => (i === idx ? { text, points } : a))
+    const nextAnswers = source.answers.map((a, i) => (i === idx ? { text, text_tr, points } : a))
     update({ [player]: { ...source, answers: nextAnswers } })
   }
 
@@ -328,18 +333,25 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
                   {i + 1}
                 </div>
                 <div
-                  className={`bg-[#102344] border rounded-lg flex items-center px-3 md:px-5 py-3 md:py-4 overflow-hidden transition-colors ${
+                  className={`bg-[#23201d] border rounded-lg flex flex-col justify-center px-3 md:px-5 py-2.5 md:py-3.5 overflow-hidden transition-colors ${
                     p1Last ? 'border-gold/70 roos-flip-in' : 'border-white/15'
                   }`}
                 >
                   {p1TextVisible ? (
-                    <span className="text-white truncate">{p1.answers[i].text || '—'}</span>
+                    <div className="min-w-0">
+                      <div className="text-white truncate">{p1.answers[i].text || '—'}</div>
+                      {showTranslations && p1.answers[i].text_tr && (
+                        <div className="text-xs md:text-sm font-sans font-normal normal-case tracking-normal text-gold/80 italic truncate">
+                          {p1.answers[i].text_tr}
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <span className="text-white/15">···</span>
                   )}
                 </div>
                 <div
-                  className={`bg-[#102344] border rounded-lg flex items-center justify-center py-3 md:py-4 tabular-nums ${
+                  className={`bg-[#23201d] border rounded-lg flex items-center justify-center py-3 md:py-4 tabular-nums ${
                     p1PtsVisible
                       ? (p1.answers[i].points || 0) > 0
                         ? 'text-gold border-gold/40 roos-flip-in'
@@ -351,18 +363,25 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
                 </div>
 
                 <div
-                  className={`bg-[#102344] border rounded-lg flex items-center px-3 md:px-5 py-3 md:py-4 overflow-hidden transition-colors ${
+                  className={`bg-[#23201d] border rounded-lg flex flex-col justify-center px-3 md:px-5 py-2.5 md:py-3.5 overflow-hidden transition-colors ${
                     p2Last ? 'border-gold/70 roos-flip-in' : 'border-white/15'
                   }`}
                 >
                   {p2TextVisible ? (
-                    <span className="text-white truncate">{p2.answers[i].text || '—'}</span>
+                    <div className="min-w-0">
+                      <div className="text-white truncate">{p2.answers[i].text || '—'}</div>
+                      {showTranslations && p2.answers[i].text_tr && (
+                        <div className="text-xs md:text-sm font-sans font-normal normal-case tracking-normal text-gold/80 italic truncate">
+                          {p2.answers[i].text_tr}
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <span className="text-white/15">{p2Allowed ? '···' : ''}</span>
                   )}
                 </div>
                 <div
-                  className={`bg-[#102344] border rounded-lg flex items-center justify-center py-3 md:py-4 tabular-nums ${
+                  className={`bg-[#23201d] border rounded-lg flex items-center justify-center py-3 md:py-4 tabular-nums ${
                     p2PtsVisible
                       ? (p2.answers[i].points || 0) > 0
                         ? 'text-gold border-gold/40 roos-flip-in'
@@ -449,7 +468,14 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
               >
                 {finalRound[i]?.question && (
                   <p className="text-xs text-gold/90 font-medium">
-                    {i + 1}. {finalRound[i].question}
+                    {i + 1}.{' '}
+                    <BilingualText
+                      text={finalRound[i].question}
+                      translation={showTranslations ? finalRound[i].question_tr : undefined}
+                      layout="inline"
+                      primaryClassName="text-gold/90"
+                      secondaryClassName="text-cream/70"
+                    />
                   </p>
                 )}
                 {otherAnswers?.[i]?.text && (
@@ -507,14 +533,15 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
                         <button
                           key={`${aIdx}-${a.text}`}
                           type="button"
-                          onClick={() => setPresetAnswer(player, i, a.text, a.points)}
+                          onClick={() => setPresetAnswer(player, i, a.text, a.points, a.text_tr)}
                           className={`text-[11px] px-2.5 py-1 rounded-md border transition whitespace-nowrap ${
                             active
                               ? 'bg-gold/20 border-gold text-gold font-semibold'
                               : 'bg-white/5 hover:bg-gold/15 hover:text-gold border-white/10 text-white/75'
                           }`}
                         >
-                          {a.text} ({a.points})
+                          {a.text}
+                          {showTranslations && a.text_tr ? ` / ${a.text_tr}` : ''} ({a.points})
                         </button>
                       )
                     })}
@@ -669,7 +696,12 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
             {finalRound.map((q, i) => (
               <p key={i}>
                 <span className="text-white/45 font-mono mr-1.5 tabular-nums">{i + 1}.</span>
-                {q.question}
+                <BilingualText
+                  text={q.question}
+                  translation={showTranslations ? q.question_tr : undefined}
+                  layout="inline"
+                  secondaryClassName="text-gold/75"
+                />
               </p>
             ))}
           </div>
@@ -680,18 +712,33 @@ export default function RoosidesodaFastMoney({ state, update, isHost }: Props) {
 
   return (
     <div className="flex flex-col min-h-[70vh] bg-[#121110] overflow-y-auto max-w-3xl mx-auto rounded-2xl border border-white/[0.08]">
-      <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2 sticky top-0 bg-[#121110]/95 backdrop-blur z-10">
+      <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2 sticky top-0 bg-[#121110]/95 backdrop-blur z-10 flex-wrap">
         <div>
           <h2 className="text-gold font-display font-bold uppercase tracking-wide">Suur Finaal</h2>
           <div className="text-xs text-white/50">{PHASE_LABELS[finalPhase] || finalPhase}</div>
         </div>
-        <button
-          type="button"
-          onClick={() => update({ finalPhase: 'none', finalTimerEndsAt: undefined, duplicateAlert: false })}
-          className="btn-outline text-xs !py-1.5 !px-3 text-white/65 border-white/20 whitespace-nowrap shrink-0"
-        >
-          Välju finaalist
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {hasFinalTranslations && (
+            <button
+              type="button"
+              onClick={() => update({ showTranslations: !showTranslations })}
+              className={`btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap ${
+                showTranslations ? 'border-gold/60 text-gold bg-gold/10' : 'text-stone border-white/20'
+              }`}
+              title="Näita või peida küsimuste ja vastuste tõlked"
+            >
+              <Languages size={13} />
+              <span>{showTranslations ? 'Tõlked: sees' : 'Tõlked: väljas'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => update({ finalPhase: 'none', finalTimerEndsAt: undefined, duplicateAlert: false })}
+            className="btn-outline text-xs !py-1.5 !px-3 text-white/65 border-white/20 whitespace-nowrap shrink-0"
+          >
+            Välju finaalist
+          </button>
+        </div>
       </div>
 
       {state.duplicateAlert && (

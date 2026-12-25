@@ -28,9 +28,13 @@ export function buildInitialState(gameType: string, packData: any, code: string)
         ],
         currentRoundIdx: 0,
         revealed: [],
+        revealedCuriosity: [],
         strikes: 0,
         bank: 0,
         activeTeam: 0,
+        roundPhase: 'main',
+        buzzEnabled: true,
+        hostBeat: Date.now(),
         packData,
         code,
       }

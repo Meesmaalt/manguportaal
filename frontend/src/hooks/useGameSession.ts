@@ -64,6 +64,10 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
   const stateRef = useRef<T | null>(null)
   const beatRef = useRef<number>(0)
   const pushingRef = useRef(false)
+  const updateSeqRef = useRef(0)
+  const pendingPushesRef = useRef(0)
+  const pushQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const localBeatRef = useRef<number>(0)
 
   stateRef.current = state
 
@@ -79,7 +83,8 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
       if (isLocal) {
         const raw = localStorage.getItem(`session_${sessionId}`)
         if (!raw) throw new Error('Local session missing')
-        const parsed = JSON.parse(raw) as T & { code?: string }
+        const parsed = JSON.parse(raw) as T & { code?: string; hostBeat?: number }
+        if (parsed.hostBeat) localBeatRef.current = Math.max(localBeatRef.current, parsed.hostBeat)
         setState(parsed)
         setSession({
           id: sessionId,
@@ -94,13 +99,15 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
         })
         markSync('local')
       } else {
-        const rec = await pb.collection('game_sessions').getOne<GameSession>(sessionId)
+        const rec = await pb.collection('game_sessions').getOne<GameSession>(sessionId, { requestKey: null })
+        const recState = (rec.state || {}) as T & { hostBeat?: number }
+        if (recState.hostBeat) localBeatRef.current = Math.max(localBeatRef.current, recState.hostBeat)
         setSession(rec)
-        setState(rec.state as T)
-        if ((rec.state as any)?.code) {
+        setState(recState)
+        if ((recState as any)?.code) {
           rememberHostSession({
             sessionId,
-            code: String((rec.state as any).code),
+            code: String((recState as any).code),
             gameType: rec.game_type,
           })
         }
@@ -122,15 +129,19 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
       pb.collection('game_sessions')
         .subscribe<GameSession>(sessionId, (e) => {
           if (e.action === 'update') {
-            // Don't overwrite host's optimistic state mid-push with echo
-            if (pushingRef.current) {
-              setSession(e.record)
-              markSync('live')
+            setSession(e.record)
+            markSync('live')
+            // Don't overwrite host's optimistic state while pushes are in flight or if echo is older
+            const incomingState = (e.record.state || {}) as T & { hostBeat?: number }
+            const incomingBeat = Number(incomingState.hostBeat || 0)
+            if (pushingRef.current || pendingPushesRef.current > 0) {
               return
             }
-            setSession(e.record)
-            setState(e.record.state as T)
-            markSync('live')
+            if (incomingBeat && localBeatRef.current && incomingBeat < localBeatRef.current) {
+              return
+            }
+            if (incomingBeat) localBeatRef.current = Math.max(localBeatRef.current, incomingBeat)
+            setState(incomingState)
           }
         })
         .then((unsub) => {
@@ -141,7 +152,9 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
     } else {
       const onStorage = (ev: StorageEvent) => {
         if (ev.key === `session_${sessionId}` && ev.newValue) {
-          setState(JSON.parse(ev.newValue))
+          const parsed = JSON.parse(ev.newValue)
+          setState(parsed)
+          if (parsed.hostBeat) localBeatRef.current = Math.max(localBeatRef.current, parsed.hostBeat)
           markSync('local')
         }
       }
@@ -187,12 +200,14 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
     return()=>clearInterval(id)
   },[sessionId,isLocal,markSync])
 
-  // Light heartbeat: merge hostBeat into *server* state so large fields aren't resent from a stale client
+  // Light heartbeat: send fresh hostBeat without ever overwriting newer optimistic host changes
   useEffect(() => {
     if (loading) return
-    const id = window.setInterval(async () => {
+    const sendBeat = async () => {
       const current = stateRef.current
       if (!current) return
+      if (pendingPushesRef.current > 0 || pushingRef.current) return
+
       if (current.game_type === 'kinnistu_deal') {
         try {
           if (isLocal) {
@@ -216,8 +231,10 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
         } catch { setConnection('reconnecting') }
         return
       }
-      const beat = Date.now()
+
+      const beat = Math.max(Date.now(), localBeatRef.current + 1)
       beatRef.current = beat
+      localBeatRef.current = beat
 
       if (isLocal) {
         const next = { ...current, hostBeat: beat } as T
@@ -226,16 +243,26 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
         return
       }
 
+      const seqAtStart = updateSeqRef.current
       try {
-        const rec = await pb.collection('game_sessions').getOne<GameSession>(sessionId)
+        const rec = await pb.collection('game_sessions').getOne<GameSession>(sessionId, { requestKey: null })
+        // Abort if host made any state update while fetching
+        if (updateSeqRef.current !== seqAtStart || pendingPushesRef.current > 0 || pushingRef.current) return
         const serverState = { ...(rec.state as Record<string, unknown>), hostBeat: beat }
-        await pb.collection('game_sessions').update(sessionId, { state: serverState })
+        await pb.collection('game_sessions').update(sessionId, { state: serverState }, { requestKey: null })
         markSync('live')
       } catch {
         setConnection('reconnecting')
       }
-    }, 8000)
-    return () => clearInterval(id)
+    }
+
+    // Immediate heartbeat on host connect so TV knows host is online right away
+    const initialTimer = window.setTimeout(sendBeat, 400)
+    const id = window.setInterval(sendBeat, 7000)
+    return () => {
+      window.clearTimeout(initialTimer)
+      clearInterval(id)
+    }
   }, [loading, sessionId, isLocal, markSync])
 
   const update = useCallback(
@@ -246,29 +273,56 @@ export function useGameSession<T extends Record<string, unknown>>(sessionId: str
           typeof partial === 'function'
             ? (partial as (p: T) => T)(prev)
             : ({ ...prev, ...partial } as T)
-        const withBeat = { ...next, hostBeat: Date.now() } as T
+        const beat = Math.max(Date.now(), localBeatRef.current + 1)
+        localBeatRef.current = beat
+        updateSeqRef.current += 1
+        const mySeq = updateSeqRef.current
+        const withBeat = { ...next, hostBeat: beat } as T
         stateRef.current = withBeat
 
         if (isLocal) {
           localStorage.setItem(`session_${sessionId}`, JSON.stringify(withBeat))
           markSync('local')
         } else {
+          pendingPushesRef.current += 1
           pushingRef.current = true
-          pb.collection('game_sessions')
-            .update(sessionId, { state: withBeat })
-            .then((rec) => {
-              setSession(rec as unknown as GameSession)
-              markSync('live')
-            })
-            .catch((err) => {
-              console.warn('[ohtu] session update failed', err)
-              setConnection('reconnecting')
-            })
-            .finally(() => {
-              // brief window to ignore echo
-              window.setTimeout(() => {
-                pushingRef.current = false
-              }, 400)
+          pushQueueRef.current = pushQueueRef.current
+            .catch(() => {})
+            .then(async () => {
+              try {
+                const rec = await pb.collection('game_sessions').update(
+                  sessionId,
+                  { state: withBeat },
+                  { requestKey: null }
+                )
+                setSession(rec as unknown as GameSession)
+                markSync('live')
+              } catch (err) {
+                console.warn('[ohtu] session update failed', err)
+                setConnection('reconnecting')
+                // One quick retry if no newer update has replaced this snapshot
+                if (mySeq === updateSeqRef.current) {
+                  await new Promise((r) => setTimeout(r, 350))
+                  try {
+                    const retryRec = await pb.collection('game_sessions').update(
+                      sessionId,
+                      { state: stateRef.current || withBeat },
+                      { requestKey: null }
+                    )
+                    setSession(retryRec as unknown as GameSession)
+                    markSync('live')
+                  } catch {
+                    setConnection('reconnecting')
+                  }
+                }
+              } finally {
+                pendingPushesRef.current = Math.max(0, pendingPushesRef.current - 1)
+                if (pendingPushesRef.current === 0) {
+                  window.setTimeout(() => {
+                    if (pendingPushesRef.current === 0) pushingRef.current = false
+                  }, 300)
+                }
+              }
             })
         }
         return withBeat

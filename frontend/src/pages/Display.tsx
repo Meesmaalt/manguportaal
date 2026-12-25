@@ -39,6 +39,8 @@ export default function Display() {
   const [connection, setConnection] = useState<ConnectionStatus>('offline')
   const [hostStale, setHostStale] = useState(false)
   const lastBeat = useRef(0)
+  const lastUpdated = useRef('')
+  const lastReceivedAt = useRef(0)
 
   // Follow host color theme when present in session state
   useEffect(() => {
@@ -49,12 +51,39 @@ export default function Display() {
   const code = (codeParam || '').toUpperCase()
 
   useEffect(() => {
+    lastBeat.current = 0
+    lastUpdated.current = ''
+    lastReceivedAt.current = 0
+    setHostStale(false)
+
     if (!code) {
       setLoading(false)
       return
     }
+    let cancelled = false
     let unsub: (() => void) | null = null
     let poll: number | null = null
+    let subscribedId: string | null = null
+
+    const applyIncoming = (rec: GameSession, mode: ConnectionStatus) => {
+      if (cancelled) return
+      const incomingBeat = Number((rec.state as any)?.hostBeat || 0)
+      const incomingUpdated = String(rec.updated || '')
+      const isNewer =
+        !lastUpdated.current ||
+        incomingUpdated !== lastUpdated.current ||
+        (incomingBeat > 0 && incomingBeat !== lastBeat.current)
+
+      setConnection(mode)
+      if (isNewer) {
+        lastUpdated.current = incomingUpdated
+        if (incomingBeat > 0) lastBeat.current = Math.max(lastBeat.current, incomingBeat)
+        lastReceivedAt.current = Date.now()
+        setHostStale(false)
+        setSession(rec)
+        setState(rec.state)
+      }
+    }
 
     async function find() {
       setLoading(true)
@@ -62,27 +91,46 @@ export default function Display() {
       try {
         const list = await pb.collection('game_sessions').getList<GameSession>(1, 1, {
           filter: `code = "${code}"`,
+          sort: '-updated',
+          requestKey: null,
         })
+        if (cancelled) return
         if (list.items.length === 0) throw new Error('not found')
         const rec = list.items[0]
+        subscribedId = rec.id
+        lastReceivedAt.current = Date.now()
+        lastUpdated.current = String(rec.updated || '')
+        lastBeat.current = Number((rec.state as any)?.hostBeat || 0)
         setSession(rec)
         setState(rec.state)
         setConnection('live')
-        unsub = await pb.collection('game_sessions').subscribe<GameSession>(rec.id, (e) => {
-          if (e.action === 'update') {
-            setSession(e.record)
-            setState(e.record.state)
-            setConnection('live')
-            lastBeat.current = Date.now()
-          }
-        }).catch(() => { setConnection('reconnecting'); return () => {} })
-        if (rec.game_type === 'uno_flex' || rec.game_type === 'kinnistu_deal') {
-          poll = window.setInterval(() => {
-            pb.collection('game_sessions').getOne<GameSession>(rec.id, { requestKey: null })
-              .then((record) => { setSession(record); setState(record.state); setConnection('live') })
-              .catch(() => setConnection('reconnecting'))
-          }, 3000)
-        }
+        setHostStale(false)
+
+        unsub = await pb
+          .collection('game_sessions')
+          .subscribe<GameSession>(rec.id, (e) => {
+            if (e.action === 'update') {
+              applyIncoming(e.record, 'live')
+            }
+          })
+          .catch(() => {
+            if (!cancelled) setConnection('reconnecting')
+            return () => {}
+          })
+
+        // Always run a lightweight fallback poll for ALL game types so TV stays
+        // in sync even if a reverse proxy, browser tab sleep, or network drop breaks SSE.
+        const pollMs = rec.game_type === 'uno_flex' || rec.game_type === 'kinnistu_deal' ? 2500 : 1500
+        poll = window.setInterval(() => {
+          pb.collection('game_sessions')
+            .getOne<GameSession>(rec.id, { requestKey: null })
+            .then((record) => {
+              applyIncoming(record, 'live')
+            })
+            .catch(() => {
+              if (!cancelled) setConnection('reconnecting')
+            })
+        }, pollMs)
       } catch {
         // local fallback
         let found = false
@@ -92,6 +140,9 @@ export default function Display() {
           try {
             const data = JSON.parse(localStorage.getItem(key)!)
             if (data.code?.toUpperCase() === code) {
+              let lastRaw = localStorage.getItem(key) || ''
+              lastReceivedAt.current = Date.now()
+              lastBeat.current = Number(data.hostBeat || 0)
               setState(data)
               setSession({
                 id: key.replace('session_', ''),
@@ -114,16 +165,20 @@ export default function Display() {
                 updated: '',
               })
               setConnection('local')
+              setHostStale(false)
               found = true
               poll = window.setInterval(() => {
                 const raw = localStorage.getItem(key!)
-                if (!raw) return
-                const parsed = JSON.parse(raw)
-                setState(parsed)
-                if (parsed.hostBeat && parsed.hostBeat !== lastBeat.current) {
-                  lastBeat.current = parsed.hostBeat
+                if (!raw || raw === lastRaw) return
+                lastRaw = raw
+                try {
+                  const parsed = JSON.parse(raw)
+                  setState(parsed)
+                  lastReceivedAt.current = Date.now()
+                  lastBeat.current = Number(parsed.hostBeat || 0)
+                  setHostStale(false)
                   setConnection('local')
-                }
+                } catch {}
               }, 500)
               unsub = () => {
                 if (poll) clearInterval(poll)
@@ -132,31 +187,38 @@ export default function Display() {
             }
           } catch {}
         }
-        if (!found) {
+        if (!found && !cancelled) {
           setError(t('errorSession'))
           setConnection('offline')
         }
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     find()
     return () => {
+      cancelled = true
       unsub?.()
+      if (subscribedId) {
+        pb.collection('game_sessions').unsubscribe(subscribedId).catch(() => {})
+      }
       if (poll) clearInterval(poll)
     }
   }, [code, t])
 
+  // Track host staleness strictly via TV's local receipt clock to avoid host/TV clock skew bugs
   useEffect(() => {
     if (!state) return
     const tick = () => {
-      const beat = (state as any).hostBeat || 0
-      if (beat) lastBeat.current = Math.max(lastBeat.current, beat)
-      setHostStale(lastBeat.current > 0 && Date.now() - lastBeat.current > 12000)
+      if (lastReceivedAt.current <= 0) {
+        setHostStale(false)
+        return
+      }
+      setHostStale(Date.now() - lastReceivedAt.current > 45000)
     }
     tick()
-    const id = window.setInterval(tick, 2000)
+    const id = window.setInterval(tick, 3000)
     return () => clearInterval(id)
   }, [state])
 

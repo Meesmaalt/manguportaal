@@ -2,16 +2,18 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useGameSession, clearRememberedHostSession } from '@/hooks/useGameSession'
 import RoosidesodaHost from '@/games/roosidesoda/RoosidesodaHost'
 import type { RoosidesodaState } from '@/games/roosidesoda/types'
-import { ArrowLeft, LogOut, HelpCircle, Sliders } from 'lucide-react'
+import { ArrowLeft, LogOut, HelpCircle, Sliders, Tv, Copy, Check, ExternalLink } from 'lucide-react'
 import { useState } from 'react'
 import GameHelpModal from '@/components/GameHelpModal'
 import GameSettingsModal from '@/components/GameSettingsModal'
 import ThemeStudio, { SessionBgLayer } from '@/components/ThemeStudio'
+import ConnectionChip from '@/components/ConnectionChip'
 import { useI18n } from '@/i18n/I18nContext'
 import { endGameSession } from '@/lib/sessions'
 import { onGameEndedNavigate, playlistStatus } from '@/lib/playlist'
 import type { TranslationKey } from '@/i18n/translations'
 import { getGameSettings } from '@/lib/gameSettings'
+import { appUrl } from '@/lib/config'
 
 export default function PlayRoosidesoda() {
   const { sessionId } = useParams<{ sessionId: string }>()
@@ -23,7 +25,22 @@ export default function PlayRoosidesoda() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [ending, setEnding] = useState(false)
+  const [copiedTv, setCopiedTv] = useState(false)
   const pl = playlistStatus()
+
+  const activeCode = (session?.code || state?.code || '').toUpperCase()
+  const tvUrl = activeCode ? appUrl(`/ekraan/${activeCode}`) : ''
+
+  async function copyTvLink() {
+    if (!tvUrl) return
+    try {
+      await navigator.clipboard.writeText(tvUrl)
+      setCopiedTv(true)
+      window.setTimeout(() => setCopiedTv(false), 2000)
+    } catch {
+      /* ignore */
+    }
+  }
 
   async function confirmEndSession() {
     setEnding(true)
@@ -68,13 +85,16 @@ export default function PlayRoosidesoda() {
       <div className="max-w-6xl mx-auto mb-2 flex items-center justify-between px-2 gap-2 flex-wrap">
         <Link
           to="/play/roosidesoda"
-          className="inline-flex items-center gap-2 text-white/55 hover:text-gold text-sm whitespace-nowrap shrink-0 transition-colors"
+          className="inline-flex items-center gap-2 text-cream/60 hover:text-gold text-sm whitespace-nowrap shrink-0 transition-colors"
         >
           <ArrowLeft size={16} /> {t('newGame')}
         </Link>
-        <h1 className="font-display text-xl text-gold hidden sm:block whitespace-nowrap shrink-0">
-          {t('game_roosidesoda')} · {t('hostLabel')}
-        </h1>
+        <div className="flex items-center gap-2.5">
+          <h1 className="font-display text-xl text-gold hidden sm:block whitespace-nowrap shrink-0">
+            {t('game_roosidesoda')} · {t('hostLabel')}
+          </h1>
+          <ConnectionChip connection={connection} onRetry={retry} />
+        </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
@@ -83,7 +103,7 @@ export default function PlayRoosidesoda() {
             title="Mänguseaded (ekraani font ja eelistused)"
           >
             <Sliders size={14} />
-            <span>Mänguseaded</span>
+            <span>Seaded</span>
           </button>
           <button
             type="button"
@@ -102,7 +122,7 @@ export default function PlayRoosidesoda() {
             </button>
           ) : (
             <div className="flex items-center gap-1.5 bg-accent-red/15 border border-accent-red/40 rounded-lg px-2 py-1">
-              <span className="text-[11px] text-white/90 whitespace-nowrap">
+              <span className="text-[11px] text-cream/90 whitespace-nowrap">
                 {pl.next
                   ? `${t('playlistNextWillBe')}: ${t(('game_' + pl.next) as TranslationKey)}`
                   : t('endSessionConfirm')}
@@ -119,7 +139,7 @@ export default function PlayRoosidesoda() {
                 type="button"
                 disabled={ending}
                 onClick={() => setConfirmEnd(false)}
-                className="text-[11px] text-white/70 hover:text-white px-2 py-1 rounded-md whitespace-nowrap shrink-0"
+                className="text-[11px] text-stone hover:text-cream px-2 py-1 rounded-md whitespace-nowrap shrink-0"
               >
                 Tühista
               </button>
@@ -127,6 +147,51 @@ export default function PlayRoosidesoda() {
           )}
         </div>
       </div>
+
+      {/* Prominent TV screen launch & sync bar */}
+      {activeCode && (
+        <div className="max-w-5xl mx-auto px-2 mb-2 relative z-10">
+          <div className="rounded-xl border border-gold/30 bg-surface/90 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-lg bg-gold/12 border border-gold/30 flex items-center justify-center text-gold shrink-0">
+                <Tv size={16} />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-cream">TV ekraan</span>
+                  <span className="font-mono font-bold text-xs tracking-widest text-gold bg-bg px-2 py-0.5 rounded border border-gold/35">
+                    {activeCode}
+                  </span>
+                </div>
+                <p className="text-[11px] text-stone leading-tight">
+                  {connection === 'local'
+                    ? 'Kohalik režiim: ava TV samas brauseris.'
+                    : 'Kõik hosti vajutused uuenevad TV-ekraanil reaalajas.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={copyTvLink}
+                className="btn-outline text-xs !py-1.5 !px-3 flex items-center gap-1.5 whitespace-nowrap"
+              >
+                {copiedTv ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                <span>{copiedTv ? 'Link kopeeritud' : 'Kopeeri link'}</span>
+              </button>
+              <a
+                href={tvUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-gold text-xs !py-1.5 !px-3.5 flex items-center gap-1.5 font-bold whitespace-nowrap"
+              >
+                <ExternalLink size={13} />
+                <span>Ava TV ekraan</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="max-w-5xl mx-auto px-2 mb-1 relative z-10">
         <ThemeStudio
